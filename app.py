@@ -9,7 +9,6 @@ import os
 import secrets
 import sys
 import time
-import warnings
 from html import escape as esc
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -58,7 +57,7 @@ COMMANDS = [
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
 /qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy)
-/hisobot TEVA: AI bilan 3000+ so'zli tahlil (pullik kalit kerak)
+/hisobot TEVA: AI bilan 3000+ so'zli tahlil (Gemini kaliti kerak)
 /ai savolingiz
 
 <b>Ro'yxatlar va skaner</b>
@@ -140,7 +139,7 @@ async def guard(update: Update, ctx: Ctx) -> None:
             ctx.bot_data["code"] = new_code()
             print("Noto'g'ri kod ko'p kiritildi, yangi kod:  /start " + ctx.bot_data["code"], flush=True)
     if not owner and update.message:
-        await update.message.reply_text("Bu shaxsiy bot. Ishga tushgan oynadagi (serverda: Deploy Logs) kodni yuboring: /start KOD")
+        await update.message.reply_text("Bu shaxsiy bot. Ishga tushgan oynadagi (serverda: Deploy Logs) 6 xonali raqamni yuboring, masalan: /start 123456")
     raise ApplicationHandlerStop
 
 
@@ -216,9 +215,11 @@ async def send_report(update: Update, ctx: Ctx, ticker: str) -> None:
     a = await analyse(ticker)
     t, today = a.company.ticker, dt.date.today().isoformat()
     await say(update, f"{t}: hisobot yozilyapti, bir necha daqiqa kuting.")
-    text = await ai.ask(ai.REPORT.format(ticker=t, today=today, facts=report.facts(a)), effort="medium")
+    text, searched = await ai.report(t, today, report.facts(a))
+    note = "" if searched else " Bepul kalitda Google qidiruvi yo'q, manbalar Yahoo'dan olindi."
     await update.effective_message.reply_document(io.BytesIO(text.encode()), filename=f"{t}_{today}.md",
-                                                  caption=f"{t}: to'liq tahlil. AI xato qilishi mumkin, muhim raqamni manbadan tekshiring.")
+                                                  caption=f"{t}: to'liq tahlil, {len(text.split())} so'z.{note} AI xato qilishi mumkin, "
+                                                          "muhim raqamni manbadan tekshiring.")
 
 
 @usage("/hisobot TEVA")
@@ -231,7 +232,7 @@ async def ai_cmd(update: Update, ctx: Ctx) -> None:
     if not ctx.args:
         raise ValueError
     await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
-    ans = await ai.ask(" ".join(ctx.args) + "\n\nQisqa javob ber, markdown belgilarisiz.", search={**ai.SEARCH, "max_uses": 4})
+    ans = await ai.ask(" ".join(ctx.args))
     await say(update, esc(ans))
 
 
@@ -566,7 +567,7 @@ async def sozlama(update: Update, ctx: Ctx) -> None:
     s = store(ctx)
     await say(update, f"Kapital: {'$' + s.get('capital') if s.get('capital') else 'kiritilmagan'}\nBitim riski: {s.get('risk', '1')}%\n"
               f"Kunlik skaner (18:00): {'yoqilgan' if s.get('daily', '1') == '1' else 'o‘chirilgan'}\n"
-              f"Kirish xabari: kamida {s.get('least', str(scan.LEAST))}/7 yashil\nAI kaliti: {'bor' if os.getenv('ANTHROPIC_API_KEY') else 'yo‘q'}\nMa'lumot manbai: Yahoo Finance")
+              f"Kirish xabari: kamida {s.get('least', str(scan.LEAST))}/7 yashil\nAI kaliti: {'bor' if ai.key() else 'yo‘q'}\nMa'lumot manbai: Yahoo Finance")
 
 
 async def yordam(update: Update, ctx: Ctx) -> None:
@@ -613,12 +614,12 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
 
 
 def main() -> None:
-    warnings.filterwarnings("ignore", category=DeprecationWarning)
+    logging.captureWarnings(True)       # yfinance filtrni qayta yoqadi, shuning uchun ogohlantirishlar jurnal orqali o'chiriladi
     load_dotenv(ROOT / ".env")
     local = sys.stdin is not None and sys.stdin.isatty()
     where = {"filename": ROOT / "bot.log", "encoding": "utf-8"} if local else {"stream": sys.stdout}
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", **where)
-    for noisy in ("apscheduler", "yfinance"):
+    for noisy in ("apscheduler", "yfinance", "py.warnings"):
         logging.getLogger(noisy).setLevel(logging.ERROR)
     logging.getLogger("httpx").setLevel(logging.WARNING)      # token logga tushmasin
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
