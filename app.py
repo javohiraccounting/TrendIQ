@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import io
+import json
 import logging
 import os
 import secrets
@@ -16,7 +17,7 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from telegram import Bot, BotCommand, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, Update
 from telegram.constants import ChatAction, ParseMode
-from telegram.error import InvalidToken, NetworkError
+from telegram.error import InvalidToken, NetworkError, TelegramError
 from telegram.ext import (Application, ApplicationBuilder, ApplicationHandlerStop, CallbackQueryHandler, CommandHandler,
                           ContextTypes, MessageHandler, TypeHandler, filters)
 from telegram.request import BaseRequest
@@ -51,7 +52,7 @@ COMMANDS = [
     ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("yop", "Pozitsiyani yopish"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
     ("zakot", "Zakot hisobi (2.5%)"), ("dars", "1 daqiqalik dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
-    ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"),
+    ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"),
 ]
 
 HELP = """<b>Tahlil</b>
@@ -81,6 +82,7 @@ HELP = """<b>Tahlil</b>
 
 <b>Boshqa</b>
 /zakot 5000 · /dars · /eslatma · /sozlama
+/ruxsat: boshqa akkauntingizga ruxsat berish
 
 Ticker yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz."""
 
@@ -121,26 +123,88 @@ async def analyse(ticker: str) -> gates.Analysis:
 
 
 # ---------- kirish nazorati ----------
+def members(s: Store) -> dict[str, str]:
+    """Egasi ruxsat bergan qo'shimcha akkauntlar: {id: ism}."""
+    return json.loads(s.get("members", "{}"))
+
+
+def invited(s: Store, text: str) -> bool:
+    """Bir martalik, 1 soatlik havola. 5 marta xato kiritilsa, bekor bo'ladi."""
+    code, _, until = s.get("invite").partition(" ")
+    if not code or not text.startswith("/start ") or time.time() > float(until):
+        return False
+    ok = secrets.compare_digest(text[7:].strip().encode(), code.encode())
+    wrong = int(s.get("invite_wrong", "0")) + 1
+    s.set("invite_wrong", 0 if ok else wrong)
+    if ok or wrong >= 5:
+        s.set("invite", "")
+    return ok
+
+
 async def guard(update: Update, ctx: Ctx) -> None:
-    """Faqat egasi. Birinchi bog'lanish oynada chiqqan kod bilan."""
+    """Faqat egasi va u ruxsat bergan akkauntlar. Birinchi bog'lanish oynada chiqqan kod bilan."""
     user, s = update.effective_user, store(ctx)
     if user is None:
         raise ApplicationHandlerStop
-    owner = s.get("owner")
-    if owner == str(user.id):
+    owner, uid = s.get("owner"), str(user.id)
+    if owner and (uid == owner or uid in members(s)):
         return
-    text = (update.message.text or "") if update.message else ""
-    if not owner and secrets.compare_digest(text.strip().encode(), f"/start {ctx.bot_data['code']}".encode()):
-        s.set("owner", user.id)
+    text = (update.message.text or "").strip() if update.message else ""
+    if not owner and secrets.compare_digest(text.encode(), f"/start {ctx.bot_data['code']}".encode()):
+        s.set("owner", uid)
+        return
+    if owner and invited(s, text):
+        s.set("members", json.dumps(members(s) | {uid: user.full_name}))
+        await ctx.bot.send_message(owner, f"✅ {user.full_name} botga qo'shildi. Ro'yxat va o'chirish: /ruxsat")
         return
     if not owner and text.startswith("/start "):
         ctx.bot_data["wrong"] += 1
         if ctx.bot_data["wrong"] % 5 == 0:      # kodni terib topishga yo'l qo'ymaydi
             ctx.bot_data["code"] = new_code()
             print("Noto'g'ri kod ko'p kiritildi, yangi kod:  /start " + ctx.bot_data["code"], flush=True)
-    if not owner and update.message:
-        await update.message.reply_text("Bu shaxsiy bot. Ishga tushgan oynadagi (serverda: Deploy Logs) 6 xonali raqamni yuboring, masalan: /start 123456")
+    if update.message and update.message.chat.type == "private":
+        await update.message.reply_text(
+            "Bot ishlayapti, lekin bu akkauntga ruxsat berilmagan. Botga ulangan birinchi akkauntdan /ruxsat yuboring va "
+            "chiqqan havolani shu akkauntda oching." if owner else
+            "Bu shaxsiy bot. Ishga tushgan oynadagi (serverda: Deploy Logs) 6 xonali raqamni yuboring, masalan: /start 123456")
     raise ApplicationHandlerStop
+
+
+async def tell(bot: Bot, s: Store, text: str) -> None:
+    """Xabarni hamma ruxsatli akkauntlarga yuboradi. Biri botni bloklagan bo'lsa, qolganlariga baribir boradi."""
+    sent, last = 0, None
+    for uid in [s.get("owner"), *members(s)]:
+        try:
+            for part in split(text):
+                await bot.send_message(uid, part, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+            sent += 1
+        except TelegramError as e:
+            log.warning("xabar bormadi: %s", e)
+            last = e
+    if not sent and last:
+        raise last
+
+
+async def ruxsat(update: Update, ctx: Ctx) -> None:
+    """Boshqa akkauntga ruxsat berish yoki uni olib tashlash. Faqat egasi."""
+    s = store(ctx)
+    if str(update.effective_user.id) != s.get("owner"):
+        await say(update, "Ruxsatni faqat botga birinchi ulangan akkaunt beradi.")
+        return
+    m = members(s)
+    if len(ctx.args) == 2 and ctx.args[0].lower() == "ochir":
+        gone = m.pop(ctx.args[1], None)
+        s.set("members", json.dumps(m))
+        await say(update, f"{esc(gone)} endi botdan foydalana olmaydi." if gone else "Bunday akkaunt yo'q. Ro'yxat: /ruxsat")
+        return
+    code = secrets.token_urlsafe(12)
+    s.set("invite", f"{code} {time.time() + 3600:.0f}")
+    s.set("invite_wrong", 0)
+    await say(update, f"Boshqa akkauntingizda shu havolani ochib, START bosing:\nhttps://t.me/{ctx.bot.username}?start={code}\n\n"
+              f"Havola ochilmasa, o'sha akkauntdan botga shuni yuboring:\n<code>/start {code}</code>\n\n"
+              "Havola 1 soat ishlaydi va bitta akkauntga yaraydi. Uni ochgan odam ro'yxat va pozitsiyalaringizni ko'radi, "
+              "shuning uchun boshqaga bermang."
+              + ("\n\n<b>Ruxsati bor akkauntlar</b>\n" + "\n".join(f"{esc(n)}: o'chirish <code>/ruxsat ochir {i}</code>" for i, n in m.items()) if m else ""))
 
 
 async def errors(update: object, ctx: Ctx) -> None:
@@ -316,11 +380,11 @@ async def refresh(bd: dict, tickers: list[str], day: str) -> None:
         await asyncio.sleep(bd["pause"])
 
 
-async def run_scan(bot: Bot, chat: str, bd: dict) -> None:
+async def run_scan(bot: Bot, bd: dict) -> None:
     """Ro'yxatlardagi hamma aksiyani bugungi narx bilan tekshiradi, rejalarni saqlaydi va xabar yuboradi."""
     s, lock = bd["store"], bd["scan_lock"]
     if lock.locked():
-        await bot.send_message(chat, "Skaner allaqachon ishlayapti, natijasini kuting.")
+        await tell(bot, s, "Skaner allaqachon ishlayapti, natijasini kuting.")
         return
     async with lock:
         now, tickers = dt.datetime.now(TASHKENT), s.watchlist()
@@ -332,8 +396,7 @@ async def run_scan(bot: Bot, chat: str, bd: dict) -> None:
         found = [(a, s.save_signal(a.company.ticker, scan.entry_state(a), a.tech and a.tech["plan"], scan.green(a),
                                    scan.armed(a), scan.note(a, today))) for a in done]
         bd["seen"].clear()
-        for part in split(scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST))))):
-            await bot.send_message(chat, part, parse_mode=ParseMode.HTML)
+        await tell(bot, s, scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST)))))
         if found and now.hour >= 18:        # ertalabki qo'lda tekshiruv kechki skanerni bekor qilmasin
             s.set("scanned", today.isoformat())
         await refresh(bd, scan.stale(saved, tickers, today), today.isoformat())     # ertangi skaner uchun
@@ -354,7 +417,7 @@ async def skaner(update: Update, ctx: Ctx) -> None:
         await royxat(update, ctx)
         return
     await say(update, f"{len(w)} ta aksiya tekshirilyapti, odatda 1-3 daqiqa ketadi. Yangi qo'shilganlariga uzoqroq.")
-    await run_scan(ctx.bot, store(ctx).get("owner"), ctx.bot_data)
+    await run_scan(ctx.bot, ctx.bot_data)
 
 
 # ---------- ogohlantirish ----------
@@ -399,22 +462,21 @@ async def watch_prices(ctx: Ctx) -> None:
     hits = [(r, prices[r["ticker"]]) for r in plans
             if r["ticker"] in prices and scan.in_zone(prices[r["ticker"]], r["entry"], r["stop"])]
     if hits:
-        for part in split(scan.alert(hits)):
-            await ctx.bot.send_message(owner, part, parse_mode=ParseMode.HTML)
+        await tell(ctx.bot, s, scan.alert(hits))
         for r, _ in hits:
             s.run("UPDATE signals SET told=1 WHERE ticker=?", r["ticker"])
     for r in alerts:
         p = prices.get(r["ticker"])
         if p is not None and (p >= r["level"] if r["up"] else p <= r["level"]):
-            await ctx.bot.send_message(owner, f"🔔 {r['ticker']} {usd(r['level'])} darajaga yetdi. Hozir {usd(p)}. {r['note']}".strip())
+            await tell(ctx.bot, s, f"🔔 {r['ticker']} {usd(r['level'])} darajaga yetdi. Hozir {usd(p)}. {esc(r['note'])}".strip())
             s.run("DELETE FROM alerts WHERE id=?", r["id"])
     for r in pos:
         p = prices.get(r["ticker"])
         hit = "" if p is None else "stop" if r["stop"] and p <= r["stop"] else "tp" if r["tp"] and p >= r["tp"] else ""
         if hit and hit != r["hit"]:
             name = "🛑 Stop" if hit == "stop" else "🎯 TP"
-            await ctx.bot.send_message(owner, f"{name}: {r['ticker']} {usd(p)} (daraja {usd(r[hit])}). "
-                                              f"Bot sotmaydi, IBKR'da tekshiring. Yopgach: /yop {r['ticker']} narx")
+            await tell(ctx.bot, s, f"{name}: {r['ticker']} {usd(p)} (daraja {usd(r[hit])}). "
+                                   f"Bot sotmaydi, IBKR'da tekshiring. Yopgach: /yop {r['ticker']} narx")
             s.run("UPDATE positions SET hit=? WHERE id=?", hit, r["id"])
 
 
@@ -557,10 +619,10 @@ async def daily(ctx: Ctx) -> None:
     if (not s.get("owner") or s.get("daily", "1") != "1" or now.hour < 18 or not s.watchlist()
             or not scan.trading_day(now.date()) or ctx.bot_data["scan_lock"].locked() or s.get("scanned") == now.date().isoformat()):
         return
-    await run_scan(ctx.bot, s.get("owner"), ctx.bot_data)
+    await run_scan(ctx.bot, ctx.bot_data)
     no_stop = sorted({r["ticker"] for r in s.positions() if not r["stop"]})
     if no_stop:
-        await ctx.bot.send_message(s.get("owner"), "⚠️ Stop belgilanmagan pozitsiyalar: " + ", ".join(no_stop))
+        await tell(ctx.bot, s, "⚠️ Stop belgilanmagan pozitsiyalar: " + ", ".join(no_stop))
 
 
 async def sozlama(update: Update, ctx: Ctx) -> None:
