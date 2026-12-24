@@ -7,6 +7,8 @@ import io
 import logging
 import os
 import secrets
+import sys
+import time
 import warnings
 from html import escape as esc
 from pathlib import Path
@@ -18,16 +20,27 @@ from telegram.constants import ChatAction, ParseMode
 from telegram.error import InvalidToken, NetworkError
 from telegram.ext import (Application, ApplicationBuilder, ApplicationHandlerStop, CallbackQueryHandler, CommandHandler,
                           ContextTypes, MessageHandler, TypeHandler, filters)
-
 from telegram.request import BaseRequest
+
+if not __package__:     # "python app.py" deb, fayllar papkasiz yuklangan holda ishga tushirilsa ham ishlasin
+    import types
+    sys.modules["bot"] = types.ModuleType("bot")
+    sys.modules["bot"].__path__ = [str(Path(__file__).resolve().parent)]
+    from bot.app import main
+    main()
+    sys.exit()
 
 from . import ai, calc, charts, data, gates, report, scan
 from .lessons import LESSONS
+from .model import Company
 from .report import usd
 from .storage import Store, position_size
 
 log = logging.getLogger("bot")
-ROOT = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent
+ROOT = HERE if (HERE / "requirements.txt").exists() else HERE.parent
+# Serverda disk har yangilanishda tozalanadi: saqlanadigan narsa ulangan volume'da turadi
+DATA_DIR = Path(os.getenv("DATA_DIR") or os.getenv("RAILWAY_VOLUME_MOUNT_PATH") or ROOT)
 TASHKENT, NEW_YORK = ZoneInfo("Asia/Tashkent"), ZoneInfo("America/New_York")
 Ctx = ContextTypes.DEFAULT_TYPE
 
@@ -35,7 +48,7 @@ COMMANDS = [
     ("tahlil", "Aksiyaning to'liq tahlili"), ("qiymat", "O'z farazingiz bilan DCF"),
     ("hisobot", "AI: 3000+ so'zli hisobot"), ("ai", "AI ga savol"),
     ("royxat", "Kuzatuv ro'yxati"), ("qosh", "Ro'yxatga qo'shish"), ("ochir", "Ro'yxatdan o'chirish"),
-    ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("ogoh", "Narx ogohlantirishlari"),
+    ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("ogoh", "Narx ogohlantirishlari"),
     ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("yop", "Pozitsiyani yopish"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
     ("zakot", "Zakot hisobi (2.5%)"), ("dars", "1 daqiqalik dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
@@ -53,6 +66,7 @@ HELP = """<b>Tahlil</b>
 /qosh 2 NVDA LLY: ikkinchi ro'yxatga
 /ochir 2 NVDA · /royxat
 /skaner: hozir tekshirish (har ish kuni 18:00 da o'zi ishlaydi)
+/kuch 5: faqat kamida 5 ta darvozasi yashillar bo'yicha kirish xabari
 
 <b>Ogohlantirish</b>
 /ogoh TEVA 39.4: narx shu darajaga yetganda xabar
@@ -120,14 +134,19 @@ async def guard(update: Update, ctx: Ctx) -> None:
     if not owner and secrets.compare_digest(text.strip().encode(), f"/start {ctx.bot_data['code']}".encode()):
         s.set("owner", user.id)
         return
+    if not owner and text.startswith("/start "):
+        ctx.bot_data["wrong"] += 1
+        if ctx.bot_data["wrong"] % 5 == 0:      # kodni terib topishga yo'l qo'ymaydi
+            ctx.bot_data["code"] = new_code()
+            print("Noto'g'ri kod ko'p kiritildi, yangi kod:  /start " + ctx.bot_data["code"], flush=True)
     if not owner and update.message:
-        await update.message.reply_text("Bu shaxsiy bot. Ishga tushgan oynadagi kodni yuboring: /start KOD")
+        await update.message.reply_text("Bu shaxsiy bot. Ishga tushgan oynadagi (serverda: Deploy Logs) kodni yuboring: /start KOD")
     raise ApplicationHandlerStop
 
 
 async def errors(update: object, ctx: Ctx) -> None:
     e = ctx.error
-    msg = str(e) if isinstance(e, (data.DataError, ai.AIError)) else "Kutilmagan xato, tafsiloti bot.log faylida."
+    msg = str(e) if isinstance(e, (data.DataError, ai.AIError)) else "Kutilmagan xato, tafsiloti jurnalda (bot.log yoki Deploy Logs)."
     if not isinstance(e, (data.DataError, ai.AIError)):
         log.error("xato", exc_info=e)
     if isinstance(update, Update) and update.effective_message:
@@ -274,35 +293,58 @@ async def royxat(update: Update, ctx: Ctx) -> None:
     await say(update, "\n\n".join(L) + "\n\nSkaner har ish kuni 18:00 da o'zi ishlaydi. Hozir tekshirish: /skaner")
 
 
+async def refresh(bd: dict, tickers: list[str], day: str) -> None:
+    """Moliyaviy ma'lumotni bittalab yangilaydi. Yahoo cheklasa, kutadi; to'liq kelmasa, eskisi qoladi."""
+    s, slow = bd["store"], 0
+    for t in tickers:
+        try:
+            c = await asyncio.to_thread(lambda t=t: data.fetch(t, peers=False, history=False))
+        except data.NotStock:
+            c = Company(ticker=t, name=t, source=scan.FUND)
+        except Exception as e:              # bitta ticker qolganlarini to'xtatmasin
+            log.warning("yangilash %s: %s", t, e)
+            c = None
+        if c and scan.complete(c):
+            s.save_company(c, day)
+            slow = 0
+        else:
+            slow += 1
+            if slow >= 5:                   # cheklov uzoq davom etyapti, ertaga davom etadi
+                return
+            await asyncio.sleep(30 * bd["pause"])
+        await asyncio.sleep(bd["pause"])
+
+
 async def run_scan(bot: Bot, chat: str, bd: dict) -> None:
-    """Ikkala ro'yxatni tekshiradi, rejalarni saqlaydi va xabar yuboradi."""
+    """Ro'yxatlardagi hamma aksiyani bugungi narx bilan tekshiradi, rejalarni saqlaydi va xabar yuboradi."""
     s, lock = bd["store"], bd["scan_lock"]
     if lock.locked():
         await bot.send_message(chat, "Skaner allaqachon ishlayapti, natijasini kuting.")
         return
     async with lock:
-        found, left = [], s.watchlist()
-        for attempt in range(2):            # Yahoo vaqtincha cheklasa, kelmaganlarini bir marta qaytaradi
-            todo, left = left, []
-            for t in todo:
-                try:
-                    a = await asyncio.to_thread(lambda t=t: gates.analyse(data.fetch(t, peers=False)))
-                except Exception as e:      # bitta ticker qolganlarini to'xtatmasin
-                    log.warning("skaner %s: %s", t, e)
-                    left.append(t)
-                    continue
-                plan = a.tech and a.tech["plan"]
-                found.append((a, s.save_signal(t, scan.entry_state(a), plan, scan.armed(a), scan.note(a))))
-                await asyncio.sleep(bd["pause"])
-            if not left or attempt:
-                break
-            await asyncio.sleep(30 * bd["pause"])
-        now = dt.datetime.now(TASHKENT)
+        now, tickers = dt.datetime.now(TASHKENT), s.watchlist()
         today = now.date()
-        for part in split(scan.digest(found, left, f"{today:%d.%m.%Y}")):
+        await refresh(bd, [t for t in tickers if t not in s.companies()], today.isoformat())
+        hist = await asyncio.to_thread(data.histories, tickers)
+        saved = s.companies()
+        done, failed = await asyncio.to_thread(scan.examine, saved, hist, tickers, today)
+        found = [(a, s.save_signal(a.company.ticker, scan.entry_state(a), a.tech and a.tech["plan"], scan.green(a),
+                                   scan.armed(a), scan.note(a, today))) for a in done]
+        bd["seen"].clear()
+        for part in split(scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST))))):
             await bot.send_message(chat, part, parse_mode=ParseMode.HTML)
         if found and now.hour >= 18:        # ertalabki qo'lda tekshiruv kechki skanerni bekor qilmasin
             s.set("scanned", today.isoformat())
+        await refresh(bd, scan.stale(saved, tickers, today), today.isoformat())     # ertangi skaner uchun
+
+
+@usage("/kuch 5")
+async def kuch(update: Update, ctx: Ctx) -> None:
+    n = int(ctx.args[0])
+    if not 1 <= n <= 7:
+        raise ValueError
+    store(ctx).set("least", n)
+    await say(update, f"Endi kamida {n} ta darvozasi yashil aksiyalar bo'yicha kirish xabari beraman.")
 
 
 async def skaner(update: Update, ctx: Ctx) -> None:
@@ -310,7 +352,7 @@ async def skaner(update: Update, ctx: Ctx) -> None:
     if not w:
         await royxat(update, ctx)
         return
-    await say(update, f"{len(w)} ta aksiya tekshirilyapti, har biriga 3-8 soniya ketadi.")
+    await say(update, f"{len(w)} ta aksiya tekshirilyapti, odatda 1-3 daqiqa ketadi. Yangi qo'shilganlariga uzoqroq.")
     await run_scan(ctx.bot, store(ctx).get("owner"), ctx.bot_data)
 
 
@@ -344,18 +386,21 @@ async def watch_prices(ctx: Ctx) -> None:
         return
     alerts, pos = s.run("SELECT * FROM alerts"), s.positions()
     watched = set(s.watchlist())
-    plans = [r for r in s.run("SELECT * FROM signals WHERE armed=1 AND told=0") if r["ticker"] in watched]
-    prices: dict[str, float] = {}
-    for t in {r["ticker"] for r in alerts} | {r["ticker"] for r in plans} | {p["ticker"] for p in pos if p["stop"] or p["tp"]}:
-        try:
-            prices[t] = await asyncio.to_thread(data.quote, t)
-        except Exception as e:      # bitta ticker qolganlarini to'xtatmasin
-            log.warning("%s kuzatuvda narx olinmadi: %s", t, e)
-    for r in plans:
-        p = prices.get(r["ticker"])
-        if p is not None and scan.in_zone(p, r["entry"], r["stop"]):
-            await ctx.bot.send_message(owner, f"🟢 <b>{r['ticker']} kirish zonasida: {usd(p)}</b>\n{scan.levels(dict(r))}\n{esc(r['note'])}\n"
-                                              f"Hajm: <code>/hajm {r['ticker']} {r['entry']:.2f} {r['stop']:.2f}</code>", parse_mode=ParseMode.HTML)
+    plans = [dict(r) for r in s.run("SELECT * FROM signals WHERE armed=1 AND told=0 AND green>=?", int(s.get("least", str(scan.LEAST))))
+             if r["ticker"] in watched]
+    seen = ctx.bot_data["seen"]
+    need = ({r["ticker"] for r in alerts} | {p["ticker"] for p in pos if p["stop"] or p["tp"]}
+            | set(scan.due(plans, seen, time.monotonic())))
+    if not need:
+        return
+    prices = await asyncio.to_thread(data.quotes, sorted(need))
+    seen.update({t: (time.monotonic(), p) for t, p in prices.items()})
+    hits = [(r, prices[r["ticker"]]) for r in plans
+            if r["ticker"] in prices and scan.in_zone(prices[r["ticker"]], r["entry"], r["stop"])]
+    if hits:
+        for part in split(scan.alert(hits)):
+            await ctx.bot.send_message(owner, part, parse_mode=ParseMode.HTML)
+        for r, _ in hits:
             s.run("UPDATE signals SET told=1 WHERE ticker=?", r["ticker"])
     for r in alerts:
         p = prices.get(r["ticker"])
@@ -509,7 +554,7 @@ async def daily(ctx: Ctx) -> None:
     """18:00 da, birja ochilishidan oldin. Kompyuter o'sha payt o'chiq bo'lsa, bot yoqilganda bajariladi."""
     s, now = store(ctx), dt.datetime.now(TASHKENT)
     if (not s.get("owner") or s.get("daily", "1") != "1" or now.hour < 18 or not s.watchlist()
-            or not scan.trading_day(now.date()) or s.get("scanned") == now.date().isoformat()):
+            or not scan.trading_day(now.date()) or ctx.bot_data["scan_lock"].locked() or s.get("scanned") == now.date().isoformat()):
         return
     await run_scan(ctx.bot, s.get("owner"), ctx.bot_data)
     no_stop = sorted({r["ticker"] for r in s.positions() if not r["stop"]})
@@ -521,7 +566,7 @@ async def sozlama(update: Update, ctx: Ctx) -> None:
     s = store(ctx)
     await say(update, f"Kapital: {'$' + s.get('capital') if s.get('capital') else 'kiritilmagan'}\nBitim riski: {s.get('risk', '1')}%\n"
               f"Kunlik skaner (18:00): {'yoqilgan' if s.get('daily', '1') == '1' else 'o‘chirilgan'}\n"
-              f"AI kaliti: {'bor' if os.getenv('ANTHROPIC_API_KEY') else 'yo‘q'}\nMa'lumot manbai: Yahoo Finance")
+              f"Kirish xabari: kamida {s.get('least', str(scan.LEAST))}/7 yashil\nAI kaliti: {'bor' if os.getenv('ANTHROPIC_API_KEY') else 'yo‘q'}\nMa'lumot manbai: Yahoo Finance")
 
 
 async def yordam(update: Update, ctx: Ctx) -> None:
@@ -532,22 +577,28 @@ async def start(update: Update, ctx: Ctx) -> None:
     await say(update, "Salom! Men aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n" + HELP)
 
 
+def new_code() -> str:
+    return str(secrets.randbelow(900000) + 100000)
+
+
 async def setup(app: Application) -> None:
     await app.bot.set_my_commands([BotCommand(c, d) for c, d in COMMANDS])
     me = await app.bot.get_me()
     print(f"\nBot ishlayapti: https://t.me/{me.username}")
     if not app.bot_data["store"].get("owner"):
         print(f"Botni o'zingizga bog'lash uchun Telegramda yuboring:  /start {app.bot_data['code']}")
-    print("To'xtatish: Ctrl+C\n", flush=True)
+    print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
 
 
-def build(token: str, db: Path, request: BaseRequest | None = None) -> Application:
+def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path | None = None) -> Application:
     b = ApplicationBuilder().token(token).post_init(setup).concurrent_updates(True)
     if request:
         b = b.request(request).get_updates_request(request)
     app = b.build()
-    app.bot_data.update(store=Store(db), code=str(secrets.randbelow(900000) + 100000),
-                        scan_lock=asyncio.Lock(), pause=1.0)
+    app.bot_data.update(store=Store(db), code=new_code(), wrong=0,
+                        scan_lock=asyncio.Lock(), pause=1.0, seen={})
+    if seed:
+        app.bot_data["store"].seed(seed)
     app.add_handler(TypeHandler(Update, guard), group=-1)
     table = {"start": start, "ai": ai_cmd} | {c: globals()[c] for c, _ in COMMANDS if c != "ai"}
     for name, fn in table.items():
@@ -557,25 +608,32 @@ def build(token: str, db: Path, request: BaseRequest | None = None) -> Applicati
     app.add_error_handler(errors)
     app.job_queue.run_repeating(watch_prices, interval=180, first=15)
     app.job_queue.run_daily(daily, dt.time(18, 0, tzinfo=TASHKENT), job_kwargs={"misfire_grace_time": 3600})
-    app.job_queue.run_once(daily, 20)
+    app.job_queue.run_repeating(daily, interval=900, first=20)      # 18:00 da o'chiq bo'lgan bo'lsa
     return app
 
 
 def main() -> None:
     warnings.filterwarnings("ignore", category=DeprecationWarning)
     load_dotenv(ROOT / ".env")
-    logging.basicConfig(level=logging.INFO, filename=ROOT / "bot.log", encoding="utf-8",
-                        format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    local = sys.stdin is not None and sys.stdin.isatty()
+    where = {"filename": ROOT / "bot.log", "encoding": "utf-8"} if local else {"stream": sys.stdout}
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", **where)
+    for noisy in ("apscheduler", "yfinance"):
+        logging.getLogger(noisy).setLevel(logging.ERROR)
     logging.getLogger("httpx").setLevel(logging.WARNING)      # token logga tushmasin
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token and not local:
+        raise SystemExit("TELEGRAM_BOT_TOKEN topilmadi. Railway'da: xizmat > Variables > New Variable.")
     if not token:
         token = input("@BotFather bergan tokenni shu yerga qo'ying va Enter bosing: ").strip()
         with open(ROOT / ".env", "a", encoding="utf-8") as fh:
             fh.write(f"\nTELEGRAM_BOT_TOKEN={token}\n")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    seed = ROOT / "seed"
     try:
-        build(token, ROOT / "bot.db").run_polling(allowed_updates=["message", "callback_query"])
+        build(token, DATA_DIR / "bot.db", seed=seed if seed.is_dir() else ROOT).run_polling(allowed_updates=["message", "callback_query"])
     except InvalidToken:
-        raise SystemExit("Token noto'g'ri. .env faylidagi TELEGRAM_BOT_TOKEN qatorini tuzating.") from None
+        raise SystemExit("Token noto'g'ri. .env faylidagi yoki Railway Variables'dagi TELEGRAM_BOT_TOKEN ni tuzating.") from None
     except NetworkError:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 

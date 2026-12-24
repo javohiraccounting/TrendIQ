@@ -5,6 +5,7 @@ import logging
 import math
 import re
 import time
+from dataclasses import replace
 
 import pandas as pd
 
@@ -14,11 +15,16 @@ log = logging.getLogger(__name__)
 TICKER_RE = re.compile(r"^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$")
 CACHE_TTL, PEER_TTL, PEERS = 3600, 86400, 10
 _cache: dict[str, tuple[float, Company]] = {}
+_tnx: list = [0.0, None]
 _peers: dict[str, tuple[float, dict | None]] = {}
 
 
 class DataError(Exception):
     """Foydalanuvchiga ko'rsatsa bo'ladigan xato."""
+
+
+class NotStock(DataError):
+    """Fond yoki boshqa qog'oz: moliyaviy hisoboti yo'q, faqat texnik kuzatiladi."""
 
 
 def norm(ticker: str) -> str:
@@ -51,7 +57,7 @@ BALANCE = {
     "receivables": ["Accounts Receivable", "Receivables"], "inventory": ["Inventory"],
     "cur_assets": ["Current Assets"], "assets": ["Total Assets"], "cur_liab": ["Current Liabilities"],
     "liab": ["Total Liabilities Net Minority Interest"], "debt": ["Total Debt"],
-    "equity": ["Stockholders Equity", "Common Stock Equity"], "retained": ["Retained Earnings"],
+    "equity": ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"], "retained": ["Retained Earnings"],
 }
 
 
@@ -138,7 +144,40 @@ def quote(ticker: str) -> float:
     return p
 
 
-def fetch(ticker: str, peers: bool = True) -> Company:
+def risk_free() -> Num:
+    """10 yillik AQSH obligatsiyasi, soatiga bir marta so'raladi."""
+    import yfinance as yf
+    if time.time() - _tnx[0] > CACHE_TTL:
+        _tnx[:] = [time.time(), f(get(yf.Ticker("^TNX").fast_info, "last_price"))]
+    return _tnx[1] / 100 if _tnx[1] and 0.5 < _tnx[1] < 15 else None
+
+
+def histories(tickers: list[str], period: str = "2y") -> dict[str, pd.DataFrame]:
+    """Ko'p aksiyaning kunlik narxlari birdaniga. Kelmaganlari natijada bo'lmaydi."""
+    import yfinance as yf
+    out = {}
+    for i in range(0, len(tickers), 100):
+        part = tickers[i:i + 100]
+        df = yf.download(part, period=period, auto_adjust=False, group_by="ticker", threads=4, progress=False)
+        for t in part:
+            if df is not None and t in df.columns.get_level_values(0):
+                h = df[t][["Open", "High", "Low", "Close", "Volume"]].dropna()
+                if len(h):
+                    out[t] = h
+    return out
+
+
+def quotes(tickers: list[str]) -> dict[str, float]:
+    return {t: float(h["Close"].iloc[-1]) for t, h in histories(tickers, "1d").items()}
+
+
+def reprice(c: Company, h: pd.DataFrame) -> Company:
+    """Saqlangan moliyaviy ma'lumotga bugungi narxni qo'yadi."""
+    p = float(h["Close"].iloc[-1])
+    return replace(c, price=p, market_cap=c.market_cap * p / c.price if c.market_cap else None, history=h)
+
+
+def fetch(ticker: str, peers: bool = True, history: bool = True) -> Company:
     import yfinance as yf
     t = norm(ticker)
     hit = _cache.get(t)
@@ -154,7 +193,7 @@ def fetch(ticker: str, peers: bool = True) -> Company:
     if not price:
         raise DataError(f"{t}: Yahoo Finance'dan ma'lumot kelmadi. Tickerni tekshiring yoki bir ozdan keyin urinib ko'ring")
     if i.get("quoteType") not in (None, "EQUITY"):
-        raise DataError(f"{t} aksiya emas ({i.get('quoteType')}). Bu tahlil faqat kompaniya aksiyalari uchun")
+        raise NotStock(f"{t} aksiya emas ({i.get('quoteType')}). Bu tahlil faqat kompaniya aksiyalari uchun")
     if i.get("currency") != "USD":
         raise DataError(f"{t}: narx {i.get('currency')} da. Hozircha faqat AQSH birjasidagi (USD) aksiyalar")
 
@@ -163,8 +202,6 @@ def fetch(ticker: str, peers: bool = True) -> Company:
                 avg_volume=f(i.get("averageVolume")), source="Yahoo Finance")
 
     fin = i.get("financialCurrency") or "USD"
-    if partial:
-        c.warnings.append("Yahoo hozir soha, analitik, insayder va tengdoshlar ma'lumotini bermadi: tahlil to'liq emas, keyinroq qaytaring. REIT bo'lsa, sog'lik mezonlari mos kelmaydi")
     fx = 1.0
     if fin != "USD":
         rate = f(get(yf.Ticker(f"{fin}USD=X").fast_info, "last_price"))
@@ -174,6 +211,11 @@ def fetch(ticker: str, peers: bool = True) -> Company:
         c.warnings.append(f"Hisobot {fin} da, bugungi kurs bilan dollarga o'girildi")
 
     inc, bal, cf = get(y, "income_stmt"), get(y, "balance_sheet"), get(y, "cash_flow")
+    if not partial and not c.sector:
+        if not c.market_cap or inc is None or inc.empty:
+            raise NotStock(f"{t}: Yahoo'da hisoboti yo'q (obligatsiya yoki imtiyozli qog'oz bo'lishi mumkin)")
+        c.sector = "Noma'lum"               # masalan FISV: Yahoo sohasini umuman bermaydi
+        c.warnings.append("Yahoo kompaniya sohasini bermadi, sohaga bog'liq mezonlar taxminiy")
     if inc is not None and not inc.empty:
         cols = [k for k in sorted(inc.columns) if cell(inc, INCOME["revenue"], k) is not None]
         c.years = [str(k.year) for k in cols]
@@ -196,6 +238,8 @@ def fetch(ticker: str, peers: bool = True) -> Company:
         for key, names in BALANCE.items():
             if (v := cell(qb, names, col)) is not None:
                 c.ttm[key] = v * fx
+    if partial:
+        c.warnings.append("Yahoo hozir soha, analitik, insayder va tengdoshlar ma'lumotini bermadi: tahlil to'liq emas, keyinroq qaytaring. REIT bo'lsa, sog'lik mezonlari mos kelmaydi")
     if partial and c.last("cur_assets") is None:
         raise DataError(f"{t}: Yahoo hozir kompaniya sohasini bermadi (bank yoki REIT bo'lishi mumkin), bir ozdan keyin urinib ko'ring")
     if c.last("fcf") is None and c.last("ocf") is not None and c.last("capex") is not None:
@@ -226,14 +270,12 @@ def fetch(ticker: str, peers: bool = True) -> Company:
         c.earnings_date = str(cal["Earnings Date"][0])
 
     try:
-        h = y.history(period="2y", auto_adjust=False)
-        c.history = h[["Open", "High", "Low", "Close", "Volume"]].dropna()
+        h = y.history(period="2y", auto_adjust=False) if history else None
+        c.history = h[["Open", "High", "Low", "Close", "Volume"]].dropna() if history else None
     except Exception as e:
         log.warning("%s tarix olinmadi: %s", t, e)
         c.warnings.append("Narx tarixi olinmadi, texnik tahlil yo'q")
-    tn = f(get(yf.Ticker("^TNX").fast_info, "last_price"))
-    if tn and 0.5 < tn < 15:
-        c.risk_free = tn / 100
+    c.risk_free = risk_free() or c.risk_free
     if peers:
         c.peers = fetch_peers(t, i.get("industryKey"))
     c.peer_self = peer_metrics(i)

@@ -1,14 +1,20 @@
 """Shaxsiy ma'lumotlar: kuzatuv ro'yxati, pozitsiyalar, jurnal, ogohlantirishlar (SQLite)."""
 from __future__ import annotations
 
+import gzip
+import json
 import sqlite3
+from dataclasses import asdict, replace
 from pathlib import Path
+
+from .model import Company
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS lists(list INTEGER NOT NULL, ticker TEXT NOT NULL, PRIMARY KEY(list, ticker));
 CREATE TABLE IF NOT EXISTS signals(ticker TEXT PRIMARY KEY, state TEXT NOT NULL, entry REAL, stop REAL, tp1 REAL, tp2 REAL,
-  rr REAL, armed INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0, note TEXT DEFAULT '');
+  rr REAL, green INTEGER NOT NULL, armed INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0, note TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS companies(ticker TEXT PRIMARY KEY, day TEXT NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS positions(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, qty REAL NOT NULL,
   entry REAL NOT NULL, stop REAL, tp REAL, opened TEXT DEFAULT (date('now')), hit TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT, qty REAL, entry REAL, exit REAL,
@@ -22,6 +28,9 @@ class Store:
     def __init__(self, path: str | Path) -> None:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
+        cols = [r["name"] for r in self.run("PRAGMA table_info(signals)")]
+        if cols and "green" not in cols:        # rejalar har kuni qayta hisoblanadi, eski jadvalni saqlash shart emas
+            self.run("DROP TABLE signals")
         self.db.executescript(SCHEMA)
         if self.run("SELECT 1 FROM sqlite_master WHERE name='watch'"):      # 1-versiyadagi bitta ro'yxat
             self.run("INSERT OR IGNORE INTO lists SELECT 1, ticker FROM watch")
@@ -46,14 +55,33 @@ class Store:
     def watch(self, n: int, ticker: str) -> None:
         self.run("INSERT OR IGNORE INTO lists VALUES(?,?)", n, ticker)
 
-    def save_signal(self, t: str, state: str, plan: dict | None, armed: bool, note: str) -> str | None:
+    def save_signal(self, t: str, state: str, plan: dict | None, green: int, armed: bool, note: str) -> str | None:
         """Yangi rejani yozadi, avvalgi holatni qaytaradi. Reja deyarli o'zgarmasa, xabar takrorlanmaydi."""
         old = self.run("SELECT * FROM signals WHERE ticker=?", t)
         p = plan or {}
         same = bool(old and old[0]["told"] and p and old[0]["entry"] and abs(p["entry"] / old[0]["entry"] - 1) < 0.02)
-        self.run("INSERT OR REPLACE INTO signals VALUES(?,?,?,?,?,?,?,?,?,?)", t, state, p.get("entry"), p.get("stop"),
-                 p.get("tp1"), p.get("tp2"), p.get("rr"), int(armed), int(same), note)
+        self.run("INSERT OR REPLACE INTO signals VALUES(?,?,?,?,?,?,?,?,?,?,?)", t, state, p.get("entry"), p.get("stop"),
+                 p.get("tp1"), p.get("tp2"), p.get("rr"), green, int(armed), int(same), note)
         return old[0]["state"] if old else None
+
+    def save_company(self, c: Company, day: str) -> None:
+        """Moliyaviy ma'lumot chorakda bir yangilanadi: har kuni qayta yuklamaslik uchun saqlanadi (narx tarixisiz)."""
+        self.run("INSERT OR REPLACE INTO companies VALUES(?,?,?)", c.ticker, day, json.dumps(asdict(replace(c, history=None))))
+
+    def seed(self, folder: Path) -> None:
+        """Bot bilan birga kelgan ro'yxat va moliyaviy ma'lumotni bir marta yuklaydi."""
+        names, bodies = folder / "watchlist.txt", folder / "companies.json.gz"
+        if self.get("seeded") or not names.exists():
+            return
+        with self.db:
+            self.db.executemany("INSERT OR IGNORE INTO lists VALUES(1,?)", [(t,) for t in names.read_text().split()])
+            if bodies.exists():
+                rows = json.loads(gzip.decompress(bodies.read_bytes()))
+                self.db.executemany("INSERT OR IGNORE INTO companies VALUES(?,?,?)", rows)
+        self.set("seeded", 1)
+
+    def companies(self) -> dict[str, tuple[str, Company]]:
+        return {r["ticker"]: (r["day"], Company(**json.loads(r["body"]))) for r in self.run("SELECT * FROM companies")}
 
     def positions(self) -> list[sqlite3.Row]:
         return self.run("SELECT * FROM positions ORDER BY ticker, id")
