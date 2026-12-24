@@ -1,0 +1,21 @@
+"""/dars: kursdagi qoidalardan 1 daqiqalik eslatmalar."""
+LESSONS = [
+    ("Aksiya bu biznes", "Siz ekrandagi raqamni emas, kompaniya ulushini olasiz. Qisqa muddatda narxni his-tuyg'u, uzoq muddatda foyda belgilaydi."),
+    ("Bitta metrikaga ishonmang", "Past P/E arzon degani emas: foyda tushayotgan yoki qarz ko'payayotgan bo'lishi mumkin. Kamida 5-6 metrikani birga ko'ring."),
+    ("Avval sog'lik", "D/E 2 dan past, Current Ratio 1 dan yuqori, foiz qoplash 3x dan yuqori, FCF 3 yil ijobiy. Bir nechtasidan o'tmasa, chetlab o'ting."),
+    ("Foyda fikr, naqd pul fakt", "FCF = operatsion pul oqimi - CapEx. Uni doim sof foyda bilan solishtiring: nisbat 0.8 dan yuqori bo'lsa sog'lom, 0.5 dan past bo'lsa qizil bayroq."),
+    ("ROIC nima deydi", "Har bir investitsiya qilingan dollardan necha sent qaytadi. 15% dan yuqori a'lo, WACC dan past bo'lsa qiymat yo'qolmoqda."),
+    ("ROE tuzog'i", "Qarz kapitalni kamaytirib ROE ni shishiradi. DuPont: sof marja x aktiv aylanmasi x kapital ko'paytuvchi. Uchinchisi katta bo'lsa, ehtiyot bo'ling."),
+    ("Trend suratdan muhim", "14% ga o'sib kelayotgan marja 18% ga tushib kelayotgan marjadan yaxshiroq. 3-5 yilga qarang."),
+    ("Buyback tuzog'i", "EPS 17% o'sib, tushum 2% o'sgan bo'lsa, o'sish aksiya soni kamayganidan. EPS ni doim tushum bilan tekshiring."),
+    ("Boylik mashinasi", "Tushum 10%+ o'sadi, marja kengayadi, FCF o'sadi, ROIC 15% dan yuqori. To'rttasi birga kamdan-kam uchraydi."),
+    ("Xavfsizlik chegarasi", "(Qiymat - narx) / qiymat. Kamida 25-30% chegirma kuting: hisobingiz ham, bozor ham xato qilishi mumkin."),
+    ("Modellar kelishsin", "DCF, Graham, Lynch va RIM bir tomonni ko'rsatsa ishonch yuqori. Kelishmasa, ehtiyot bo'ling."),
+    ("PEG", "P/E ni yillik EPS o'sishiga bo'ling. 1 dan past arzon, 2 dan yuqori qimmat. Prognoz noto'g'ri bo'lsa, PEG ham noto'g'ri."),
+    ("Faqat o'z sohasi bilan", "Bankning P/E si 10, dasturiy ta'minotniki 30 bo'lishi tabiiy. Aksiyani o'z sohasi medianasi bilan solishtiring."),
+    ("10% qoidasi", "Bitta aksiya portfelning 10% dan oshmasin. Xavf qancha yuqori bo'lsa, ulush shuncha kichik."),
+    ("Qizil bayroqlar", "Debitorlik tushumdan tez o'ssa, inventar tannarxdan tez o'ssa yoki \"bir martalik\" xarajat har yili takrorlansa, hisobotni chuqur o'qing."),
+    ("Nima va qachon", "Fundamental tahlil nimani olishni, texnik tahlil qachon olishni aytadi. Avval sifat, keyin vaqt."),
+    ("Yo'q deyish ham strategiya", "Ko'p qizil belgi bo'lsa, o'tkazib yuborish eng yaxshi qaror. Bitta darvoza yopiq bo'lsa, kuting."),
+    ("Sabr", "10% yillik bilan $10 000 30 yilda $174 000 bo'ladi. Compounding faqat vaqt bilan ishlaydi."),
+]

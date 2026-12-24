@@ -1,0 +1,7 @@
+python-telegram-bot[job-queue]==22.8
+yfinance==1.9.0
+pandas==3.1.2
+matplotlib==3.11.2
+anthropic==2.25.0
+python-dotenv
+tzdata

@@ -1,0 +1,242 @@
+"""Ma'lumot manbai: Yahoo Finance (yfinance orqali, kalitsiz, shaxsiy foydalanish uchun)."""
+from __future__ import annotations
+
+import logging
+import math
+import re
+import time
+
+import pandas as pd
+
+from .model import Company, Num
+
+log = logging.getLogger(__name__)
+TICKER_RE = re.compile(r"^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$")
+CACHE_TTL, PEER_TTL, PEERS = 3600, 86400, 10
+_cache: dict[str, tuple[float, Company]] = {}
+_peers: dict[str, tuple[float, dict | None]] = {}
+
+
+class DataError(Exception):
+    """Foydalanuvchiga ko'rsatsa bo'ladigan xato."""
+
+
+def norm(ticker: str) -> str:
+    t = ticker.strip().upper().lstrip("$").replace(".", "-")
+    if not TICKER_RE.match(t):
+        raise DataError(f"\"{ticker[:12]}\" ticker emas. Masalan: TEVA, AAPL, BRK-B")
+    return t
+
+
+def f(x: object) -> Num:
+    try:
+        v = float(x)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+INCOME = {
+    "revenue": ["Total Revenue", "Operating Revenue"], "cogs": ["Cost Of Revenue"], "gross": ["Gross Profit"],
+    "op_income": ["Operating Income", "Total Operating Income As Reported"], "ebit": ["Operating Income", "EBIT"],
+    "interest": ["Interest Expense", "Interest Expense Non Operating"], "pretax": ["Pretax Income"],
+    "tax": ["Tax Provision"], "net_income": ["Net Income Common Stockholders", "Net Income"],
+    "shares": ["Diluted Average Shares", "Basic Average Shares"], "ebitda": ["EBITDA", "Normalized EBITDA"],
+    "unusual": ["Total Unusual Items"],
+}
+CASH = {"ocf": ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"],
+        "capex": ["Capital Expenditure"], "fcf": ["Free Cash Flow"]}
+BALANCE = {
+    "cash": ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"],
+    "receivables": ["Accounts Receivable", "Receivables"], "inventory": ["Inventory"],
+    "cur_assets": ["Current Assets"], "assets": ["Total Assets"], "cur_liab": ["Current Liabilities"],
+    "liab": ["Total Liabilities Net Minority Interest"], "debt": ["Total Debt"],
+    "equity": ["Stockholders Equity", "Common Stock Equity"], "retained": ["Retained Earnings"],
+}
+
+
+def cell(df: pd.DataFrame | None, names: list[str], col: object) -> Num:
+    if df is None or df.empty or col not in df.columns:
+        return None
+    for n in names:
+        if n in df.index:
+            v = df.loc[n, col]
+            v = f(v.iloc[0] if isinstance(v, pd.Series) else v)
+            if v is not None:
+                return v
+    return None
+
+
+def get(obj: object, attr: str) -> object:
+    """Yahoo ayrim bo'limlarni bermasligi mumkin: bu butun tahlilni to'xtatmasin."""
+    try:
+        return getattr(obj, attr)
+    except Exception as e:  # yfinance har xil xato chiqaradi
+        log.warning("%s olinmadi: %s", attr, e)
+        return None
+
+
+def peer_metrics(i: dict) -> dict[str, Num]:
+    """Kompaniya va tengdoshlar bitta usulda olinadi, aks holda solishtirish adolatsiz."""
+    cap, fcf = f(i.get("marketCap")), f(i.get("freeCashflow"))
+    return {
+        "ticker": i.get("symbol"), "pe": f(i.get("trailingPE")), "peg": f(i.get("trailingPegRatio")),
+        "ev_ebitda": f(i.get("enterpriseToEbitda")), "pfcf": cap / fcf if cap and fcf and fcf > 0 else None,
+        "pb": f(i.get("priceToBook")), "ps": f(i.get("priceToSalesTrailing12Months")),
+        "roe": f(i.get("returnOnEquity")), "rev_g": f(i.get("revenueGrowth")), "op_m": f(i.get("operatingMargins")),
+    }
+
+
+def fetch_peers(ticker: str, industry_key: str | None) -> list[dict]:
+    import yfinance as yf
+    if not industry_key:
+        return []
+    top = get(yf.Industry(industry_key), "top_companies")
+    if top is None or len(top) == 0:
+        return []
+    out = []
+    for s in [x for x in top.index if x != ticker][:PEERS]:
+        hit = _peers.get(s)
+        if not hit or time.time() - hit[0] > PEER_TTL:
+            i = get(yf.Ticker(s), "info") or {}
+            same = i.get("currency") == i.get("financialCurrency")
+            hit = _peers[s] = (time.time(), peer_metrics(i) if i.get("marketCap") and same else None)
+        if hit[1]:
+            out.append(hit[1])
+    return out
+
+
+def fix_ttm_fcf(c: Company, q: pd.DataFrame | None, fx: float) -> None:
+    """Yahoo TTM CapEx'i ba'zan choraklar yig'indisiga to'g'ri kelmaydi (masalan TEVA, 2026-09). Choraklarga ishonamiz."""
+    if q is None or q.empty or c.ttm.get("fcf") is None:
+        return
+    xs = [cell(q, CASH["fcf"], k) for k in sorted(q.columns, reverse=True)[:4]]
+    if len(xs) < 4 or None in xs:
+        return
+    total = sum(xs) * fx
+    if abs(total - c.ttm["fcf"]) > 0.1 * max(abs(total), abs(c.ttm["fcf"])):
+        c.warnings.append(f"Yahoo'da 12 oylik FCF (${c.ttm['fcf'] / 1e6:,.0f} mln) choraklar yig'indisiga mos emas, "
+                          f"yig'indi olindi (${total / 1e6:,.0f} mln)")
+        c.ttm["fcf"] = total
+
+
+def fallback_info(y: object) -> dict:
+    """Yahoo'ning profil qismi vaqtincha javob bermasa (429), narx va aksiya sonini ochiq qismidan oladi."""
+    fi = get(y, "fast_info")
+    price, n = (f(get(fi, k)) for k in ("last_price", "shares")) if fi is not None else (None, None)
+    if not price:
+        return {}
+    return {"currentPrice": price, "currency": get(fi, "currency"), "quoteType": get(fi, "quote_type"),
+            "marketCap": price * n if n else None, "averageVolume": get(fi, "three_month_average_volume")}
+
+
+def quote(ticker: str) -> float:
+    import yfinance as yf
+    p = f(get(yf.Ticker(ticker).fast_info, "last_price"))
+    if p is None:
+        raise DataError(f"{ticker}: narx olinmadi")
+    return p
+
+
+def fetch(ticker: str, peers: bool = True) -> Company:
+    import yfinance as yf
+    t = norm(ticker)
+    hit = _cache.get(t)
+    if hit and time.time() - hit[0] < CACHE_TTL:
+        return hit[1]
+    y = yf.Ticker(t)
+    i = get(y, "info") or {}
+    price = f(i.get("currentPrice")) or f(i.get("regularMarketPrice"))
+    partial = not price
+    if partial:
+        i = fallback_info(y)
+        price = f(i.get("currentPrice"))
+    if not price:
+        raise DataError(f"{t}: Yahoo Finance'dan ma'lumot kelmadi. Tickerni tekshiring yoki bir ozdan keyin urinib ko'ring")
+    if i.get("quoteType") not in (None, "EQUITY"):
+        raise DataError(f"{t} aksiya emas ({i.get('quoteType')}). Bu tahlil faqat kompaniya aksiyalari uchun")
+    if i.get("currency") != "USD":
+        raise DataError(f"{t}: narx {i.get('currency')} da. Hozircha faqat AQSH birjasidagi (USD) aksiyalar")
+
+    c = Company(ticker=t, name=i.get("longName") or t, sector=i.get("sector") or "", industry=i.get("industry") or "",
+                price=price, market_cap=f(i.get("marketCap")), beta=f(i.get("beta")),
+                avg_volume=f(i.get("averageVolume")), source="Yahoo Finance")
+
+    fin = i.get("financialCurrency") or "USD"
+    if partial:
+        c.warnings.append("Yahoo hozir soha, analitik, insayder va tengdoshlar ma'lumotini bermadi: tahlil to'liq emas, keyinroq qaytaring. REIT bo'lsa, sog'lik mezonlari mos kelmaydi")
+    fx = 1.0
+    if fin != "USD":
+        rate = f(get(yf.Ticker(f"{fin}USD=X").fast_info, "last_price"))
+        if not rate:
+            raise DataError(f"{t}: hisobot {fin} da, valyuta kursi olinmadi")
+        fx = rate
+        c.warnings.append(f"Hisobot {fin} da, bugungi kurs bilan dollarga o'girildi")
+
+    inc, bal, cf = get(y, "income_stmt"), get(y, "balance_sheet"), get(y, "cash_flow")
+    if inc is not None and not inc.empty:
+        cols = [k for k in sorted(inc.columns) if cell(inc, INCOME["revenue"], k) is not None]
+        c.years = [str(k.year) for k in cols]
+        for table, spec in ((inc, INCOME), (bal, BALANCE), (cf, CASH)):
+            for key, names in spec.items():
+                k_fx = 1.0 if key == "shares" else fx
+                c.annual[key] = [None if (v := cell(table, names, k)) is None else v * k_fx for k in cols]
+
+    for table, spec in ((get(y, "ttm_income_stmt"), INCOME), (get(y, "ttm_cash_flow"), CASH)):
+        if table is not None and not table.empty:
+            col = table.columns[0]
+            c.ttm_label = f"{col:%Y-%m-%d}"
+            for key, names in spec.items():
+                if key != "shares" and (v := cell(table, names, col)) is not None:
+                    c.ttm[key] = v * fx
+    fix_ttm_fcf(c, get(y, "quarterly_cash_flow"), fx)
+    qb = get(y, "quarterly_balance_sheet")
+    if qb is not None and not qb.empty:
+        col = max(qb.columns)
+        for key, names in BALANCE.items():
+            if (v := cell(qb, names, col)) is not None:
+                c.ttm[key] = v * fx
+    if partial and c.last("cur_assets") is None:
+        raise DataError(f"{t}: Yahoo hozir kompaniya sohasini bermadi (bank yoki REIT bo'lishi mumkin), bir ozdan keyin urinib ko'ring")
+    if c.last("fcf") is None and c.last("ocf") is not None and c.last("capex") is not None:
+        c.ttm["fcf"] = c.last("ocf") + c.last("capex")
+
+    c.forward_eps = f(i.get("forwardEps")) if fin == "USD" else None
+    ge = get(y, "growth_estimates")
+    if ge is not None and not ge.empty and "+1y" in ge.index:
+        c.growth_est = f(ge.loc["+1y"].iloc[0])
+    c.payout = f(i.get("payoutRatio"))
+    c.div_yield = (f(i.get("dividendRate")) or 0) / price or None
+    c.target_mean, c.target_low, c.target_high = (f(i.get(k)) for k in ("targetMeanPrice", "targetLowPrice", "targetHighPrice"))
+    c.rec_mean, c.n_analysts = f(i.get("recommendationMean")), f(i.get("numberOfAnalystOpinions"))
+    c.inst_pct, c.short_float = f(i.get("heldPercentInstitutions")), f(i.get("shortPercentOfFloat"))
+    ih = get(y, "institutional_holders")
+    if ih is not None and {"Shares", "pctChange"} <= set(getattr(ih, "columns", [])):
+        x = ih[["Shares", "pctChange"]].dropna().astype(float)
+        if len(x) >= 3:
+            now, before = x["Shares"].sum(), (x["Shares"] / (1 + x["pctChange"])).sum()
+            c.inst_change = f(now / before - 1)
+    ip = get(y, "insider_purchases")
+    if ip is not None and not ip.empty and "Shares" in ip:
+        row = ip[ip.iloc[:, 0].astype(str).str.contains("% Net Shares")]
+        if len(row):
+            c.insider_net = f(row["Shares"].iloc[0])
+    cal = get(y, "calendar") or {}
+    if cal.get("Earnings Date"):
+        c.earnings_date = str(cal["Earnings Date"][0])
+
+    try:
+        h = y.history(period="2y", auto_adjust=False)
+        c.history = h[["Open", "High", "Low", "Close", "Volume"]].dropna()
+    except Exception as e:
+        log.warning("%s tarix olinmadi: %s", t, e)
+        c.warnings.append("Narx tarixi olinmadi, texnik tahlil yo'q")
+    tn = f(get(yf.Ticker("^TNX").fast_info, "last_price"))
+    if tn and 0.5 < tn < 15:
+        c.risk_free = tn / 100
+    if peers:
+        c.peers = fetch_peers(t, i.get("industryKey"))
+    c.peer_self = peer_metrics(i)
+    if not partial and peers:
+        _cache[t] = (time.time(), c)
+    return c

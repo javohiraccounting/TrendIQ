@@ -1,0 +1,100 @@
+"""Shaxsiy ma'lumotlar: kuzatuv ro'yxati, pozitsiyalar, jurnal, ogohlantirishlar (SQLite)."""
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS lists(list INTEGER NOT NULL, ticker TEXT NOT NULL, PRIMARY KEY(list, ticker));
+CREATE TABLE IF NOT EXISTS signals(ticker TEXT PRIMARY KEY, state TEXT NOT NULL, entry REAL, stop REAL, tp1 REAL, tp2 REAL,
+  rr REAL, armed INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0, note TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS positions(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, qty REAL NOT NULL,
+  entry REAL NOT NULL, stop REAL, tp REAL, opened TEXT DEFAULT (date('now')), hit TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT, qty REAL, entry REAL, exit REAL,
+  opened TEXT, closed TEXT DEFAULT (date('now')));
+CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, level REAL NOT NULL,
+  up INTEGER NOT NULL, note TEXT DEFAULT '');
+"""
+
+
+class Store:
+    def __init__(self, path: str | Path) -> None:
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        if self.run("SELECT 1 FROM sqlite_master WHERE name='watch'"):      # 1-versiyadagi bitta ro'yxat
+            self.run("INSERT OR IGNORE INTO lists SELECT 1, ticker FROM watch")
+            self.run("DROP TABLE watch")
+
+    def run(self, sql: str, *args: object) -> list[sqlite3.Row]:
+        with self.db:
+            return self.db.execute(sql, args).fetchall()
+
+    def get(self, key: str, default: str = "") -> str:
+        r = self.run("SELECT value FROM settings WHERE key=?", key)
+        return r[0]["value"] if r else default
+
+    def set(self, key: str, value: object) -> None:
+        self.run("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, str(value))
+
+    def watchlist(self, n: int | None = None) -> list[str]:
+        """n-ro'yxat; n berilmasa, ikkalasi birga."""
+        rows = self.run("SELECT DISTINCT ticker FROM lists WHERE list=? OR ? IS NULL ORDER BY ticker", n, n)
+        return [r["ticker"] for r in rows]
+
+    def watch(self, n: int, ticker: str) -> None:
+        self.run("INSERT OR IGNORE INTO lists VALUES(?,?)", n, ticker)
+
+    def save_signal(self, t: str, state: str, plan: dict | None, armed: bool, note: str) -> str | None:
+        """Yangi rejani yozadi, avvalgi holatni qaytaradi. Reja deyarli o'zgarmasa, xabar takrorlanmaydi."""
+        old = self.run("SELECT * FROM signals WHERE ticker=?", t)
+        p = plan or {}
+        same = bool(old and old[0]["told"] and p and old[0]["entry"] and abs(p["entry"] / old[0]["entry"] - 1) < 0.02)
+        self.run("INSERT OR REPLACE INTO signals VALUES(?,?,?,?,?,?,?,?,?,?)", t, state, p.get("entry"), p.get("stop"),
+                 p.get("tp1"), p.get("tp2"), p.get("rr"), int(armed), int(same), note)
+        return old[0]["state"] if old else None
+
+    def positions(self) -> list[sqlite3.Row]:
+        return self.run("SELECT * FROM positions ORDER BY ticker, id")
+
+    def close(self, ticker: str, price: float, qty: float | None = None) -> tuple[float, float]:
+        """FIFO bo'yicha yopadi. Qaytaradi: (yopilgan soni, foyda $)."""
+        rows = self.run("SELECT * FROM positions WHERE ticker=? ORDER BY id", ticker)
+        have = sum(r["qty"] for r in rows)
+        left = have if qty is None else qty
+        if not rows or left <= 0 or left > have + 1e-9:
+            raise ValueError(have)
+        done, pnl = left, 0.0
+        with self.db:
+            for r in rows:
+                q = min(left, r["qty"])
+                if q <= 1e-9:
+                    break
+                pnl += q * (price - r["entry"])
+                self.db.execute("INSERT INTO journal(ticker,qty,entry,exit,opened) VALUES(?,?,?,?,?)",
+                                (ticker, q, r["entry"], price, r["opened"]))
+                if r["qty"] - q <= 1e-9:
+                    self.db.execute("DELETE FROM positions WHERE id=?", (r["id"],))
+                else:
+                    self.db.execute("UPDATE positions SET qty=qty-? WHERE id=?", (q, r["id"]))
+                left -= q
+        return done, pnl
+
+    def stats(self) -> dict | None:
+        rows = self.run("SELECT * FROM journal ORDER BY id")
+        if not rows:
+            return None
+        p = [r["qty"] * (r["exit"] - r["entry"]) for r in rows]
+        w, l = [x for x in p if x > 0], [x for x in p if x <= 0]
+        aw, al = sum(w) / len(w) if w else 0.0, -sum(l) / len(l) if l else 0.0
+        return {"n": len(p), "total": sum(p), "win": len(w) / len(p), "avg_win": aw, "avg_loss": al,
+                "payoff": aw / al if al else None, "expect": sum(p) / len(p), "last": rows[-5:]}
+
+
+def position_size(capital: float, risk_pct: float, entry: float, stop: float, max_share: float) -> dict:
+    """Ikki chegaraning kichigi: bitta bitimdagi risk va portfeldagi eng katta ulush."""
+    by_risk = capital * risk_pct / 100 / (entry - stop)
+    by_share = capital * max_share / entry
+    q = int(min(by_risk, by_share))
+    return {"qty": q, "cost": q * entry, "loss": q * (entry - stop), "limit": "risk" if by_risk <= by_share else "ulush"}
