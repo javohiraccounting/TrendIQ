@@ -1,7 +1,6 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
   "deploy": {
-    "startCommand": "python -u app.py",
-    "restartPolicyType": "ON_FAILURE"
+    "startCommand": "sh -c \"cd / && python -u -m app.app\""
   }
 }
