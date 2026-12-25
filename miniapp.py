@@ -1,6 +1,6 @@
 """Telegram ichidagi ilova: bitta sahifa (web.html) va unga ma'lumot beradigan kichik server.
 
-Har so'rovda Telegram imzosi tekshiriladi, faqat egasi va u ruxsat bergan akkauntlar kiradi.
+Har so'rovda Telegram imzosi tekshiriladi, mehmon faqat o'z ma'lumotini ko'radi (A.view).
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -132,7 +133,7 @@ def portfolio(rows: list, hist: dict, names: dict[str, str]) -> dict:
 
 # ---------- ilova so'rovlari ----------
 async def state(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
-    s: Store = bd["store"]
+    s: Store = A.view(bd)
     i = dt.date.today().toordinal() % len(LESSONS)
     rows = s.positions()
     hist = await prices(bd, sorted({r["ticker"] for r in rows}))
@@ -147,14 +148,17 @@ async def state(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 
 async def rows(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     """Ikkala ro'yxat va oxirgi skaner natijasi."""
-    s: Store = bd["store"]
+    s: Store = A.view(bd)
     done = json.loads(s.get("web_rows", "{}"))
+    if A.guest():
+        seen = {r["ticker"] for r in s.run(s.scope)}
+        done["rows"] = [r for r in done.get("rows", []) if r["t"] in seen]
     return {"lists": {n: s.watchlist(n) for n in scan.LISTS}, "busy": bd["scan_lock"].locked(), "at": done.get("at"), "rows": done.get("rows", []),
             "least": int(s.get("least", str(scan.LEAST)))}
 
 
 async def stock(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
-    s: Store = bd["store"]
+    s: Store = A.view(bd)
     a = await A.analyse(str(q["t"]))
     x = webdata.row(a)
     t, p, cap, size = x["t"], x["plan"], float(s.get("capital", "0")), None
@@ -166,7 +170,7 @@ async def stock(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 
 
 async def watch(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
-    s, n, t = bd["store"], int(q["list"]), data.norm(str(q["t"]))
+    s, n, t = A.view(bd), int(q["list"]), data.norm(str(q["t"]))
     if n not in scan.LISTS:
         raise ValueError(n)
     if q["on"]:
@@ -181,18 +185,18 @@ async def pos_add(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     stop, tp = (A.number(str(q[k])) if str(q.get(k) or "").strip() else None for k in ("stop", "tp"))
     if (stop and stop >= e) or (tp and tp <= e):
         raise ApiError(422, "Stop kirishdan past, TP esa yuqori bo'lishi kerak.")
-    if bd["store"].from_ibkr(t):
+    if A.view(bd).from_ibkr(t):
         raise ApiError(422, A.OWNED.format(t))
-    bd["store"].run("INSERT INTO positions(ticker,qty,entry,stop,tp) VALUES(?,?,?,?,?)", t, n, e, stop, tp)
+    A.view(bd).run("INSERT INTO positions(ticker,qty,entry,stop,tp) VALUES(?,?,?,?,?)", t, n, e, stop, tp)
     return {}
 
 
 async def pos_close(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     t, n = data.norm(str(q["t"])), A.number(str(q["q"]))
-    if bd["store"].from_ibkr(t):
+    if A.view(bd).from_ibkr(t):
         raise ApiError(422, A.OWNED.format(t))
     try:
-        done, pnl = bd["store"].close(t, A.number(str(q["p"])), n)
+        done, pnl = A.view(bd).close(t, A.number(str(q["p"])), n)
     except ValueError as e:
         if e.args and isinstance(e.args[0], float | int):
             raise ApiError(422, f"{t}: ochiq {e.args[0]:g} ta bor, shundan ko'pini yopib bo'lmaydi.") from None
@@ -202,9 +206,9 @@ async def pos_close(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 
 async def pos_del(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     t = data.norm(str(q["t"]))
-    if bd["store"].from_ibkr(t):
+    if A.view(bd).from_ibkr(t):
         raise ApiError(422, A.OWNED.format(t))
-    bd["store"].run("DELETE FROM positions WHERE ticker=?", t)
+    A.view(bd).run("DELETE FROM positions WHERE ticker=?", t)
     return {}
 
 
@@ -212,8 +216,8 @@ async def capital(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     cap, risk = A.number(str(q["capital"])), A.number(str(q["risk"]))
     if risk > 5:
         raise ApiError(422, "Bitta bitimda 5% dan ortiq risk juda xavfli. 0.5 dan 2 gacha yozing.")
-    bd["store"].set("capital", cap)
-    bd["store"].set("risk", risk)
+    A.view(bd).set("capital", cap)
+    A.view(bd).set("risk", risk)
     return {}
 
 
@@ -225,7 +229,8 @@ async def ask(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 
 
 async def feed(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
-    p, lang, end = await A.get_pack(bd), LANG.get(), dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=8)
+    s = A.view(bd)
+    p, lang, end = A.open_pack(await A.get_pack(bd), s), LANG.get(), dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=8)
     return {"market": [[tr(n), v, c] for n, v, c in p.market],
             "items": [{"t": t, "who": i.who, "url": i.url, "at": i.at.timestamp()} for i, t in news.headlines(p, lang)],
             "events": [{"at": e.at.timestamp(), "n": tr(e.name), "last": e.show(e.last)} for e in p.events if e.at < end][:10],
@@ -235,7 +240,9 @@ async def feed(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 
 async def rescan(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     """Skanerni boshlaydi. Natija ilovaga ham, chatga ham keladi."""
-    if not bd["scan_lock"].locked() and bd["store"].watchlist():
+    if A.guest():
+        raise ApiError(403, "Skaner birja kunlari 18:00 da o'zi ishlaydi, natijasi shu yerda chiqadi.")
+    if not bd["scan_lock"].locked() and A.view(bd).watchlist():
         job = asyncio.create_task(A.run_scan(bot, bd))
         _jobs.add(job)
         job.add_done_callback(lambda j: (_jobs.discard(j), j.cancelled() or not j.exception() or log.error("skaner", exc_info=j.exception())))
@@ -245,7 +252,7 @@ async def rescan(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 async def lang(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     if q["lang"] not in LANGS:
         raise ValueError
-    bd["store"].set(f"lang:{uid}", q["lang"])
+    A.view(bd).set(f"lang:{uid}", q["lang"])
     return {}
 
 
@@ -257,9 +264,10 @@ async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple
     uid = user_of(init, bot.token, time.time())
     if uid is None:
         return 401, {"error": "Ilovani yopib, botdan qayta oching."}
-    LANG.set(A.lang_of(s, uid))
-    if not A.allowed(s, uid):
-        return 403, {"error": tr("Bu shaxsiy ilova. Kirish uchun botga /start yuborib, ruxsat so'rang.")}
+    refused = A.admit(bd, uid, app=True)
+    LANG.set(A.lang_of(A.view(bd), uid))
+    if refused:
+        return (429 if refused == A.SLOW else 403), {"error": tr(refused)}
     if name not in API:
         return 404, {"error": "404"}
     try:
@@ -271,6 +279,8 @@ async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple
         return e.status, {"error": tr(str(e))}
     except (data.DataError, ai.AIError) as e:
         return 422, {"error": tr(str(e))}
+    except sqlite3.IntegrityError:
+        return 422, {"error": tr(A.FULL)}
     except (KeyError, ValueError, TypeError):
         return 422, {"error": tr("Kiritilgan qiymat noto'g'ri, tekshirib qayta yozing.")}
     except Exception:

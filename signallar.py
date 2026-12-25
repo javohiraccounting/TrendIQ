@@ -159,19 +159,26 @@ def save(s: Store, cards: list[dict]) -> None:
             (x["t"], x["st"], order(x), json.dumps(x, ensure_ascii=False)) for x in cards])
 
 
+def expire(s: Store) -> None:
+    """Qoidalar o'zgarganda: eski kartalar signal sifatida ko'rinmaydi, eski rejalar bo'yicha xabar ketmaydi. Yangi hisob ularni almashtiradi.
+    Nomi va halolligi qoladi: kanal posti tekshiruvi shulardan foydalanadi."""
+    s.run("UPDATE cards SET st=''")
+    s.run("UPDATE signals SET armed=0")
+
+
 def load(s: Store, ticker: str) -> dict | None:
-    r = s.run("SELECT body FROM cards WHERE ticker=?", ticker)
+    r = s.run("SELECT body FROM cards WHERE ticker=? AND st<>''", ticker)
     return json.loads(r[0]["body"]) if r else None
 
 
 def counts(s: Store) -> dict[str, int]:
-    return {r["st"]: r["n"] for r in s.run("SELECT st, count(*) AS n FROM cards WHERE ticker IN (SELECT ticker FROM lists) GROUP BY st")}
+    return {r["st"]: r["n"] for r in s.run(f"SELECT st, count(*) AS n FROM cards WHERE st<>'' AND ticker IN ({s.scope}) GROUP BY st")}
 
 
 def page(s: Store, st: str, n: int) -> tuple[list[dict], int]:
     """Bo'limning n-sahifasi (0 dan), kuchlisi oldin; ikkinchisi: sahifalar soni."""
     total = counts(s).get(st, 0)
-    rows = s.run("SELECT body FROM cards WHERE st=? AND ticker IN (SELECT ticker FROM lists) ORDER BY rank DESC, ticker LIMIT ? OFFSET ?", st, PAGE, n * PAGE)
+    rows = s.run(f"SELECT body FROM cards WHERE st=? AND ticker IN ({s.scope}) ORDER BY rank DESC, ticker LIMIT ? OFFSET ?", st, PAGE, n * PAGE)
     return [json.loads(r["body"]) for r in rows], max(1, -(-total // PAGE))
 
 

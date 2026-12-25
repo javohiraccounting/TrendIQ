@@ -10,11 +10,12 @@ import re
 import time
 from html import escape as esc
 
-from telegram import Bot, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, Update
+import pandas as pd
+from telegram import Bot, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, ReplyParameters, Update
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import TelegramError
 
-from . import ai, app as A, charts, data, halal, news, report, scan, signallar, taymfreym
+from . import ai, app as A, charts, data, halal, news, report, scan, signallar, taymfreym, technical
 from .model import Company
 from .report import usd
 from .storage import Store
@@ -25,6 +26,7 @@ FILLER = re.compile(r"\b(tahlil|tahlili|qil|qilib|ber|haqida|aksiyasi|aksiyasini
 TAIL = re.compile(r"[\s,.]+(incorporated|inc|corporation|corp|company|co|plc|ltd|limited|holdings?|group|n\.?v|s\.?a|ag|the)\b\.?.*$", re.I)
 MONEY = re.compile(r"portfel|pozitsiya|портфел|позици|portfolio|position", re.I)
 CHANNEL_MAX, CHANNEL_TOP = 5, 3
+HOLD = 60           # kanal signali shuncha savdo kunida TP1 yoki stopga yetmasa, muddati tugaydi
 STALE = 900         # tasdiq kutayotganlarni qayta tekshirish oralig'i, soniya
 
 
@@ -193,6 +195,10 @@ Foydalanuvchi izohi: {savol}"""
 
 async def photo(update: Update, ctx: A.Ctx) -> None:
     m = update.message
+    what, at = ctx.user_data.pop("wait", None) or ("", 0.0)
+    if what == "xato" and time.monotonic() - at < 900 or (m.caption or "").startswith("/xato"):
+        await A.send_fault(update, ctx, (m.caption or "").removeprefix("/xato").strip(), m.photo[-1].file_id)
+        return
     await ctx.bot.send_chat_action(m.chat_id, ChatAction.TYPING)
     blob = bytes(await (await m.photo[-1].get_file()).download_as_bytearray())
     out = await ai.write(CHART_PROMPT.format(til=ai.YOZUV[LANG.get()].lower(), savol=(m.caption or "yo'q")[:500]), CHART, LANG.get(),
@@ -214,11 +220,16 @@ async def vix() -> float | None:
         return None
 
 
+def trading(now: dt.datetime) -> bool:
+    """now: Nyu-York vaqti."""
+    return scan.trading_day(now.date()) and dt.time(9, 30) <= now.time() < scan.close_time(now.date())
+
+
 def market_line(now: dt.datetime) -> str:
     """now: Nyu-York vaqti. Vaqtlar Toshkent bo'yicha ko'rsatiladi."""
     day = now.date()
     at = lambda d, t: dt.datetime.combine(d, t, A.NEW_YORK).astimezone(A.TASHKENT)  # noqa: E731
-    if scan.trading_day(day) and dt.time(9, 30) <= now.time() < scan.close_time(day):
+    if trading(now):
         return f"🟢 AQSH birjasi ochiq, {at(day, scan.close_time(day)):%H:%M} da yopiladi."
     if now.time() >= dt.time(9, 30):
         day += dt.timedelta(days=1)
@@ -273,34 +284,46 @@ def first_post(s: Store) -> str:
     return f"Keyingi post {s.get('news_time', '08:30')} da o'zi chiqadi."
 
 
-async def to_channel(bot: Bot, s: Store, text: str, png: bytes = b"") -> bool:
-    """Tasdiqsiz xabar, faqat avtomatik rejimda. Chiqmasa, egasiga kuniga bir marta aytiladi."""
+async def to_channel(bot: Bot, s: Store, text: str, png: bytes = b"", reply: int | None = None) -> int:
+    """Tasdiqsiz xabar, faqat avtomatik rejimda. Chiqqan post raqamini qaytaradi, chiqmasa 0. reply: qaysi postga javob. Chiqmasa, egasiga kuniga bir marta aytiladi."""
     if not s.get("channel") or not auto(s):
-        return False
+        return 0
+    link = {"reply_parameters": ReplyParameters(reply, allow_sending_without_reply=True)} if reply else {}
     try:
         if png and news.plain_len(text) <= news.CAPTION:
-            await bot.send_photo(s.get("channel"), png, caption=text, parse_mode=ParseMode.HTML)
+            m = await bot.send_photo(s.get("channel"), png, caption=text, parse_mode=ParseMode.HTML)
         else:
-            await bot.send_message(s.get("channel"), text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
-        return True
+            m = await bot.send_message(s.get("channel"), text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, **link)
+        return m.message_id
     except TelegramError as e:
         A.log.warning("kanalga chiqmadi: %s", e)
         today = str(dt.datetime.now(A.TASHKENT).date())
         if s.get("chan_fail") != today:
             s.set("chan_fail", today)
             await A.tell(bot, s, "Kanalga chiqmadi. Bot kanalda administrator ekanini va \"Xabar joylash\" huquqi borligini tekshiring: /kanal")
-        return False
+        return 0
 
 
 def public(x: dict, price: float, conf: dict | None) -> list[str]:
-    """Kanalga chiqadigan signal: faqat ommaviy raqamlar. Pozitsiya, summa va bot buyruqlari kirmaydi."""
+    """Kuzatuvdagi aksiya kanalda: faqat ommaviy raqamlar. Pozitsiya, summa va bot buyruqlari kirmaydi."""
     p, state = x["plan"], signallar.place(price, x["plan"], True, False, conf)
-    where = {signallar.ZONE: "zonada, qaytish tasdig'i bor", signallar.CONF: "zonada, qaytish tasdig'i kutilmoqda"}.get(state, "zonaga yaqin, kutamiz")
-    L = [f"<b>{x['t']}</b> · {esc(x['n'])}", f"Narx {usd(price)}: {where}", f"Kirish zonasi: {usd(p.get('low') or p['entry'])} - {usd(p['entry'])}",
-         f"Stop: {usd(p['stop'])} ({p['stop'] / p['entry'] - 1:+.1%})",
-         f"TP1: {usd(p['tp1'])} ({p['tp1'] / p['entry'] - 1:+.1%}) · TP2: {usd(p['tp2'])} ({p['tp2'] / p['entry'] - 1:+.1%})", f"Foyda/risk: {scan.reward(p, price):.1f}"]
-    L += [f"✅ {esc(r)}" for r in x["pro"][:2]] + [f"⚠️ {esc(r.split(': adolatli')[0])}" for r in x["con"][:1]]
+    where = {signallar.ZONE: "zonada", signallar.CONF: "zonada, tasdiq kutilmoqda"}.get(state, "zonaga yaqin, kutamiz")
+    return [f"<b>{x['t']}</b> · {esc(x['n'])}", f"Narx {usd(price)}: {where}", f"Kirish zonasi: {usd(p.get('low') or p['entry'])} - {usd(p['entry'])}",
+            f"Stop: {usd(p['stop'])} · TP1: {usd(p['tp1'])} · Foyda/risk: {scan.reward(p, price):.1f}", *why_lines(x)]
+
+
+def why_lines(x: dict) -> list[str]:
+    L = [f"✅ {esc(r)}" for r in x["pro"][:2]] + [f"⚠️ {esc(r.split(': adolatli')[0])}" for r in x["con"][:1]]
     return L + ([f"☪️ AAOIFI saralashi: {report.HALAL[x['halal']]}"] if x["halal"] else [])
+
+
+def signal_post(n: int, x: dict, r: dict, price: float) -> str:
+    """Kanaldagi signal. Foizlar post chiqqan paytdagi narxdan: natija ham shu narxdan hisoblanadi."""
+    gain = lambda v: f"{usd(v)} ({v / price - 1:+.1%})"  # noqa: E731
+    return "\n".join([f"🟢 <b>TRENDIQ SIGNALI #{n}</b>", "", f"📌 <b>{x['t']}</b> · {esc(x['n'])}", f"💵 Kirish: <b>{usd(price)}</b>, {usd(r['entry'])} dan yuqorida emas",
+                      f"🛑 Stop: <b>{gain(r['stop'])}</b>", f"🎯 TP1: <b>{gain(r['tp1'])}</b>", f"🎯 TP2: {gain(r['tp2'])}",
+                      f"⚖️ Foyda/risk: {technical.ratio(price, r):.1f}", f"⏳ Muddati: {HOLD} savdo kuni", "", *why_lines(x), "",
+                      "Natijasi TP1, stop yoki muddat bo'yicha shu postga javob bo'lib chiqadi.", news.FOOT])
 
 
 def lawful(x: dict) -> bool:
@@ -319,37 +342,164 @@ def signals_on(s: Store) -> bool:
 
 
 async def channel_daily(bot: Bot, s: Store, cards: dict[str, dict], level: float | None, day: dt.date) -> None:
-    """18:00 skaneridan keyin eng kuchli uchtasi."""
+    """18:00 skaneridan keyin eng kuchli uchtasi. Bu kuzatuv ro'yxati: signal deb hisoblanmaydi va natijaga kirmaydi."""
     least = int(s.get("least", str(scan.LEAST)))
     top = sorted((x for x in cards.values() if x["st"] in (signallar.ZONE, signallar.CONF, signallar.NEAR) and x["green"] >= least and lawful(x)),
                  key=lambda x: (-x["green"], -x["score"]))[:CHANNEL_TOP]
-    if not signals_on(s) or not top:
+    if not signals_on(s) or not top or not scan.trading_day(day) or s.get("chan_daily") == str(day):       # kuniga bir marta, faqat birja kuni
         return
-    L = [f"📡 <b>Kun signallari, {day:%d.%m.%Y}</b>"] + [scan.mood(level)] * (level is not None)
+    L = [f"👀 <b>Bugun kuzatamiz, {day:%d.%m.%Y}</b>", "Bu hali signal emas. Tasdiq kelsa, signal alohida post bo'lib chiqadi."] + [scan.mood(level)] * (level is not None)
     for medal, x in zip("🥇🥈🥉", top):
         first, *rest = public(x, x["p"], x.get("conf"))
         L += ["", f"{medal} {first}", *rest]
-    await to_channel(bot, s, "\n".join([*L, "", news.FOOT]))
+    if await to_channel(bot, s, "\n".join([*L, "", news.FOOT])):
+        s.set("chan_daily", day)
 
 
 async def channel_alert(bot: Bot, s: Store, hits: list[tuple[dict, float]], cards: dict[str, dict | None], conf: dict[str, dict]) -> None:
-    """Narx zonada va qaytish tasdiqlanganda (tasdiqsizi kanalga chiqmaydi), kuniga ko'pi bilan CHANNEL_MAX ta aksiya."""
-    today = str(dt.datetime.now(A.TASHKENT).date())
-    day, _, n = s.get("chan_count").partition(" ")
-    left = CHANNEL_MAX - (int(n) if day == today else 0)
-    rows = [(cards[r["ticker"]], p) for r, p in hits if conf.get(r["ticker"], {}).get("ok") and cards.get(r["ticker"]) and lawful(cards[r["ticker"]])][:max(left, 0)]
-    if not signals_on(s) or not rows:
+    """Narx zonada va qaytish tasdiqlanganda har aksiyaga alohida signal (tasdiqsizi chiqmaydi), kuniga ko'pi bilan CHANNEL_MAX ta.
+    Har biri bazaga yoziladi va natijasi follow() da kuzatiladi. Oldingi signali ochiq aksiya qayta chiqmaydi."""
+    if not signals_on(s) or not trading(dt.datetime.now(A.NEW_YORK)):     # yopilgandan keyin shu narxda kirib bo'lmaydi
         return
-    L, png = ["🟢 <b>Narx kirish zonasida, tasdiq bor</b>"], b""
-    for x, p in rows:
-        L += ["", *public(x, p, conf.get(x["t"]))]
-    if len(rows) == 1:
-        h = (await asyncio.to_thread(data.histories, [rows[0][0]["t"]])).get(rows[0][0]["t"])
+    today, chan = str(dt.datetime.now(A.TASHKENT).date()), s.get("channel")
+    day, _, n = s.get("chan_count").partition(" ")
+    count = int(n) if day == today else 0
+    for r, price in hits:
+        t, x = r["ticker"], cards.get(r["ticker"])
+        if count >= CHANNEL_MAX or not (conf.get(t, {}).get("ok") and x and lawful(x) and r["stop"] < price < r["tp1"]) or s.run(
+                "SELECT 1 FROM posted WHERE ticker=? AND chan=? AND state=''", t, chan):
+            continue
+        num = s.run("SELECT count(*) AS n FROM posted WHERE chan=?", chan)[0]["n"] + 1
+        h, png = (await asyncio.to_thread(data.histories, [t])).get(t), b""
         if h is not None and len(h) >= 40:
             LANG.set("uz")              # kanal rasmi doim o'zbekcha
-            png = await asyncio.to_thread(charts.entry, rows[0][0]["t"], h, rows[0][0]["plan"])
-    if await to_channel(bot, s, "\n".join([*L, "", news.FOOT]), png):
-        s.set("chan_count", f"{today} {CHANNEL_MAX - left + len(rows)}")
+            png = await asyncio.to_thread(charts.entry, t, h, x["plan"] | {k: r[k] for k in ("entry", "stop", "tp1", "tp2")})
+        msg = await to_channel(bot, s, signal_post(num, x, r, price), png)
+        if msg:
+            at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+            s.run("INSERT INTO posted(chan,ticker,at,price,stop,tp1,msg,seen) VALUES(?,?,?,?,?,?,?,?)", chan, t, at, price, r["stop"], r["tp1"], msg, at)
+            count += 1
+            s.set("chan_count", f"{today} {count}")
+
+
+# ---------- kanal: natijalar ----------
+def bars(ticker: str, period: str) -> pd.DataFrame | None:
+    """5 daqiqalik shamlar, vaqti UTC. Split bo'lsa, ustuni bilan."""
+    import yfinance as yf
+    h = yf.Ticker(ticker).history(period=period, interval="5m", auto_adjust=False)
+    return h.tz_convert("UTC") if len(h) else None
+
+
+def deadline(at: dt.datetime) -> dt.date:
+    """Signal chiqqan kundan keyingi HOLD-savdo kuni."""
+    d, n = at.astimezone(A.NEW_YORK).date(), 0
+    while n < HOLD:
+        d += dt.timedelta(days=1)
+        n += scan.trading_day(d)
+    return d
+
+
+def settle_signal(r: dict, h: pd.DataFrame, now: dt.datetime) -> dict:
+    """Signalni yangi shamlar bo'yicha yuritadi. Bitta shamda stop ham, TP1 ham bo'lsa, stop deb olinadi: natija oshirib ko'rsatilmaydi.
+    Narx stopdan sakrab o'tsa, haqiqiy (yomonroq) narx olinadi."""
+    r, last = dict(r), deadline(dt.datetime.fromisoformat(r["at"]))
+    h = h[h.index >= pd.Timestamp(r["seen"])]
+    h = h[h.index + pd.Timedelta(minutes=5) <= pd.Timestamp(now)]        # tugamagan sham keyingi safar ko'riladi
+    for k in [x for x in h.get("Stock Splits", ()) if x]:
+        r |= {c: r[c] / k for c in ("price", "stop", "tp1")}
+    for t, o, hi, lo, c in zip(h.index, h["Open"], h["High"], h["Low"], h["Close"]):
+        day = t.tz_convert(A.NEW_YORK)
+        r["seen"] = (t + pd.Timedelta(minutes=5)).isoformat()
+        end = day.date() > last or day.date() == last and (day + pd.Timedelta(minutes=5)).time() >= scan.close_time(last)
+        state, out = ("stop", min(o, r["stop"])) if lo <= r["stop"] else ("tp", r["tp1"]) if hi >= r["tp1"] else ("vaqt", c) if end else ("", 0)
+        if state:
+            return r | {"state": state, "closed": day.date().isoformat(), "exit": float(out), "r": float((out - r["price"]) / (r["price"] - r["stop"]))}
+    return r
+
+
+def outcome(r: dict, n: int) -> str:
+    head = {"tp": "🎯 <b>TP1 ga yetdi</b>", "stop": "🛑 <b>Stop ishladi</b>", "vaqt": "⌛️ <b>Muddati tugadi</b>"}[r["state"]]
+    return (f"{head}: {r['ticker']}, signal #{n}\n\nKirish {usd(r['price'])}, chiqish {usd(r['exit'])}: {r['exit'] / r['price'] - 1:+.1%}\n"
+            f"Natija: <b>{r['r']:+.2f}R</b>\n\n{news.FOOT}")
+
+
+async def follow(bot: Bot, s: Store) -> set[str]:
+    """Kanaldagi ochiq signallarni tekshiradi, natijasini signal postiga javob qilib chiqaradi. Narxi kelmagan tickerlarni qaytaradi."""
+    lost, now, got = set(), dt.datetime.now(dt.timezone.utc), {}
+    for row in s.run("SELECT * FROM posted WHERE state='' ORDER BY id"):
+        # Yahoo 5 daqiqalik narxni 60 kungacha saqlaydi: bot uzoq o'chiq turgan bo'lsa ham orasi tekshiriladi
+        t = (row["ticker"], "5d" if now - dt.datetime.fromisoformat(row["seen"]) < dt.timedelta(days=4) else "60d")
+        try:
+            got[t] = got[t] if t in got else await asyncio.to_thread(bars, *t)
+        except Exception as e:
+            A.log.warning("natija %s: %s", t[0], e)
+            got[t] = None
+        if got[t] is None:
+            lost.add(t[0])
+            continue
+        r = settle_signal(dict(row), got[t], now)
+        s.run("UPDATE posted SET price=?, stop=?, tp1=?, seen=?, state=?, closed=?, exit=?, r=? WHERE id=?",
+              r["price"], r["stop"], r["tp1"], r["seen"], r["state"], r["closed"], r["exit"], r["r"], r["id"])
+    for row in s.run("SELECT * FROM posted WHERE state<>'' AND told=0 AND chan=? ORDER BY id", s.get("channel")):
+        n = s.run("SELECT count(*) AS n FROM posted WHERE chan=? AND id<=?", row["chan"], row["id"])[0]["n"]
+        if await to_channel(bot, s, outcome(dict(row), n), reply=row["msg"]):
+            s.run("UPDATE posted SET told=1 WHERE id=?", row["id"])
+    return lost
+
+
+async def follow_job(ctx: A.Ctx) -> None:
+    """Birja ochiq paytda 15 daqiqada bir, yopilgandan keyin yana bir necha marta."""
+    now, bd = dt.datetime.now(A.NEW_YORK), ctx.bot_data
+    if (scan.trading_day(now.date()) and dt.time(9, 35) <= now.time() < dt.time(18) or not bd.get("follow_at")) and time.monotonic() - bd.get("follow_at", -STALE) >= STALE:
+        bd["follow_at"] = time.monotonic()
+        await follow(ctx.bot, A.store(ctx))
+
+
+def tally(rows: list) -> list[str]:
+    n = lambda st: sum(r["state"] == st for r in rows)  # noqa: E731
+    return [f"📋 Yakunlangan signallar: {len(rows)}", f"✅ Foyda bilan: {sum(r['r'] > 0 for r in rows)}", f"🎯 TP1: {n('tp')}", f"🛑 Stop: {n('stop')}",
+            f"⌛️ Muddati tugagan: {n('vaqt')}", f"📈 Natija: <b>{sum(r['r'] for r in rows):+.2f}R</b>"]
+
+
+def results_text(s: Store, day: dt.date, lost: set[str] = frozenset()) -> str:
+    """Haftalik hisobot: shu paytgacha hisobotga kirmagan yakunlar, ochiq signallar va boshidan beri jami. Zararlari bilan."""
+    rows = s.run("SELECT * FROM posted WHERE chan=? ORDER BY id", s.get("channel"))
+    done, live = [r for r in rows if r["state"]], [r["ticker"] for r in rows if not r["state"]]
+    fresh, start = [r for r in done if not r["week"]], day - dt.timedelta(days=day.weekday())
+    new = sum(r["at"][:10] >= start.isoformat() for r in rows)
+    L = ["📊 <b>TRENDIQ: HAFTALIK HISOBOT</b>", f"🗓 {start:%d.%m} - {start + dt.timedelta(days=4):%d.%m.%Y}", "", f"🆕 Yangi signallar: {new}", *tally(fresh)]
+    L += ["", *(f"{'🟢' if r['r'] > 0 else '🔴'} {r['ticker']} {r['r']:+.2f}R ({r['exit'] / r['price'] - 1:+.1%})" for r in fresh[:20])] if fresh else []
+    L += ["", f"⏳ Ochiq signallar: {len(live)}" + (f" ({', '.join(live[:20])})" if live else "")]
+    if lost:
+        L.append("⚠️ Narxi kelmadi, natijasi keyinroq: " + ", ".join(sorted(lost)))
+    if len(done) > len(fresh):
+        L += ["", f"<b>Boshidan beri, {rows[0]['at'][8:10]}.{rows[0]['at'][5:7]}.{rows[0]['at'][:4]} dan</b>", *tally(done)]
+    return "\n".join(L + ["", "1R: kirishdan stopgacha bo'lgan masofa, ya'ni bitta signaldagi rejali xavf. Komissiya va soliq hisobga olinmagan. O'tgan natija kelajakni kafolatlamaydi.", news.FOOT])
+
+
+async def channel_week(ctx: A.Ctx) -> None:
+    """Shanba 10:00 dan. Narx kelmasa, 18:00 gacha kutadi. Bot o'chiq bo'lgan bo'lsa, yakshanba kuni chiqadi."""
+    s, now = A.store(ctx), dt.datetime.now(A.TASHKENT)
+    week = str(now.date() - dt.timedelta(days=now.weekday()))
+    if (now.weekday() < 5 or now.weekday() == 5 and now.hour < 10 or not signals_on(s) or s.get("chan_week") == week
+            or not s.run("SELECT 1 FROM posted WHERE chan=?", s.get("channel"))):
+        return
+    lost = await follow(ctx.bot, s)
+    if lost and now.weekday() == 5 and now.hour < 18:
+        return
+    fresh = [r["id"] for r in s.run("SELECT id FROM posted WHERE state<>'' AND week='' AND chan=?", s.get("channel"))]
+    if await to_channel(ctx.bot, s, results_text(s, now.date(), lost)):
+        s.set("chan_week", week)
+        for i in fresh:
+            s.run("UPDATE posted SET week=? WHERE id=?", week, i)
+
+
+async def channel_results(update: Update, ctx: A.Ctx) -> None:
+    """Sozlama > Kanal > Natijalar: hisobotning hozirgi ko'rinishi, faqat so'raganga."""
+    s = A.store(ctx)
+    some = s.run("SELECT 1 FROM posted WHERE chan=?", s.get("channel"))
+    await A.say(update, results_text(s, dt.datetime.now(A.TASHKENT).date()) if some else
+                "Kanalga hali signal chiqmagan. Birinchisi chiqqach, natijasi shu yerda va har shanba 10:00 da kanalda ko'rinadi.")
 
 
 async def channel_signals(update: Update, ctx: A.Ctx) -> None:

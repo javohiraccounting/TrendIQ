@@ -13,6 +13,62 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi va moliyaviy maslahat emas. | Можно просто написать тикер или название компании, сделаю анализ. Бот не выставляет заявки и не даёт финансовых советов. | You can also just type a ticker or company name. The bot places no orders and gives no financial advice.
+Xato haqida xabar berish | Сообщить об ошибке | Report a problem
+🐞 Xato haqida yozish | 🐞 Сообщить об ошибке | 🐞 Report a problem
+🐞 Nima noto'g'ri ishladi yoki nimani yaxshilash kerak? Bitta xabarda yozing yoki izohi bilan skrinshot yuboring. Xabar bot egasiga boradi. | 🐞 Что сработало неправильно или что улучшить? Напишите одним сообщением или пришлите скриншот с подписью. Сообщение получит владелец бота. | 🐞 What went wrong or what should be better? Write it in one message or send a screenshot with a caption. It goes to the bot owner.
+🐞 <b>Xato xabari</b> | 🐞 <b>Сообщение об ошибке</b> | 🐞 <b>Problem report</b>
+<i>Javob berish uchun shu xabarga reply qiling.</i> | <i>Чтобы ответить, сделайте reply на это сообщение.</i> | <i>Reply to this message to answer.</i>
+🚫 Bloklash | 🚫 Заблокировать | 🚫 Block
+✅ Rahmat! Xabaringiz bot egasiga yetdi. | ✅ Спасибо! Сообщение дошло до владельца бота. | ✅ Thank you! Your message reached the bot owner.
+Bugun yetarlicha xabar yubordingiz, rahmat. Qolganini ertaga yozing. | Сегодня вы отправили достаточно сообщений, спасибо. Остальное напишите завтра. | You have sent enough messages for today, thank you. Please write the rest tomorrow.
+✅ Javobingiz yuborildi. | ✅ Ваш ответ отправлен. | ✅ Your reply was sent.
+Javob bormadi: u botni to'xtatgan bo'lishi mumkin. | Ответ не дошёл: возможно, пользователь остановил бота. | The reply was not delivered: they may have stopped the bot.
+Ro'yxat, pozitsiya, jurnal, kapital va demo savdoyingiz butunlay o'chadi. Davom etamizmi? | Ваш список, позиции, журнал, капитал и демо-сделки будут удалены полностью. Продолжить? | Your list, positions, journal, capital and demo trades will be deleted for good. Continue?
+🗑 Ha, o'chirish | 🗑 Да, удалить | 🗑 Yes, delete
+🗑 Ma'lumotlarimni o'chirish | 🗑 Удалить мои данные | 🗑 Delete my data
+✅ Hamma ma'lumotingiz o'chirildi. Qaytadan boshlash: /start | ✅ Все ваши данные удалены. Начать заново: /start | ✅ All your data was deleted. Start again: /start
+🌐 Bot hammaga ochiq. Mehmon faqat o'z ma'lumotini ko'radi. | 🌐 Бот открыт для всех. Гость видит только свои данные. | 🌐 The bot is open to everyone. A guest sees only their own data.
+🔒 Bot yopildi. Endi faqat siz va ruxsat berganlaringiz foydalanadi. | 🔒 Бот закрыт. Теперь им пользуетесь только вы и те, кому вы дали доступ. | 🔒 The bot is closed. Only you and the people you allowed can use it now.
+🚫 {} bloklandi. Qaytarish: /ruxsat | 🚫 {} заблокирован. Вернуть: /ruxsat | 🚫 {} is blocked. Undo: /ruxsat
+✅ {} blokdan chiqdi. | ✅ {} разблокирован. | ✅ {} is unblocked.
+🌐 <b>Bot hammaga ochiq</b> | 🌐 <b>Бот открыт для всех</b> | 🌐 <b>The bot is open to everyone</b>
+Mehmonlar: {} ta, eng ko'pi {}. Bugun ular ishlatgan AI: {}/{}. | Гостей: {}, максимум {}. Сегодня они использовали AI: {}/{}. | Guests: {}, at most {}. AI they used today: {}/{}.
+Mehmon signal, tahlil va darslarni ko'radi. Sizning pozitsiya, jurnal, kapital, IBKR, kanal va sozlamalaringiz unga ko'rinmaydi. | Гость видит сигналы, анализ и уроки. Ваши позиции, журнал, капитал, IBKR, канал и настройки ему не видны. | A guest sees signals, analysis and lessons. Your positions, journal, capital, IBKR, channel and settings are hidden from them.
+🔒 <b>Bot yopiq</b> | 🔒 <b>Бот закрыт</b> | 🔒 <b>The bot is closed</b>
+Faqat siz va ruxsat berganlaringiz foydalanadi. | Пользуетесь только вы и те, кому вы дали доступ. | Only you and the people you allowed can use it.
+🔒 Botni yopish | 🔒 Закрыть бота | 🔒 Close the bot
+🌐 Botni hammaga ochish | 🌐 Открыть бота для всех | 🌐 Open the bot to everyone
+👥 Kirish: ochiq yoki yopiq | 👥 Доступ: открыт или закрыт | 👥 Access: open or closed
+Blokdan chiqarish: {} | Разблокировать: {} | Unblock: {}
+Kutilmagan xato. Bizga yozing: /xato | Неожиданная ошибка. Напишите нам: /xato | Unexpected error. Tell us: /xato
+Juda tez yozyapsiz yoki bugungi chegara tugadi. Bir ozdan keyin urinib ko'ring. | Вы пишете слишком часто или сегодняшний лимит исчерпан. Попробуйте чуть позже. | You are writing too fast or today's limit is used up. Try again a little later.
+Mehmon uchun chegaraga yetdingiz: 10 ta ogohlantirish, 30 ta pozitsiya, ro'yxatda 60 ta aksiya. Keraksizini o'chiring. | Вы достигли лимита гостя: 10 оповещений, 30 позиций, 60 акций в списке. Удалите лишнее. | You reached the guest limit: 10 alerts, 30 positions, 60 stocks in the list. Remove what you don't need.
+Hozir sinov uchun joylar to'lgan. Keyinroq urinib ko'ring. | Сейчас все места для теста заняты. Попробуйте позже. | All test places are taken right now. Try again later.
+Bu bo'lim faqat bot egasiga ochiq. | Этот раздел открыт только владельцу бота. | This section is only for the bot owner.
+Bugungi AI so'rovlaringiz tugadi (kuniga {} ta, uzun hisobot 3 ta hisoblanadi). Ertaga yana so'rang. | Ваши AI-запросы на сегодня закончились ({} в день, длинный отчёт считается за 3). Спросите завтра. | Your AI requests for today are used up ({} a day, a long report counts as 3). Ask again tomorrow.
+Mehmonlar uchun bugungi AI limiti tugadi, ertaga ochiladi. Signal va tahlillar ishlayveradi. | Сегодняшний лимит AI для гостей исчерпан, откроется завтра. Сигналы и анализ работают. | Today's AI limit for guests is used up and reopens tomorrow. Signals and analysis keep working.
+AI hozir javob bermayapti, birozdan keyin urinib ko'ring. Signal va tahlillar ishlayveradi. | AI сейчас не отвечает, попробуйте немного позже. Сигналы и анализ работают. | AI is not answering now, try again a little later. Signals and analysis keep working.
+⏳ Signallar hisoblanyapti, bir necha daqiqadan keyin qayta bosing. | ⏳ Сигналы рассчитываются, нажмите ещё раз через несколько минут. | ⏳ Signals are being calculated, press again in a few minutes.
+Skaner birja kunlari 18:00 da o'zi ishlaydi, natijasi shu yerda chiqadi. | Сканер запускается сам в биржевые дни в 18:00, результат появится здесь. | The scanner runs by itself on trading days at 18:00 and the result appears here.
+Ilova hali ochilmagan. Hamma bo'lim shu chatdagi tugmalarda ishlaydi. | Приложение ещё не открыто. Все разделы работают кнопками в этом чате. | The app is not open yet. Every section works through the buttons in this chat.
+🧪 Bot sinov rejimida. Ro'yxat va pozitsiyalaringiz boshqalarga ko'rinmaydi. Karta, parol yoki hisob raqamini yozmang. Xato topsangiz, "🐞 Xato haqida yozish" tugmasini bosing. | 🧪 Бот в тестовом режиме. Ваш список и позиции не видны другим. Не пишите номер карты, пароль или номер счёта. Если нашли ошибку, нажмите "🐞 Сообщить об ошибке". | 🧪 The bot is in test mode. Other people cannot see your list and positions. Do not write card, password or account details. If you find a problem, press "🐞 Report a problem".
+Ma'lumotlaringiz boshqa foydalanuvchilarga ko'rinmaydi, lekin bot egasining serverida saqlanadi. | Другие пользователи не видят ваши данные, но они хранятся на сервере владельца бота. | Other users cannot see your data, but it is stored on the bot owner's server.
+<b>O'z ro'yxatingiz va ogohlantirish</b> | <b>Ваш список и оповещения</b> | <b>Your list and alerts</b>
+<b>O'z pozitsiyalaringiz</b> | <b>Ваши позиции</b> | <b>Your positions</b>
+/xato: bot xato qilsa yoki taklifingiz bo'lsa, egasiga yozing | /xato: если бот ошибся или есть предложение, напишите владельцу | /xato: if the bot makes a mistake or you have an idea, write to the owner
+📊 Kanal natijalari | 📊 Результаты канала | 📊 Channel results
+Kanalga hali signal chiqmagan. Birinchisi chiqqach, natijasi shu yerda va har shanba 10:00 da kanalda ko'rinadi. | В канал ещё не выходил ни один сигнал. После первого результат появится здесь и каждую субботу в 10:00 в канале. | No signal has gone to the channel yet. After the first one, results appear here and in the channel every Saturday at 10:00.
+📊 <b>TRENDIQ: HAFTALIK HISOBOT</b> | 📊 <b>TRENDIQ: НЕДЕЛЬНЫЙ ОТЧЁТ</b> | 📊 <b>TRENDIQ: WEEKLY REPORT</b>
+🆕 Yangi signallar: | 🆕 Новые сигналы: | 🆕 New signals:
+📋 Yakunlangan signallar: | 📋 Завершённые сигналы: | 📋 Closed signals:
+✅ Foyda bilan: | ✅ С прибылью: | ✅ In profit:
+🛑 Stop: | 🛑 Стоп: | 🛑 Stop:
+⌛️ Muddati tugagan: | ⌛️ Истёк срок: | ⌛️ Expired:
+📈 Natija: | 📈 Результат: | 📈 Result:
+⏳ Ochiq signallar: | ⏳ Открытые сигналы: | ⏳ Open signals:
+<b>Boshidan beri, {} dan</b> | <b>С самого начала, с {}</b> | <b>Since the start, from {}</b>
+1R: kirishdan stopgacha bo'lgan masofa, ya'ni bitta signaldagi rejali xavf. Komissiya va soliq hisobga olinmagan. O'tgan natija kelajakni kafolatlamaydi. | 1R: расстояние от входа до стопа, то есть плановый риск одного сигнала. Комиссии и налоги не учтены. Прошлый результат не гарантирует будущий. | 1R: the distance from entry to stop, the planned risk of one signal. Fees and taxes are not included. Past results do not guarantee future ones.
 Hozir tasdiqlangan signal yo'q. Bu odatiy: shartlar qat'iy, signal ko'p kunlarda chiqmaydi. Narx va hajm mos kelganda o'zim xabar beraman. | Сейчас нет подтверждённых сигналов. Это нормально: условия строгие, в большинстве дней сигнала не бывает. Когда цена и объём совпадут, я сообщу. | No confirmed signals right now. That is normal: the rules are strict and most days have none. I will message you when price and volume line up.
 f/r: foyda/risk. Kattasi oldinda. | п/р: прибыль/риск. Больший первым. | r/r: reward/risk. Highest first.
 f/r: foyda/risk. Kuchlisi oldinda. | п/р: прибыль/риск. Сильные первыми. | r/r: reward/risk. Strongest first.
@@ -152,7 +208,7 @@ AI rasmdan taxminan o'qiydi, darajalarni o'zingiz tekshiring. | ИИ читае�
 Birinchi post 5-10 daqiqada o'zi chiqadi. | Первый пост выйдет сам через 5-10 минут. | The first post goes out by itself in 5-10 minutes.
 Keyingi post {} da o'zi chiqadi. | Следующий пост выйдет сам в {}. | The next post goes out by itself at {}.
 Rejim: avtomatik. Kunlik post har kuni {} da kanalga o'zi chiqadi, Fed qarorlari va iqtisodiy ma'lumotlar chiqishi bilan. Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq | Режим: автоматический. Пост дня выходит в канал сам каждый день в {}, решения ФРС и экономические данные сразу после публикации. Если в посте есть цифра не из источника, жду вашего подтверждения. Вернуть подтверждение: /kanal tasdiq | Mode: automatic. The daily post goes to the channel by itself at {}, Fed decisions and economic data as soon as they are out. If a number is not in the source, I wait for your approval. Back to approval mode: /kanal tasdiq
-Signallar: birja kunlari 18:00 da eng kuchli 3 tasi va narx kirish zonasiga tushganda, kuniga ko'pi bilan 5 ta. Kanalga faqat AAOIFI bo'yicha dastlab mos aksiyalar chiqadi, botda esa hammasi keladi. Pozitsiya va summalaringiz kanalga chiqmaydi. | Сигналы: в торговые дни в 18:00 три сильнейших и когда цена входит в зону, не больше 5 в день. В канал идут только акции, предварительно соответствующие AAOIFI, в боте приходят все. Ваши позиции и суммы в канал не попадают. | Signals: the 3 strongest at 18:00 on trading days, and when a price reaches its entry zone, at most 5 a day. Only stocks that pass the preliminary AAOIFI screen go to the channel; the bot itself sends all. Your positions and amounts never go to the channel.
+Signallar: tasdiq kelganda alohida post, kuniga ko'pi bilan 5 ta. Natijasi javob bo'lib, haftalik hisobot shanba 10:00 da chiqadi. Birja kunlari 18:00 da kuzatuvdagi eng kuchli 3 ta aksiya. Kanalga faqat AAOIFI bo'yicha dastlab mos aksiyalar chiqadi, botda esa hammasi keladi. Pozitsiya va summalaringiz kanalga chiqmaydi. | Сигналы: отдельный пост при подтверждении, до 5 в день. Итог приходит ответом, недельный отчёт в субботу в 10:00. В биржевые дни в 18:00 три самые сильные акции под наблюдением. В канал идут только акции, предварительно подходящие по AAOIFI, в боте приходят все. Ваши позиции и суммы в канал не попадают. | Signals: a separate post on confirmation, up to 5 a day. The outcome comes as a reply, the weekly report on Saturday at 10:00. On trading days at 18:00, the 3 strongest stocks to watch. Only stocks that pass the first AAOIFI check go to the channel, the bot shows all. Your positions and amounts never go to the channel.
 Signallar kanalga chiqmaydi. | Сигналы в канал не выходят. | Signals do not go to the channel.
 📡 Signallarni kanalga chiqarmaslik | 📡 Не публиковать сигналы в канал | 📡 Stop posting signals to the channel
 📡 Signallarni kanalga chiqarish | 📡 Публиковать сигналы в канал | 📡 Post signals to the channel

@@ -17,6 +17,7 @@ from .til import LANGS, tr
 
 MENU = [["🤖 TrendIQ AI: savol bering"], ["📡 Signallar"], ["📈 Tahlil", "🔍 Skaner"], ["⭐ Kuzatuv", "📓 Jurnal"], ["💼 Pozitsiyalar", "⚙️ Sozlama"],
         ["📊 Demo savdo", "📅 Taqvim"], ["📚 Darslik", "📰 Yangiliklar"], ["❓ Yordam", "📱 Ilova"]]
+REPORT = "🐞 Xato haqida yozish"        # faqat mehmonda
 SIZES = (1_000, 10_000, 100_000)
 SHARES = (3, 5, 10)
 START = 10_000.0        # kapital kiritilmagan bo'lsa, demo hisob shu summadan boshlanadi
@@ -24,12 +25,12 @@ WAIT = 900              # so'ralgan javobni kutish vaqti, soniya
 
 
 def keyboard(lang: str | None = None) -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup([[KeyboardButton(tr(b, lang)) for b in row] for row in MENU], resize_keyboard=True, is_persistent=True)
+    return ReplyKeyboardMarkup([[KeyboardButton(tr(b, lang)) for b in row] for row in [*MENU, *([[REPORT]] if A.guest() else [])]], resize_keyboard=True, is_persistent=True)
 
 
 def pressed(text: str) -> str | None:
     """Tugma yozuvi (istalgan tilda) -> o'zbekcha nomi."""
-    return next((b for row in MENU for b in row for lang in LANGS if tr(b, lang) == text), None)
+    return next((b for row in [*MENU, [REPORT]] for b in row for lang in LANGS if tr(b, lang) == text), None)
 
 
 def expect(ctx: A.Ctx, what: str) -> None:
@@ -58,6 +59,8 @@ async def on_text(update: Update, ctx: A.Ctx, text: str) -> bool:
         await set_capital(update, ctx)
     elif what == "demo":
         await demo_pick(update, ctx, text)
+    elif what == "xato":
+        await A.send_fault(update, ctx, text)
     elif what == "kanal":
         if len(text.split()) > 1:
             return False
@@ -91,8 +94,13 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await {"post": A.post, "ibkr": A.ibkr_cmd, "poz": A.pozitsiyalar}[act](update, ctx)
     elif act in ("tf", "nega", "keyin"):
         await {"tf": Q.frames, "nega": Q.why, "keyin": Q.after}[act](update, ctx, x)
-    elif act in ("kansig", "xulosa"):
-        await {"kansig": Q.channel_signals, "xulosa": Q.review_switch}[act](update, ctx)
+    elif act in ("kansig", "xulosa", "kannat"):
+        await {"kansig": Q.channel_signals, "xulosa": Q.review_switch, "kannat": Q.channel_results}[act](update, ctx)
+    elif act == "ruxsat":
+        ctx.args = []
+        await A.ruxsat(update, ctx)
+    elif act == "forget":
+        await A.forget(update, ctx, x)
     elif act == "demo":
         await demo(update, ctx)
     elif act == "buy":
@@ -139,6 +147,9 @@ async def ask_ticker(update: Update, ctx: A.Ctx) -> None:
 def near(s: Store) -> list[dict]:
     """Oxirgi skanerda kirishga yaqin chiqqanlar, kuchlisi oldin."""
     rows = [r for r in json.loads(s.get("web_rows", "{}")).get("rows", []) if r["armed"]]
+    if A.guest():
+        seen = {r["ticker"] for r in s.run(s.scope)}
+        rows = [r for r in rows if r["t"] in seen]
     return sorted(rows, key=lambda r: (-r["green"], -(r["score"] or 0)))
 
 
@@ -155,7 +166,7 @@ async def last_scan(update: Update, ctx: A.Ctx) -> None:
         L.append("Hozir mos kirish yo'q. Kutish ham qaror.")
     await A.say(update, "\n".join(L), reply_markup=Kb([
         *[[Btn(r["t"], callback_data=f"m:t:{r['t']}") for r in top[i:i + 5]] for i in range(0, len(top), 5)],
-        [Btn(tr("🔄 Hozir tekshirish"), callback_data="m:skan:")]]))
+        *([] if A.guest() else [[Btn(tr("🔄 Hozir tekshirish"), callback_data="m:skan:")]])]))
 
 
 async def calendar(update: Update, ctx: A.Ctx) -> None:
@@ -285,4 +296,4 @@ async def demo_reset(update: Update, ctx: A.Ctx, x: str) -> None:
 
 
 ACTIONS = dict(zip((b for row in MENU for b in row),
-                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, A.dars, A.yangiliklar, A.yordam, A.ilova)))
+                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, A.dars, A.yangiliklar, A.yordam, A.ilova))) | {REPORT: A.xato}

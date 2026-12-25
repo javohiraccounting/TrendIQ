@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import sqlite3
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -24,12 +25,18 @@ CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker T
 CREATE TABLE IF NOT EXISTS trades(id TEXT PRIMARY KEY, acct INTEGER NOT NULL, ticker TEXT NOT NULL, day TEXT NOT NULL, qty REAL NOT NULL,
   price REAL NOT NULL, fee REAL NOT NULL, pnl REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS cards(ticker TEXT PRIMARY KEY, st TEXT NOT NULL, rank REAL NOT NULL, body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS posted(id INTEGER PRIMARY KEY AUTOINCREMENT, chan TEXT NOT NULL, ticker TEXT NOT NULL, at TEXT NOT NULL, price REAL NOT NULL,
+  stop REAL NOT NULL, tp1 REAL NOT NULL, msg INTEGER NOT NULL, seen TEXT NOT NULL, state TEXT NOT NULL DEFAULT '', closed TEXT, exit REAL, r REAL,
+  told INTEGER NOT NULL DEFAULT 0, week TEXT NOT NULL DEFAULT '');
 """
+# posted: kanalga chiqqan signallar. at va seen: UTC vaqt, narx shu paytgacha tekshirilgan; state: '' ochiq, tp, stop, vaqt; week: hisobotga kirgan kuni
 # acct: 0 qo'lda kiritilgan, 1 va 2 IBKR hisoblari; ibkr=1: jurnalga IBKR'dan tushgan
 ADDED = (("positions", "acct"), ("journal", "ibkr"))
 
 
 class Store:
+    scope = "SELECT ticker FROM lists"      # signallar shu aksiyalar bo'yicha ko'rsatiladi
+
     def __init__(self, path: str | Path) -> None:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
@@ -144,6 +151,45 @@ class Store:
         aw, al = sum(w) / len(w) if w else 0.0, -sum(l) / len(l) if l else 0.0
         return {"n": len(p), "total": sum(p), "win": len(w) / len(p), "avg_win": aw, "avg_loss": al,
                 "payoff": aw / al if al else None, "expect": sum(p) / len(p), "last": rows[-5:]}
+
+
+class Guest(Store):
+    """Mehmonning o'z bazasi, alohida faylda. Umumiy bazadan faqat ommaviy qismi (kartalar, hisobotlar, 1-ro'yxat) o'qiladi, unga yozib bo'lmaydi.
+    Egasining pozitsiya, jurnal, savdo va sozlamalariga so'rov SQLite darajasida rad etiladi."""
+    scope = "SELECT ticker FROM shared.lists WHERE list=1"
+    PUBLIC = ("cards", "companies", "lists")
+    KEYS = ("web_rows", "app_host")          # umumiy sozlamalardan ko'rinadiganlari
+    LIMITS = {"alerts": 10, "positions": 30, "lists": 60}
+
+    def __init__(self, path: Path, main: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.path, self.main = path, main
+        self.db = sqlite3.connect(path, check_same_thread=False, uri=True)
+        self.db.row_factory = sqlite3.Row
+        own = [x for x in SCHEMA.split(";") if x.strip() and not re.search(r"EXISTS (cards|companies)\(", x)]
+        self.db.executescript(";".join(own))
+        for table, col in ADDED:
+            if col not in [r["name"] for r in self.run(f"PRAGMA table_info({table})")]:
+                self.run(f"ALTER TABLE {table} ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+        for t, n in self.LIMITS.items():
+            self.run(f"CREATE TRIGGER IF NOT EXISTS cap_{t} BEFORE INSERT ON {t} WHEN (SELECT count(*) FROM {t}) >= {n} BEGIN SELECT RAISE(ABORT, 'chegara'); END")
+        self.run("ATTACH ? AS shared", main.resolve().as_uri() + "?mode=ro")
+        self.db.set_authorizer(self.permit)
+
+    def permit(self, act: int, a: str | None, b: str | None, base: str | None, inner: str | None) -> int:
+        closed = act in (sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH) or base == "shared" and not (act == sqlite3.SQLITE_READ and a in self.PUBLIC)
+        return sqlite3.SQLITE_DENY if closed else sqlite3.SQLITE_OK
+
+    def shared(self, key: str) -> str:
+        db = sqlite3.connect(self.main.resolve().as_uri() + "?mode=ro", uri=True)
+        try:
+            r = db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        finally:
+            db.close()
+        return r[0] if r else ""
+
+    def get(self, key: str, default: str = "") -> str:
+        return super().get(key) or (self.shared(key) if key in self.KEYS else "") or default
 
 
 def position_size(capital: float, risk_pct: float, entry: float, stop: float, max_share: float) -> dict:

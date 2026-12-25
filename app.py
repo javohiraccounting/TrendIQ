@@ -9,9 +9,12 @@ import logging
 import os
 import re
 import secrets
+import sqlite3
 import sys
 import time
+from collections import OrderedDict, deque
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import replace
 from html import escape as esc
 from pathlib import Path
@@ -39,7 +42,7 @@ from . import ai, calc, charts, darslik, data, gates, ibkr, miniapp, news, repor
 from .lessons import LESSONS
 from .model import Company
 from .report import usd
-from .storage import Store, position_size
+from .storage import Guest, Store, position_size
 from .til import LANG, LANGS, tr
 
 log = logging.getLogger("bot")
@@ -61,11 +64,11 @@ COMMANDS = [
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
     ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
     ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"),
-    ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"),
+    ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
 ]
 
-VERSION = 10
-CARDS = "3"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
+VERSION = 12
+CARDS = "4"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
@@ -112,6 +115,45 @@ Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman.
 Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Grafik skrinshotini yuborsangiz, AI o'qib beradi. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz."""
 
 
+GUEST_HELP = """<b>Tahlil</b>
+/tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
+/signal TEVA: kirish, stop, TP1 va nima uchun · /signal: hamma kompaniyalar
+/texnik TEVA: 4 taymfreymli texnik tahlil
+/qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy)
+/ai savolingiz
+
+<b>O'z ro'yxatingiz va ogohlantirish</b>
+/qosh 1 TEVA AMZN · /ochir 1 TEVA · /royxat
+/ogoh TEVA 39.4: narx shu darajaga yetganda xabar
+/ogoh: ro'yxat · /ogoh ochir 3
+
+<b>O'z pozitsiyalaringiz</b>
+/pozitsiya TEVA 10 39.4 37.8 41.1: soni, kirish, stop, TP
+/pozitsiyalar · /yop TEVA 41 5 (narx, soni) · /jurnal
+/stop TEVA 37.8 41.1: stop va TP qo'yish
+
+<b>Risk</b>
+/portfel 5000 1: kapital $5000, bitta bitimda 1% risk
+/hajm TEVA 39.4 37.8: nechta aksiya olish mumkin
+
+<b>Boshqa</b>
+/yangiliklar · /zakot 5000 · /dars · /sozlama
+/til: tilni almashtirish
+/xato: bot xato qilsa yoki taklifingiz bo'lsa, egasiga yozing
+
+Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi va moliyaviy maslahat emas."""
+
+# Mehmon: egasi ruxsat bermagan, lekin bot ochiq bo'lgani uchun foydalanayotgan akkaunt. Ro'yxatda yo'q narsa unga yopiq
+GUEST_COMMANDS = ("ilova", "signal", "texnik", "tahlil", "qiymat", "hisobot", "ai", "royxat", "qosh", "ochir", "skaner", "ogoh", "pozitsiyalar", "pozitsiya",
+                  "stop", "yop", "jurnal", "portfel", "hajm", "zakot", "dars", "yangiliklar", "til", "sozlama", "yordam", "xato")
+GUEST_PRESS = ("t", "k", "kapital", "til", "poz", "tf", "nega", "keyin", "demo", "buy", "xarid", "sot", "yangi", "forget")
+GUESTS_MAX, GUEST_MINUTE, APP_MINUTE, GUEST_DAY = 200, 20, 60, 500      # nechta mehmon; bittasiga daqiqasiga va kuniga nechta so'rov
+AI_USER, AI_ALL, FAULTS = 5, 60, 10     # kuniga: bir mehmonga AI, hamma mehmonga AI, bir mehmondan xato xabari
+SLOW = "Juda tez yozyapsiz yoki bugungi chegara tugadi. Bir ozdan keyin urinib ko'ring."
+FULL = "Mehmon uchun chegaraga yetdingiz: 10 ta ogohlantirish, 30 ta pozitsiya, ro'yxatda 60 ta aksiya. Keraksizini o'chiring."
+WHO: ContextVar[Guest | None] = ContextVar("who", default=None)         # shu so'rovni yuborgan mehmonning bazasi; egasi va fon ishlarida None
+
+
 OWNED = "{} IBKR hisobingizdan keladi: sotib olsangiz yoki sotsangiz, bot o'zi yangilaydi. Stop va TP qo'yish: /stop"
 SECRET = re.compile(r"(?<!\d)\d{18,}(?!\d)|\b\d{8,}:[\w-]{30,}|\bAIza[\w-]{30,}")      # IBKR Flex, Telegram va Google kalitlari
 IBKR_HELP = """🏦 <b>IBKR'ni ulash</b> (faqat o'qish, bir marta, 5 daqiqa)
@@ -146,8 +188,17 @@ def number(s: str) -> float:
     return v
 
 
+def guest() -> Guest | None:
+    return WHO.get()
+
+
+def view(bd: dict) -> Store:
+    """So'rov kimdan kelgan bo'lsa, o'shaning bazasi."""
+    return WHO.get() or bd["store"]
+
+
 def store(ctx: Ctx) -> Store:
-    return ctx.bot_data["store"]
+    return view(ctx.bot_data)
 
 
 def lang_of(s: Store, uid: object) -> str:
@@ -202,6 +253,92 @@ def invited(s: Store, text: str) -> bool:
     return ok
 
 
+def used(s: Store, key: str) -> int:
+    """Bugun necha marta ishlatilgan."""
+    day, _, n = s.get(key).partition(" ")
+    return int(n) if day == str(dt.datetime.now(TASHKENT).date()) else 0
+
+
+def use(s: Store, key: str, n: int = 1) -> None:
+    s.set(key, f"{dt.datetime.now(TASHKENT).date()} {used(s, key) + n}")
+
+
+def guest_file(bd: dict, uid: str) -> Path:
+    return bd["db"].parent / "mehmonlar" / f"{int(uid)}.db"
+
+
+def guests(bd: dict) -> list[str]:
+    return [f.stem for f in guest_file(bd, "0").parent.glob("*.db")]
+
+
+def open_guest(bd: dict, uid: str) -> Guest | None:
+    """Mehmon bazasi. Joy qolmagan bo'lsa None."""
+    have: OrderedDict = bd["guests"]
+    if uid not in have:
+        if not guest_file(bd, uid).exists() and len(guests(bd)) >= GUESTS_MAX:
+            return None
+        have[uid] = Guest(guest_file(bd, uid), bd["db"])
+        while len(have) > 50:
+            have.popitem(last=False)
+    have.move_to_end(uid)
+    return have[uid]
+
+
+def too_fast(bd: dict, uid: str, app: bool) -> bool:
+    now, day = time.monotonic(), dt.datetime.now(TASHKENT).date()
+    if bd.get("rate_day") != day:
+        bd["rate_day"], bd["rate"], bd["rate_sum"] = day, {}, {}
+    q = bd["rate"].setdefault((uid, app), deque())
+    while q and now - q[0] > 60:
+        q.popleft()
+    total = bd["rate_sum"].get((uid, app), 0)
+    if len(q) >= (APP_MINUTE if app else GUEST_MINUTE) or total >= GUEST_DAY * (3 if app else 1):
+        return True
+    q.append(now)
+    bd["rate_sum"][uid, app] = total + 1
+    return False
+
+
+def admit(bd: dict, uid: str, app: bool = False) -> str:
+    """Kim yozayotganini aniqlaydi. Egasi va ruxsatli akkaunt umumiy bazani ko'radi, mehmon faqat o'zinikini. Kira olmasa, sababini qaytaradi."""
+    s: Store = bd["store"]
+    WHO.set(None)
+    ai.SPEND.set(None)
+    if allowed(s, uid):
+        return ""
+    if s.get(f"ask:{uid}") == "denied":
+        return "Bot egasi bu akkauntga ruxsat bermagan."
+    if not s.get("owner") or s.get("open", "1") != "1":
+        return "Bu shaxsiy ilova. Kirish uchun botga /start yuborib, ruxsat so'rang."
+    if too_fast(bd, uid, app):
+        return SLOW
+    g = open_guest(bd, uid)
+    if g is None:
+        return "Hozir sinov uchun joylar to'lgan. Keyinroq urinib ko'ring."
+
+    def spend(n: int) -> None:
+        if used(s, f"ai:{uid}") + n > AI_USER:
+            raise ai.AIError(f"Bugungi AI so'rovlaringiz tugadi (kuniga {AI_USER} ta, uzun hisobot 3 ta hisoblanadi). Ertaga yana so'rang.")
+        if used(s, "ai_guests") + n > AI_ALL:
+            raise ai.AIError("Mehmonlar uchun bugungi AI limiti tugadi, ertaga ochiladi. Signal va tahlillar ishlayveradi.")
+        use(s, f"ai:{uid}", n)
+        use(s, "ai_guests", n)
+    WHO.set(g)
+    ai.SPEND.set(spend)
+    return ""
+
+
+def permitted(update: Update) -> bool:
+    """Mehmonga ochiq bo'lgan so'rovmi."""
+    if update.callback_query:
+        kind, _, rest = (update.callback_query.data or "").partition(":")
+        return kind in ("g", "w", "r", "s", "l") or kind == "d" and not rest.startswith("f") or kind == "m" and rest.partition(":")[0] in GUEST_PRESS
+    text = update.message.text or ""
+    if text.startswith("/"):
+        return text[1:].split()[0].split("@")[0].lower() in (*GUEST_COMMANDS, "start") if text[1:].split() else False
+    return bool(text or update.message.photo)
+
+
 async def ask_access(bot: Bot, s: Store, user: User) -> str:
     """Notanish akkaunt yozsa, egasiga tugmali so'rov. Bir akkauntdan kuniga 1 ta, hammasi bo'lib kuniga 5 ta."""
     now, key = time.time(), f"ask:{user.id}"
@@ -232,7 +369,17 @@ async def ask_access(bot: Bot, s: Store, user: User) -> str:
 
 async def answer_access(update: Update, ctx: Ctx, act: str, uid: str) -> None:
     s, m = store(ctx), update.callback_query.message
-    if str(update.effective_user.id) != s.get("owner") or not s.get(f"ask:{uid}"):
+    if str(update.effective_user.id) != s.get("owner"):
+        return
+    if act == "o":              # botni hammaga ochish yoki yopish
+        s.set("open", int(uid == "1"))
+        await say(update, "🌐 Bot hammaga ochiq. Mehmon faqat o'z ma'lumotini ko'radi." if uid == "1" else "🔒 Bot yopildi. Endi faqat siz va ruxsat berganlaringiz foydalanadi.")
+        return
+    if act in ("b", "u") and uid.isdigit():
+        s.set(f"ask:{uid}", "denied" if act == "b" else "")
+        await say(update, f"🚫 {uid} bloklandi. Qaytarish: /ruxsat" if act == "b" else f"✅ {uid} blokdan chiqdi.")
+        return
+    if not s.get(f"ask:{uid}"):
         return
     name = s.get(f"name:{uid}")
     if act == "y":
@@ -252,10 +399,12 @@ async def answer_access(update: Update, ctx: Ctx, act: str, uid: str) -> None:
 
 async def guard(update: Update, ctx: Ctx) -> None:
     """Faqat egasi va u ruxsat bergan akkauntlar. Birinchi bog'lanish oynada chiqqan kod bilan."""
-    user, s = update.effective_user, store(ctx)
+    user = update.effective_user
     if user is None:
         raise ApplicationHandlerStop
+    s = ctx.bot_data["store"]
     owner, uid = s.get("owner"), str(user.id)
+    refused = admit(ctx.bot_data, uid)
     if allowed(s, uid):
         if update.message and (update.message.text or "").startswith("/"):
             ctx.user_data.pop("wait", None)         # buyruq berildi, avval so'ralgan javob kutilmaydi
@@ -266,8 +415,13 @@ async def guard(update: Update, ctx: Ctx) -> None:
         s.set("owner", uid)
         return
     if owner and invited(s, text):
+        WHO.set(None)
+        ai.SPEND.set(None)
         s.set("members", json.dumps(members(s) | {uid: user.full_name}))
         await ctx.bot.send_message(owner, tr(f"✅ {user.full_name} botga qo'shildi. Ro'yxat va o'chirish: /ruxsat", lang_of(s, owner)))
+        return
+    if owner and s.get("open", "1") == "1":
+        await receive(update, ctx, refused)
         return
     if not owner and text.startswith("/start "):
         ctx.bot_data["wrong"] += 1
@@ -280,6 +434,73 @@ async def guard(update: Update, ctx: Ctx) -> None:
             "Bu shaxsiy bot. Ishga tushgan oynadagi (serverda: Deploy Logs) 6 xonali raqamni yuboring, masalan: /start 123456",
             user.language_code if user.language_code in LANGS else "uz"))
     raise ApplicationHandlerStop
+
+
+async def receive(update: Update, ctx: Ctx, refused: str) -> None:
+    """Ochiq botga mehmon yozdi. Ruxsat etilmagan so'rov shu yerda to'xtaydi."""
+    m, q, user, uid = update.message, update.callback_query, update.effective_user, str(update.effective_user.id)
+    if not (m or q) or not update.effective_chat or update.effective_chat.type != "private":
+        raise ApplicationHandlerStop
+    g = guest()
+    if g and not g.get(f"lang:{uid}"):
+        g.set(f"lang:{uid}", user.language_code if user.language_code in LANGS else "uz")
+    LANG.set(lang_of(g, uid) if g else user.language_code if user.language_code in LANGS else "uz")
+    why = refused or ("" if permitted(update) else "Bu bo'lim faqat bot egasiga ochiq.")
+    if not why:
+        if m and (m.text or "").startswith("/"):
+            ctx.user_data.pop("wait", None)
+        return
+    if q:
+        await q.answer(tr(why)[:200])
+    elif refused != SLOW or time.monotonic() - ctx.user_data.get("slow", -60) >= 60:       # ortiqcha xabarga har safar javob berilmaydi
+        ctx.user_data["slow"] = time.monotonic() if refused == SLOW else -60
+        await m.reply_text(tr(why))
+    raise ApplicationHandlerStop
+
+
+async def xato(update: Update, ctx: Ctx) -> None:
+    if ctx.args:
+        await send_fault(update, ctx, " ".join(ctx.args))
+        return
+    tugma.expect(ctx, "xato")
+    await say(update, "🐞 Nima noto'g'ri ishladi yoki nimani yaxshilash kerak? Bitta xabarda yozing yoki izohi bilan skrinshot yuboring. Xabar bot egasiga boradi.")
+
+
+async def send_fault(update: Update, ctx: Ctx, text: str, photo: str = "") -> None:
+    """Xato xabari egasiga. Egasi unga javob (reply) yozsa, javobi mehmonga boradi."""
+    s, user = ctx.bot_data["store"], update.effective_user
+    if used(s, f"fault:{user.id}") >= FAULTS:
+        await say(update, "Bugun yetarlicha xabar yubordingiz, rahmat. Qolganini ertaga yozing.")
+        return
+    use(s, f"fault:{user.id}")
+    owner = s.get("owner")
+    lang = lang_of(s, owner)
+    body = (tr("🐞 <b>Xato xabari</b>", lang) + f"\n{esc(user.full_name[:60])}" + (f" (@{user.username})" if user.username else "") + f", ID {user.id}\n\n{esc(text[:700] or '-')}\n\n"
+            + tr("<i>Javob berish uchun shu xabarga reply qiling.</i>", lang))
+    kw = {"parse_mode": ParseMode.HTML, "reply_markup": Kb([[Btn(tr("🚫 Bloklash", lang), callback_data=f"a:b:{user.id}")]])}
+    await (ctx.bot.send_photo(owner, photo, caption=body, **kw) if photo else ctx.bot.send_message(owner, body, **kw))
+    await say(update, "✅ Rahmat! Xabaringiz bot egasiga yetdi.")
+
+
+def fault_from(m: Message | None) -> str:
+    """Javob berilgan xabar xato xabari bo'lsa, uni yozgan akkaunt."""
+    return next((str(b.callback_data)[4:] for row in (m.reply_markup.inline_keyboard if m and m.reply_markup else ()) for b in row
+                 if str(b.callback_data).startswith("a:b:")), "")
+
+
+async def forget(update: Update, ctx: Ctx, x: str) -> None:
+    """Mehmon o'z ma'lumotini o'chiradi."""
+    g, uid = guest(), str(update.effective_user.id)
+    if not g:
+        return
+    if x != "ha":
+        await say(update, "Ro'yxat, pozitsiya, jurnal, kapital va demo savdoyingiz butunlay o'chadi. Davom etamizmi?",
+                  reply_markup=Kb([[Btn(tr("🗑 Ha, o'chirish"), callback_data="m:forget:ha")]]))
+        return
+    ctx.bot_data["guests"].pop(uid, None)
+    guest_file(ctx.bot_data, uid).unlink(missing_ok=True)
+    ctx.user_data.clear()
+    await say(update, "✅ Hamma ma'lumotingiz o'chirildi. Qaytadan boshlash: /start")
 
 
 async def tell(bot: Bot, s: Store, text: str | Callable[[str], str], skip: str = "") -> None:
@@ -310,6 +531,13 @@ async def ruxsat(update: Update, ctx: Ctx) -> None:
         s.set("members", json.dumps(m))
         await say(update, f"{esc(gone)} endi botdan foydalana olmaydi." if gone else "Bunday akkaunt yo'q. Ro'yxat: /ruxsat")
         return
+    is_open = s.get("open", "1") == "1"
+    shut = [r["key"][4:] for r in s.run("SELECT key FROM settings WHERE key LIKE 'ask:%' AND value='denied' ORDER BY rowid DESC LIMIT 10")]
+    await say(update, (f"🌐 <b>Bot hammaga ochiq</b>\nMehmonlar: {len(guests(ctx.bot_data))} ta, eng ko'pi {GUESTS_MAX}. Bugun ular ishlatgan AI: {used(s, 'ai_guests')}/{AI_ALL}.\n"
+                       "Mehmon signal, tahlil va darslarni ko'radi. Sizning pozitsiya, jurnal, kapital, IBKR, kanal va sozlamalaringiz unga ko'rinmaydi." if is_open else
+                       "🔒 <b>Bot yopiq</b>\nFaqat siz va ruxsat berganlaringiz foydalanadi."),
+              reply_markup=Kb([[Btn(tr("🔒 Botni yopish" if is_open else "🌐 Botni hammaga ochish"), callback_data=f"a:o:{int(not is_open)}")],
+                               *[[Btn(tr(f"Blokdan chiqarish: {u}"), callback_data=f"a:u:{u}")] for u in shut]]))
     code = secrets.token_urlsafe(12)
     s.set("invite", f"{code} {time.time() + 3600:.0f}")
     s.set("invite_wrong", 0)
@@ -322,8 +550,10 @@ async def ruxsat(update: Update, ctx: Ctx) -> None:
 
 async def errors(update: object, ctx: Ctx) -> None:
     e = ctx.error
-    msg = str(e) if isinstance(e, (data.DataError, ai.AIError)) else "Kutilmagan xato, tafsiloti jurnalda (bot.log yoki Deploy Logs)."
-    if not isinstance(e, (data.DataError, ai.AIError)):
+    known = isinstance(e, (data.DataError, ai.AIError))
+    msg = (str(e) if known else FULL if isinstance(e, sqlite3.IntegrityError) else "Kutilmagan xato. Bizga yozing: /xato" if guest() else
+           "Kutilmagan xato, tafsiloti jurnalda (bot.log yoki Deploy Logs).")
+    if not known:
         log.error("xato", exc_info=e)
     if isinstance(update, Update) and update.effective_message:
         await update.effective_message.reply_text(tr(msg))
@@ -379,17 +609,25 @@ async def plain(update: Update, ctx: Ctx) -> None:
         await say(update, f"⚠️ Bu maxfiy token yoki kalitga o'xshaydi, uni saqlamadim. {gone} Token faqat Railway > Variables bo'limiga yoziladi, "
                           "chatga emas. Ishonch uchun uni yangisiga almashtiring.")
         return
-    old = draft_of(update.message.reply_to_message)
+    who = "" if guest() else fault_from(update.message.reply_to_message)
+    if who and str(update.effective_user.id) == store(ctx).get("owner"):
+        try:
+            await ctx.bot.send_message(who, "💬 <b>TrendIQ</b>\n" + esc(text), parse_mode=ParseMode.HTML)
+            await say(update, "✅ Javobingiz yuborildi.")
+        except TelegramError:
+            await say(update, "Javob bormadi: u botni to'xtatgan bo'lishi mumkin.")
+        return
+    old = "" if guest() else draft_of(update.message.reply_to_message)
     if old:
         await edit_draft(update, ctx, old)
         return
-    if text.lower().rstrip("/").endswith(".railway.app"):       # Railway bergan manzil buyruqsiz yuborilsa ham bo'ladi
+    if text.lower().rstrip("/").endswith(".railway.app") and not guest():       # Railway bergan manzil buyruqsiz yuborilsa ham bo'ladi
         ctx.args = [text]
         await ilova(update, ctx)
         return
     if await tugma.on_text(update, ctx, text):
         return
-    if len(text.split()) == 1 and (text.startswith("@") or "t.me/" in text):
+    if len(text.split()) == 1 and (text.startswith("@") or "t.me/" in text) and not guest():
         ctx.args = [text]
         await kanal(update, ctx)
         return
@@ -422,6 +660,8 @@ async def qiymat(update: Update, ctx: Ctx) -> None:
 
 
 async def send_report(update: Update, ctx: Ctx, ticker: str) -> None:
+    if ai.SPEND.get():
+        ai.SPEND.get()(2)       # uzun hisobot jami 3 ta so'rovga teng
     a = await analyse(ticker)
     t, today = a.company.ticker, dt.date.today().isoformat()
     await say(update, f"{t}: hisobot yozilyapti, bir necha daqiqa kuting.")
@@ -519,7 +759,7 @@ async def royxat(update: Update, ctx: Ctx) -> None:
     await say(update, "\n\n".join(L) + "\n\nSkaner har ish kuni 18:00 da o'zi ishlaydi. Hozir tekshirish: /skaner")
 
 
-async def refresh(bd: dict, tickers: list[str], day: str) -> None:
+async def refresh(bd: dict, tickers: list[str], day: str, wait: int = 30) -> None:
     """Moliyaviy ma'lumotni bittalab yangilaydi. Yahoo cheklasa, kutadi; to'liq kelmasa, eskisi qoladi."""
     s, slow = bd["store"], 0
     for t in tickers:
@@ -537,7 +777,7 @@ async def refresh(bd: dict, tickers: list[str], day: str) -> None:
             slow += 1
             if slow >= 5:                   # cheklov uzoq davom etyapti, ertaga davom etadi
                 return
-            await asyncio.sleep(30 * bd["pause"])
+            await asyncio.sleep(wait * bd["pause"])
         await asyncio.sleep(bd["pause"])
 
 
@@ -585,7 +825,7 @@ async def run_scan(bot: Bot, bd: dict) -> None:
         today = now.date()
         bd["scan_at"] = time.monotonic()
         if len(new) < 10:           # bir nechtasini kutsa bo'ladi, ko'pi esa keyin bo'lib-bo'lib yuklanadi
-            await refresh(bd, sorted(new), today.isoformat())
+            await refresh(bd, sorted(new), today.isoformat(), wait=3)      # signallar ularni uzoq kutib turmasin
             new = set()
         hist = await prices(bd, tickers)
         bd["progress"] = (len(tickers), len(tickers))
@@ -652,6 +892,12 @@ async def kuch(update: Update, ctx: Ctx) -> None:
 
 
 async def skaner(update: Update, ctx: Ctx) -> None:
+    if guest():         # hamma uchun bitta skaner, uni mehmon ishga tushirmaydi
+        if json.loads(store(ctx).get("web_rows", "{}")).get("at"):
+            await tugma.last_scan(update, ctx)
+        else:
+            await say(update, "⏳ Signallar hisoblanyapti, bir necha daqiqadan keyin qayta bosing.")
+        return
     w = store(ctx).watchlist()
     if not w:
         await royxat(update, ctx)
@@ -672,6 +918,8 @@ def signal_home(s: Store, bd: dict) -> tuple[str, Kb]:
         L.append(f"Hisoblangan vaqti: {dt.datetime.fromtimestamp(at, TASHKENT):%d.%m %H:%M}. Har birja kuni 18:00 da yangilanadi.")
     if bd.get("fill"):
         L.append(f"⏳ Yangi kompaniyalar yuklanyapti: {bd['fill'][0]}/{bd['fill'][1]}")
+    if not n and bd["scan_lock"].locked():
+        L.append(busy_text(bd))
     if not scan.trading_day(dt.datetime.now(NEW_YORK).date()):
         L.append("Bugun birja yopiq: narx zonaga tushgani haqidagi xabarlar birja ochilgach keladi.")
     if n and not n.get(signallar.ZONE):
@@ -792,7 +1040,8 @@ async def watch_prices(ctx: Ctx) -> None:
              if r["ticker"] in watched]
     await qoshimcha.late_confirm(ctx, watched)
     seen = ctx.bot_data["seen"]
-    need = ({r["ticker"] for r in alerts} | {p["ticker"] for p in pos if p["stop"] or p["tp"]}
+    theirs = await asyncio.to_thread(followed, ctx.bot_data)
+    need = ({r["ticker"] for _, _, x, y in theirs for r in (*x, *y)} | {r["ticker"] for r in alerts} | {p["ticker"] for p in pos if p["stop"] or p["tp"]}
             | set(scan.due(plans, seen, time.monotonic())))
     if not need:
         return
@@ -807,10 +1056,35 @@ async def watch_prices(ctx: Ctx) -> None:
         for r, _ in hits:
             s.run("UPDATE signals SET told=? WHERE ticker=?", 1 if conf.get(r["ticker"], {"ok": False})["ok"] else 2, r["ticker"])
         await qoshimcha.channel_alert(ctx.bot, s, hits, cards, conf)
+    await levels(s, alerts, pos, prices, lambda text: tell(ctx.bot, s, text))
+    for g, uid, alerts, pos in theirs:
+        try:
+            await levels(g, alerts, pos, prices, lambda text, uid=uid, g=g: ctx.bot.send_message(uid, tr(text, lang_of(g, uid)), parse_mode=ParseMode.HTML))
+        except TelegramError as e:          # botni bloklagan mehmon boshqalarga xalaqit bermasin
+            log.warning("mehmonga xabar bormadi: %s", e)
+
+
+def followed(bd: dict) -> list[tuple[Guest, str, list, list]]:
+    """Ogohlantirish yoki stop qo'ygan mehmonlar: (bazasi, akkaunti, ogohlantirishlar, pozitsiyalar)."""
+    out = []
+    if bd["store"].get("open", "1") != "1":
+        return out
+    for uid in guests(bd):
+        if bd["store"].get(f"ask:{uid}") == "denied":
+            continue
+        g = bd["guests"].get(uid) or Guest(guest_file(bd, uid), bd["db"])
+        alerts, pos = g.run("SELECT * FROM alerts"), [p for p in g.positions() if p["stop"] or p["tp"]]
+        if alerts or pos:
+            out.append((g, uid, alerts, pos))
+    return out
+
+
+async def levels(s: Store, alerts: list, pos: list, prices: dict[str, float], send: Callable) -> None:
+    """Narx ogohlantirishlari hamda pozitsiyalarning stop va TP darajalari."""
     for r in alerts:
         p = prices.get(r["ticker"])
         if p is not None and (p >= r["level"] if r["up"] else p <= r["level"]):
-            await tell(ctx.bot, s, f"🔔 {r['ticker']} {usd(r['level'])} darajaga yetdi. Hozir {usd(p)}. {esc(r['note'])}".strip())
+            await send(f"🔔 {r['ticker']} {usd(r['level'])} darajaga yetdi. Hozir {usd(p)}. {esc(r['note'])}".strip())
             s.run("DELETE FROM alerts WHERE id=?", r["id"])
     for r in pos:
         if r["qty"] < 0:            # short: daraja teskari ishlaydi, bot uni kuzatmaydi
@@ -819,7 +1093,7 @@ async def watch_prices(ctx: Ctx) -> None:
         hit = "" if p is None else "stop" if r["stop"] and p <= r["stop"] else "tp" if r["tp"] and p >= r["tp"] else ""
         if hit and hit != r["hit"]:
             name = "🛑 Stop" if hit == "stop" else "🎯 TP"
-            await tell(ctx.bot, s, f"{name}: {r['ticker']} {usd(p)} (daraja {usd(r[hit])}). "
+            await send(f"{name}: {r['ticker']} {usd(p)} (daraja {usd(r[hit])}). "
                                    "Bot sotmaydi, IBKR'da tekshiring." + ("" if r["acct"] else f" Yopgach: /yop {r['ticker']} narx"))
             s.run("UPDATE positions SET hit=? WHERE id=?", hit, r["id"])
 
@@ -884,14 +1158,28 @@ def mine(s: Store) -> set[str]:
     return set(s.watchlist()) | {r["ticker"] for r in s.positions()}
 
 
+def open_pack(p: news.Pack, s: Store) -> news.Pack:
+    """Mehmonga: egasining pozitsiyalari hisobotlar ro'yxatidan bilinib qolmasin, AI kalitiga oid xato ham ko'rinmasin."""
+    if not guest():
+        return p
+    seen = {r["ticker"] for r in s.run(s.scope)}
+    return replace(p, earnings=[x for x in p.earnings if x[1] in seen], error="")
+
+
 async def get_pack(bd: dict) -> news.Pack:
-    """20 daqiqa ichida qayta so'ralsa, manba va AI limitini behuda sarflamaydi."""
+    """20 daqiqa ichida qayta so'ralsa, manba va AI limitini behuda sarflamaydi. Mehmonga 6 soatlik nusxa ham bo'ladi, xatodan keyin yarim soat kutiladi."""
     async with bd["news_lock"]:
         at, p = bd.get("pack") or (0.0, None)
+        if guest():
+            if p and time.monotonic() - at < 21600:
+                return p
+            tried, bad = bd.get("pack_bad") or (0.0, None)
+            if bad and time.monotonic() - tried < 1800:
+                return bad
+            ai.SPEND.set(None)          # umumiy xabarnoma, mehmonning shaxsiy limitidan olinmaydi
         if p is None or time.monotonic() - at > 1200:
             p = await news.gather(mine(bd["store"]), dt.datetime.now(dt.timezone.utc), qoshimcha.firms(bd["store"]))
-            if not p.error:
-                bd["pack"] = (time.monotonic(), p)
+            bd["pack_bad" if p.error else "pack"] = (time.monotonic(), p)
         return p
 
 
@@ -941,7 +1229,7 @@ async def post(update: Update, ctx: Ctx) -> None:
 
 @usage("/yangiliklar 8:30")
 async def yangiliklar(update: Update, ctx: Ctx) -> None:
-    s, a = store(ctx), " ".join(ctx.args).lower()
+    s, a = store(ctx), "" if guest() else " ".join(ctx.args).lower()
     if a in ("ochir", "yoq"):
         s.set("news", int(a == "yoq"))
         await say(update, "Kunlik xabarnoma " + (f"yoqildi, vaqti {s.get('news_time', '08:30')}." if a == "yoq" else "o'chirildi. Yoqish: /yangiliklar yoq"))
@@ -952,7 +1240,7 @@ async def yangiliklar(update: Update, ctx: Ctx) -> None:
         await say(update, f"Kunlik xabarnoma endi har kuni {t:%H:%M} da keladi (Toshkent vaqti).")
     else:
         await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
-        await say(update, news.brief(await get_pack(ctx.bot_data), dt.datetime.now(TASHKENT).date(), LANG.get()), raw=True)
+        await say(update, news.brief(open_pack(await get_pack(ctx.bot_data), s), dt.datetime.now(TASHKENT).date(), LANG.get()), raw=True)
 
 
 def channel_mode(s: Store) -> str:
@@ -960,7 +1248,7 @@ def channel_mode(s: Store) -> str:
         on = s.get("chan_signals", "1") == "1"
         return (f"Rejim: avtomatik. Kunlik post har kuni {s.get('news_time', '08:30')} da kanalga o'zi chiqadi, Fed qarorlari va iqtisodiy ma'lumotlar chiqishi bilan. "
                 "Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq\n"
-                + ("Signallar: birja kunlari 18:00 da eng kuchli 3 tasi va narx kirish zonasiga tushganda, kuniga ko'pi bilan 5 ta. Kanalga faqat AAOIFI bo'yicha dastlab mos aksiyalar chiqadi, botda esa hammasi keladi. Pozitsiya va summalaringiz kanalga chiqmaydi."
+                + ("Signallar: tasdiq kelganda alohida post, kuniga ko'pi bilan 5 ta. Natijasi javob bo'lib, haftalik hisobot shanba 10:00 da chiqadi. Birja kunlari 18:00 da kuzatuvdagi eng kuchli 3 ta aksiya. Kanalga faqat AAOIFI bo'yicha dastlab mos aksiyalar chiqadi, botda esa hammasi keladi. Pozitsiya va summalaringiz kanalga chiqmaydi."
                    if on else "Signallar kanalga chiqmaydi."))
     return "Rejim: tasdiqli. Post faqat siz tugmani bosganda chiqadi. O'zi chiqishi uchun: /kanal avto"
 
@@ -1005,6 +1293,7 @@ def channel_buttons(s: Store) -> Kb | None:
     auto, on = qoshimcha.auto(s), s.get("chan_signals", "1") == "1"
     return Kb([[Btn(tr("👆 Tasdiqlab chiqaraman" if auto else "🤖 O'zi chiqsin"), callback_data=f"m:kanal:{'tasdiq' if auto else 'avto'}")],
                *([[Btn(tr("📡 Signallarni kanalga chiqarmaslik" if on else "📡 Signallarni kanalga chiqarish"), callback_data="m:kansig:")]] if auto else []),
+               [Btn(tr("📊 Kanal natijalari"), callback_data="m:kannat:")],
                [Btn(tr("📝 Hozir post tayyorlash"), callback_data="m:post:")]])
 
 
@@ -1092,7 +1381,7 @@ async def autopost(ctx: Ctx) -> None:
 async def newsroom(ctx: Ctx) -> None:
     if not store(ctx).get("owner"):
         return
-    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.review):
+    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.review, qoshimcha.follow_job, qoshimcha.channel_week):
         try:
             await job(ctx)
         except Exception:       # bittasi ishlamasa, qolganlari to'xtamasin
@@ -1141,14 +1430,14 @@ async def stop(update: Update, ctx: Ctx) -> None:
     await say(update, f"✅ {t}: stop {usd(low)}, TP {usd(high)}. Narx yetganda xabar beraman. Bu faqat botdagi ogohlantirish, IBKR'ga buyurtma qo'yilmadi.")
 
 
-def ibkr_button() -> Btn:
-    return Btn(tr("🏦 IBKR savdolari" if ibkr.keys() else "🏦 IBKR'ni ulash"), callback_data="m:ibkr:")
+def ibkr_button() -> Kb | None:
+    return None if guest() else Kb([[Btn(tr("🏦 IBKR savdolari" if ibkr.keys() else "🏦 IBKR'ni ulash"), callback_data="m:ibkr:")]])
 
 
 async def pozitsiyalar(update: Update, ctx: Ctx) -> None:
     rows = store(ctx).positions()
     if not rows:
-        await say(update, "Ochiq pozitsiya yo'q. Misol: <code>/pozitsiya TEVA 10 39.4 37.8 41.1</code>", reply_markup=Kb([[ibkr_button()]]))
+        await say(update, "Ochiq pozitsiya yo'q. Misol: <code>/pozitsiya TEVA 10 39.4 37.8 41.1</code>", reply_markup=ibkr_button())
         return
     prices: dict[str, float | None] = {}
     for t in {r["ticker"] for r in rows}:
@@ -1169,7 +1458,7 @@ async def pozitsiyalar(update: Update, ctx: Ctx) -> None:
     L.append(f"\nJami foyda/zarar: <b>{total:+,.2f} $</b>" + (" (narxi olinmaganlarsiz)" if None in prices.values() else ""))
     if any(not r["stop"] and r["qty"] > 0 for r in rows):
         L.append("Stop qo'yish: <code>/stop TEVA 37.8 41.1</code>")
-    await say(update, "\n".join(L), reply_markup=Kb([[ibkr_button()]]))
+    await say(update, "\n".join(L), reply_markup=ibkr_button())
 
 
 # ---------- IBKR ----------
@@ -1322,7 +1611,7 @@ def lesson_page(n: int) -> tuple[str, Kb]:
     x, last = darslik.ALL[n - 1], len(darslik.ALL)
     move = [Btn(tr(t), callback_data=f"d:{i}") for t, i in (("◀️ Oldingi", n - 1), ("Keyingi ▶️", n + 1)) if 1 <= i <= last]
     return (f"📖 <b>{n}. {esc(x.title)}</b>\n\n{x.text}",
-            Kb([[Btn(tr("📄 Slaydlar"), callback_data=f"d:f{n}"), Btn(tr("📚 Ro'yxat"), callback_data="d:0")], move]))
+            Kb([[*([] if guest() else [Btn(tr("📄 Slaydlar"), callback_data=f"d:f{n}")]), Btn(tr("📚 Ro'yxat"), callback_data="d:0")], move]))
 
 
 async def dars(update: Update, ctx: Ctx) -> None:
@@ -1392,6 +1681,12 @@ async def daily(ctx: Ctx) -> None:
 
 async def sozlama(update: Update, ctx: Ctx) -> None:
     s = store(ctx)
+    if guest():
+        await say(update, f"Kapital: {'$' + s.get('capital') if s.get('capital') else 'kiritilmagan'}\nBitim riski: {s.get('risk', '1')}%\n"
+                  "Ma'lumotlaringiz boshqa foydalanuvchilarga ko'rinmaydi, lekin bot egasining serverida saqlanadi.",
+                  reply_markup=Kb([[Btn(tr("💰 Portfel hajmi"), callback_data="m:kapital:"), Btn(tr("🌐 Til"), callback_data="m:til:")],
+                                   [Btn(tr("🗑 Ma'lumotlarimni o'chirish"), callback_data="m:forget:")]]))
+        return
     await say(update, f"Kapital: {'$' + s.get('capital') if s.get('capital') else 'kiritilmagan'}\nBitim riski: {s.get('risk', '1')}%\n"
               f"Kunlik skaner (18:00): {'yoqilgan' if s.get('daily', '1') == '1' else 'o‘chirilgan'}\n"
               f"Kirish xabari: kamida {s.get('least', str(scan.LEAST))}/7 yashil\nAI kaliti: {'bor' if ai.key() else 'yo‘q'}\n"
@@ -1400,11 +1695,16 @@ async def sozlama(update: Update, ctx: Ctx) -> None:
               reply_markup=Kb([[Btn(tr("💰 Portfel hajmi"), callback_data="m:kapital:"), Btn(tr("🌐 Til"), callback_data="m:til:")],
                                [Btn(tr("📢 Kanal"), callback_data="m:kanal:"), Btn("🏦 IBKR", callback_data="m:ibkr:")],
                                [Btn(tr("🔔 Kunlik skaner: yoqish/o'chirish"), callback_data="m:eslatma:")],
-                               [Btn(tr("🗓 Haftalik va oylik xulosa: yoqish/o'chirish"), callback_data="m:xulosa:")]]))
+                               [Btn(tr("🗓 Haftalik va oylik xulosa: yoqish/o'chirish"), callback_data="m:xulosa:")],
+                               [Btn(tr("👥 Kirish: ochiq yoki yopiq"), callback_data="m:ruxsat:")]]))
 
 
 async def til(update: Update, ctx: Ctx) -> None:
     await say(update, "Tilni tanlang:", reply_markup=Kb([[Btn(v, callback_data=f"l:{k}")] for k, v in LANGS.items()]))
+
+
+def commands(limited: bool, lang: str) -> list[BotCommand]:
+    return [BotCommand(c, tr(d, lang)) for c, d in COMMANDS if not limited or c in GUEST_COMMANDS]
 
 
 async def set_lang(update: Update, ctx: Ctx, lang: str) -> None:
@@ -1413,12 +1713,12 @@ async def set_lang(update: Update, ctx: Ctx, lang: str) -> None:
     store(ctx).set(f"lang:{update.effective_user.id}", lang)
     LANG.set(lang)
     chat = update.effective_chat.id
-    await ctx.bot.set_my_commands([BotCommand(c, tr(d)) for c, d in COMMANDS], scope=BotCommandScopeChat(chat))
-    await say(update, f"Til: {LANGS[lang]}\n\n{HELP}", reply_markup=tugma.keyboard())
+    await ctx.bot.set_my_commands(commands(bool(guest()), lang), scope=BotCommandScopeChat(chat))
+    await say(update, f"Til: {LANGS[lang]}\n\n{GUEST_HELP if guest() else HELP}", reply_markup=tugma.keyboard())
 
 
 async def yordam(update: Update, ctx: Ctx) -> None:
-    await say(update, HELP, reply_markup=tugma.keyboard())
+    await say(update, GUEST_HELP if guest() else HELP, reply_markup=tugma.keyboard())
 
 
 async def menu(bot: Bot, s: Store, uid: str) -> None:
@@ -1451,6 +1751,9 @@ async def ilova(update: Update, ctx: Ctx) -> None:
         for u in (s.get("owner"), *members(s)):
             await menu(ctx.bot, s, u)
     link = miniapp.url(s)
+    if not link and guest():
+        await say(update, "Ilova hali ochilmagan. Hamma bo'lim shu chatdagi tugmalarda ishlaydi.")
+        return
     if not link:
         await say(update, "Ilova uchun bir marta internet manzili ochish kerak:\n\n"
                   "1. Railway'da bot xizmatini oching: Settings > Networking > Public Networking.\n"
@@ -1467,6 +1770,9 @@ async def start(update: Update, ctx: Ctx) -> None:
     await say(update, "👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n"
               "Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: <code>AAPL</code>\n\n"
               "<i>Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring.</i>", reply_markup=tugma.keyboard())
+    if guest():
+        await say(update, "🧪 Bot sinov rejimida. Ro'yxat va pozitsiyalaringiz boshqalarga ko'rinmaydi. Karta, parol yoki hisob raqamini yozmang. "
+                          "Xato topsangiz, \"🐞 Xato haqida yozish\" tugmasini bosing.")
     if not store(ctx).get("capital"):
         await tugma.ask_capital(update, ctx)
 
@@ -1476,12 +1782,18 @@ def new_code() -> str:
 
 
 async def setup(app: Application) -> None:
-    await app.bot.set_my_commands([BotCommand(c, d) for c, d in COMMANDS])
+    await app.bot.set_my_commands(commands(True, "uz"))
     me = await app.bot.get_me()
     print(f"\nBot ishlayapti: https://t.me/{me.username}")
     if not app.bot_data["store"].get("owner"):
         print(f"Botni o'zingizga bog'lash uchun Telegramda yuboring:  /start {app.bot_data['code']}")
     s = app.bot_data["store"]
+    for uid in (s.get("owner"), *members(s)):
+        if uid:
+            try:
+                await app.bot.set_my_commands(commands(False, lang_of(s, uid)), scope=BotCommandScopeChat(uid))
+            except TelegramError as e:
+                log.warning("buyruqlar qo'yilmadi: %s", e)
     if s.get("ibkr_error"):         # token yangilangan bo'lishi mumkin, kutmasdan qayta uriniladi
         s.set("ibkr_try", 0)
     if miniapp.on_server():
@@ -1491,11 +1803,11 @@ async def setup(app: Application) -> None:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
-        if uid and not s.get(f"menu4:{uid}"):
+        if uid and not s.get(f"menu6:{uid}"):
             try:
                 lang = lang_of(s, uid)
                 await app.bot.send_message(uid, tr(f"✅ Bot yangilandi ({VERSION}-versiya). Signallar bir necha daqiqada tayyor bo'ladi.", lang), reply_markup=tugma.keyboard(lang))
-                s.set(f"menu4:{uid}", 1)
+                s.set(f"menu6:{uid}", 1)
             except TelegramError as e:
                 log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
@@ -1506,12 +1818,14 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     if request:
         b = b.request(request).get_updates_request(request)
     app = b.build()
-    app.bot_data.update(store=Store(db), code=new_code(), wrong=0, files=db.parent / "darslar",
+    app.bot_data.update(store=Store(db), db=db, guests=OrderedDict(), code=new_code(), wrong=0, files=db.parent / "darslar",
                         scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), ibkr_lock=asyncio.Lock(), pause=1.0, seen={})
     if seed:
         for folder in dict.fromkeys((seed, ROOT / "seed", ROOT, HERE)):      # fayllar papkali ham, papkasiz ham yuklangan bo'lishi mumkin
             app.bot_data["store"].seed(folder)
         app.bot_data["store"].add_once("royxat524", royxat524.TICKERS)
+    if app.bot_data["store"].get("cards_v") != CARDS:
+        signallar.expire(app.bot_data["store"])
     app.add_handler(TypeHandler(Update, guard), group=-1)
     table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr", "texnik")}
     for name, fn in table.items():
