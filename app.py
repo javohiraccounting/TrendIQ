@@ -221,6 +221,8 @@ async def guard(update: Update, ctx: Ctx) -> None:
         raise ApplicationHandlerStop
     owner, uid = s.get("owner"), str(user.id)
     if allowed(s, uid):
+        if update.message and (update.message.text or "").startswith("/"):
+            ctx.user_data.pop("wait", None)         # buyruq berildi, avval so'ralgan javob kutilmaydi
         LANG.set(lang_of(s, uid))
         return
     text = (update.message.text or "").strip() if update.message else ""
@@ -306,7 +308,8 @@ def usage(example: str):
 # ---------- tahlil ----------
 def buttons(t: str) -> Kb:
     b = [Btn(tr(v), callback_data=f"g:{k}:{t}") for k, v in report.GATE_BTN.items()]
-    return Kb([b[0:3], b[3:5], b[5:7], [Btn(tr("➕ Ro'yxatga"), callback_data=f"w:{t}"), Btn(tr("📄 AI hisobot"), callback_data=f"r:{t}")]])
+    return Kb([b[0:3], b[3:5], b[5:7], [Btn(tr("➕ Ro'yxatga"), callback_data=f"w:{t}"), Btn(tr("📄 AI hisobot"), callback_data=f"r:{t}")],
+               [Btn(tr("📊 Demo xarid"), callback_data=f"m:buy:{t}")]])
 
 
 async def do_analysis(update: Update, ctx: Ctx, ticker: str) -> None:
@@ -334,10 +337,13 @@ async def plain(update: Update, ctx: Ctx) -> None:
         ctx.args = [text]
         await ilova(update, ctx)
         return
+    if await tugma.on_text(update, ctx, text):
+        return
     if len(text.split()) == 1 and len(text) <= 9:
         await do_analysis(update, ctx, text)
-    else:
-        await say(update, "Ticker yozing (masalan TEVA) yoki savolni /ai bilan bering. Buyruqlar: /yordam")
+    else:       # erkin yozilgan gap AI ga savol
+        ctx.args = text.split()
+        await ai_cmd(update, ctx)
 
 
 @usage("/qiymat TEVA 8 9 2200")
@@ -401,6 +407,8 @@ async def on_button(update: Update, ctx: Ctx) -> None:
         await answer_access(update, ctx, act, uid)
     elif kind == "d":
         await lesson_button(update, ctx, rest)
+    elif kind == "m":
+        await tugma.on_press(update, ctx, rest)
     elif kind == "l":
         await set_lang(update, ctx, rest)
     elif kind == "p":
@@ -997,7 +1005,9 @@ async def sozlama(update: Update, ctx: Ctx) -> None:
               f"Kunlik skaner (18:00): {'yoqilgan' if s.get('daily', '1') == '1' else 'o‘chirilgan'}\n"
               f"Kirish xabari: kamida {s.get('least', str(scan.LEAST))}/7 yashil\nAI kaliti: {'bor' if ai.key() else 'yo‘q'}\n"
               f"Xabarnoma: {s.get('news_time', '08:30') if s.get('news', '1') == '1' else 'o‘chirilgan'}\nKanal: {esc(s.get('channel_name')) if s.get('channel') else 'ulanmagan'}\n"
-              "Ma'lumot manbai: Yahoo Finance, Fed, CNBC")
+              "Ma'lumot manbai: Yahoo Finance, Fed, CNBC",
+              reply_markup=Kb([[Btn(tr("💰 Portfel hajmi"), callback_data="m:kapital:"), Btn(tr("🌐 Til"), callback_data="m:til:")],
+                               [Btn(tr("🔔 Kunlik skaner: yoqish/o'chirish"), callback_data="m:eslatma:")]]))
 
 
 async def til(update: Update, ctx: Ctx) -> None:
@@ -1011,11 +1021,11 @@ async def set_lang(update: Update, ctx: Ctx, lang: str) -> None:
     LANG.set(lang)
     chat = update.effective_chat.id
     await ctx.bot.set_my_commands([BotCommand(c, tr(d)) for c, d in COMMANDS], scope=BotCommandScopeChat(chat))
-    await say(update, f"Til: {LANGS[lang]}\n\n{HELP}")
+    await say(update, f"Til: {LANGS[lang]}\n\n{HELP}", reply_markup=tugma.keyboard())
 
 
 async def yordam(update: Update, ctx: Ctx) -> None:
-    await say(update, HELP)
+    await say(update, HELP, reply_markup=tugma.keyboard())
 
 
 async def menu(bot: Bot, s: Store, uid: str) -> None:
@@ -1061,7 +1071,11 @@ async def ilova(update: Update, ctx: Ctx) -> None:
 
 async def start(update: Update, ctx: Ctx) -> None:
     await menu(ctx.bot, store(ctx), str(update.effective_user.id))
-    await say(update, "Salom! Men aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n" + HELP)
+    await say(update, "👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n"
+              "Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: <code>AAPL</code>\n\n"
+              "<i>Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring.</i>", reply_markup=tugma.keyboard())
+    if not store(ctx).get("capital"):
+        await tugma.ask_capital(update, ctx)
 
 
 def new_code() -> str:
@@ -1081,6 +1095,14 @@ async def setup(app: Application) -> None:
             if uid:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
+    for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
+        if uid and not s.get(f"menu:{uid}"):
+            try:
+                lang = lang_of(s, uid)
+                await app.bot.send_message(uid, tr("✅ Bot yangilandi. Tugmalar endi yozish joyi ostida turadi.", lang), reply_markup=tugma.keyboard(lang))
+                s.set(f"menu:{uid}", 1)
+            except TelegramError as e:
+                log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
 
 
@@ -1133,6 +1155,8 @@ def main() -> None:
     except NetworkError:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
+
+from . import tugma  # noqa: E402  (tugma shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 
 if __name__ == "__main__":
     main()

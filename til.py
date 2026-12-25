@@ -43,7 +43,6 @@ Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman. | О ре
 /ruxsat: boshqa akkauntingizga ruxsat berish | /ruxsat: доступ для другого вашего аккаунта | /ruxsat: give your other account access
 /til: tilni almashtirish | /til: сменить язык | /til: change language
 Ticker yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz. | Можно просто написать тикер. Бот не выставляет заявки, сделки вы делаете сами в IBKR. | You can also just type a ticker. The bot places no orders; you trade in IBKR yourself.
-Salom! Men aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | Здравствуйте! Я проверяю акции по 7 критериям из уроков курса. | Hello! I check stocks against the 7 gates from the course.
 Aksiyaning to'liq tahlili | Полный анализ акции | Full stock analysis
 O'z farazingiz bilan DCF | DCF с вашими допущениями | DCF with your own assumptions
 AI: 3000+ so'zli hisobot | ИИ: отчёт на 3000+ слов | AI: 3000+ word report
@@ -164,7 +163,58 @@ Havola 1 soat ishlaydi va bitta akkauntga yaraydi. Uni ochgan odam ro'yxat va po
 : o'chirish <code> | : удалить <code> | : remove <code>
 endi botdan foydalana olmaydi. | больше не имеет доступа к боту. | no longer has access.
 Bunday akkaunt yo'q. Ro'yxat: /ruxsat | Такого аккаунта нет. Список: /ruxsat | No such account. List: /ruxsat
-Ticker yozing (masalan TEVA) yoki savolni /ai bilan bering. Buyruqlar: /yordam | Напишите тикер (например TEVA) или задайте вопрос через /ai. Команды: /yordam | Type a ticker (e.g. TEVA) or ask with /ai. Commands: /yordam
+🤖 TrendIQ AI: savol bering | 🤖 TrendIQ AI: задать вопрос | 🤖 TrendIQ AI: ask a question
+📈 Tahlil | 📈 Анализ | 📈 Analysis
+🔍 Skaner | 🔍 Сканер | 🔍 Scanner
+⭐ Kuzatuv | ⭐ Списки | ⭐ Watchlist
+📓 Jurnal | 📓 Журнал | 📓 Journal
+💼 Pozitsiyalar | 💼 Позиции | 💼 Positions
+⚙️ Sozlama | ⚙️ Настройки | ⚙️ Settings
+📊 Demo savdo | 📊 Демо-торговля | 📊 Demo trading
+📊 Demo xarid | 📊 Демо-покупка | 📊 Demo buy
+📊 <b>Demo savdo</b> | 📊 <b>Демо-торговля</b> | 📊 <b>Demo trading</b>
+📅 Taqvim | 📅 Календарь | 📅 Calendar
+📅 <b>Taqvim (Toshkent vaqti)</b> | 📅 <b>Календарь (время Ташкента)</b> | 📅 <b>Calendar (Tashkent time)</b>
+📚 Darslik | 📚 Учебник | 📚 Course
+📰 Yangiliklar | 📰 Новости | 📰 News
+❓ Yordam | ❓ Помощь | ❓ Help
+📱 Ilova | 📱 Приложение | 📱 App
+👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | 👋 Здравствуйте! Я TrendIQ, проверяю акции по 7 критериям из уроков курса. | 👋 Hello! I'm TrendIQ. I check stocks against the 7 gates from the course.
+Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: | Нажмите одну из кнопок внизу или напишите тикер, например: | Press a button below or type a ticker, for example:
+Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring. | Бот только помогает. Каждое решение проверяйте сами. | The bot is only a helper. Check every decision yourself.
+🎯 <b>Portfelingiz hajmi</b> | 🎯 <b>Размер вашего портфеля</b> | 🎯 <b>Your portfolio size</b>
+Nechta aksiya olish va risk shu raqamga qarab hisoblanadi (bitta bitimda risk {}%). | По этой сумме считаются количество акций и риск (риск на сделку {}%). | Share counts and risk are worked out from this number (risk per trade {}%).
+Taxminiy summani tanlang, keyin Sozlama orqali o'zgartirasiz. | Выберите примерную сумму, потом её можно изменить в настройках. | Pick a rough amount. You can change it later in Settings.
+✏️ Boshqa summa | ✏️ Другая сумма | ✏️ Other amount
+Portfelingiz hajmini dollarda yozing, masalan: 5000 | Напишите размер портфеля в долларах, например: 5000 | Type your portfolio size in dollars, for example: 5000
+🤖 Savolingizni yozing. Masalan: P/E nima va qachon aldaydi? | 🤖 Напишите вопрос. Например: что такое P/E и когда он обманывает? | 🤖 Type your question. For example: what is P/E and when does it mislead?
+📈 Ticker yozing yoki tanlang: | 📈 Напишите тикер или выберите: | 📈 Type a ticker or choose one:
+🔍 <b>Oxirgi skaner: {}</b> | 🔍 <b>Последний сканер: {}</b> | 🔍 <b>Last scan: {}</b>
+ · kirish {} · stop {} · {}/7 yashil |  · вход {} · стоп {} · {}/7 зелёных |  · entry {} · stop {} · {}/7 green
+Hozir mos kirish yo'q. Kutish ham qaror. | Сейчас подходящих входов нет. Ждать тоже решение. | No good entries right now. Waiting is a decision too.
+🔄 Hozir tekshirish | 🔄 Проверить сейчас | 🔄 Scan now
+💰 Portfel hajmi | 💰 Размер портфеля | 💰 Portfolio size
+🌐 Til | 🌐 Язык | 🌐 Language
+🔔 Kunlik skaner: yoqish/o'chirish | 🔔 Ежедневный сканер: вкл/выкл | 🔔 Daily scan: on/off
+Iqtisodiy taqvim hozir olinmadi, birozdan keyin qayta bosing. | Экономический календарь сейчас недоступен, нажмите ещё раз чуть позже. | The economic calendar is unavailable right now, press again a little later.
+<b>Kuzatuvdagi hisobotlar, 14 kun</b> | <b>Отчёты компаний из списков, 14 дней</b> | <b>Earnings on your watchlists, 14 days</b>
+Birja yopiq kunlar: | Биржа закрыта: | Market closed on:
+O'yin puli bilan mashq, haqiqiy buyurtma berilmaydi. | Тренировка на виртуальные деньги, реальные заявки не отправляются. | Practice with play money. No real orders are placed.
+Hisob: | Счёт: | Account:
+Bo'sh pul: | Свободно: | Cash:
+Yopilgan: {} ta, foydali {}, natija {} $ | Закрыто: {}, прибыльных {}, результат {} $ | Closed: {}, winners {}, result {} $
+➕ Sotib olish | ➕ Купить | ➕ Buy
+Sotish: | Продать: | Sell:
+🔄 Qaytadan boshlash | 🔄 Начать заново | 🔄 Start over
+Qaysi aksiyani olamiz? Ticker yozing, masalan: AAPL | Какую акцию покупаем? Напишите тикер, например: AAPL | Which stock do we buy? Type a ticker, for example: AAPL
+Qancha olamiz? Dars qoidasi: bitta aksiya 10% dan oshmasin. | На сколько покупаем? Правило курса: одна акция не больше 10%. | How much? Course rule: one stock stays under 10%.
+Demo hisobda bo'sh pul yetmaydi: {}. Avval biror aksiyani soting. | На демо-счёте не хватает денег: {}. Сначала продайте что-нибудь. | Not enough cash in the demo account: {}. Sell something first.
+✅ Demo: {} {} ta, {} dan olindi. | ✅ Демо: куплено {}, {} шт по {}. | ✅ Demo: bought {}, {} shares at {}.
+✅ Demo: {} {} dan sotildi. Natija | ✅ Демо: {} продано по {}. Результат | ✅ Demo: sold {} at {}. Result
+Demo hisobdagi hamma bitim o'chadi. Haqiqiy pozitsiyalaringizga tegilmaydi. | Все сделки демо-счёта удалятся. Реальные позиции не затрагиваются. | All demo trades will be deleted. Your real positions are not touched.
+Ha, qaytadan | Да, заново | Yes, start over
+Yo'q | Нет | No
+✅ Bot yangilandi. Tugmalar endi yozish joyi ostida turadi. | ✅ Бот обновлён. Кнопки теперь под полем ввода. | ✅ The bot is updated. The buttons now sit below the message box.
 DCF qo'llab bo'lmaydi (FCF manfiy yoki moliya kompaniyasi). | DCF неприменим (FCF отрицательный или финансовая компания). | DCF does not apply (negative FCF or a financial company).
 {}-ro'yxat ({}) | Список {} ({}) | List {} ({})
 bo'sh, qo'shish: | пусто, добавить: | empty, add with:
