@@ -36,13 +36,13 @@ MATN = r"""
 /yangiliklar: hozirgi xabarnoma (har kuni 08:30 da o'zi keladi) | /yangiliklar: сводка сейчас (сама приходит каждый день в 08:30) | /yangiliklar: digest now (arrives by itself daily at 08:30)
 /yangiliklar 9:00: vaqtini o'zgartirish · /yangiliklar ochir | /yangiliklar 9:00: изменить время · /yangiliklar ochir: выключить | /yangiliklar 9:00: change the time · /yangiliklar ochir: turn off
 /post: kanal uchun tayyor post, siz tasdiqlagach chiqadi | /post: готовый пост для канала, выходит после вашего подтверждения | /post: a ready channel post, published after you approve it
-/kanal @kanalingiz: kanalni ulash · /kanal avto: kunlik post o'zi chiqadi | /kanal @kanalingiz: подключить канал · /kanal avto: публиковать пост дня автоматически | /kanal @kanalingiz: connect your channel · /kanal avto: publish the daily post automatically
-/ilova: portfel, ro'yxat, tahlil va yangiliklar bitta oynada | /ilova: портфель, списки, анализ и новости в одном окне | /ilova: portfolio, watchlists, analysis and news in one window
+/kanal @kanalingiz: kanalni ulash | /kanal @kanalingiz: подключить канал | /kanal @kanalingiz: connect your channel
 Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman. | О решениях ФРС и важных данных сообщаю сразу. | I message you at once on Fed decisions and key economic data.
 <b>Boshqa</b> | <b>Другое</b> | <b>Other</b>
 /ruxsat: boshqa akkauntingizga ruxsat berish | /ruxsat: доступ для другого вашего аккаунта | /ruxsat: give your other account access
 /til: tilni almashtirish | /til: сменить язык | /til: change language
 Ticker yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz. | Можно просто написать тикер. Бот не выставляет заявки, сделки вы делаете сами в IBKR. | You can also just type a ticker. The bot places no orders; you trade in IBKR yourself.
+Salom! Men aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | Здравствуйте! Я проверяю акции по 7 критериям из уроков курса. | Hello! I check stocks against the 7 gates from the course.
 Aksiyaning to'liq tahlili | Полный анализ акции | Full stock analysis
 O'z farazingiz bilan DCF | DCF с вашими допущениями | DCF with your own assumptions
 AI: 3000+ so'zli hisobot | ИИ: отчёт на 3000+ слов | AI: 3000+ word report
@@ -60,35 +60,11 @@ Bitimlar statistikasi | Статистика сделок | Trade statistics
 Kapital va riskni sozlash | Настроить капитал и риск | Set capital and risk
 Nechta aksiya olish | Сколько акций купить | How many shares to buy
 Zakot hisobi (2.5%) | Расчёт закята (2.5%) | Zakat calculation (2.5%)
-Darslik: 9 ta dars | Учебник: 9 уроков | Course: 9 lessons
-Dars matnlari o'zbek tilida. | Тексты уроков на узбекском языке. | The lesson texts are in Uzbek.
-📚 <b>Darslik</b> | 📚 <b>Учебник</b> | 📚 <b>Course</b>
-Darsni tanlang. | Выберите урок. | Choose a lesson.
-💡 Qisqa maslahat | 💡 Короткий совет | 💡 Quick tip
-◀️ Oldingi | ◀️ Назад | ◀️ Previous
-Keyingi ▶️ | Далее ▶️ | Next ▶️
-📄 Slaydlar | 📄 Слайды | 📄 Slides
-📚 Ro'yxat | 📚 Список | 📚 List
-Bu darsning slaydlari hali yuklanmagan. darslar.zip faylini shu yerga yuboring. | Слайды этого урока ещё не загружены. Отправьте сюда файл darslar.zip. | The slides for this lesson are not loaded yet. Send the file darslar.zip here.
-Fayl 20 MB dan katta, Telegram uni botga bermaydi. Darslarni bittalab yuboring. | Файл больше 20 МБ, Telegram не передаёт его боту. Отправьте уроки по одному. | The file is over 20 MB, so Telegram will not pass it to the bot. Send the lessons one by one.
-✅ Slaydlar saqlandi. Darslar: {}. Ochish: /dars | ✅ Слайды сохранены. Уроки: {}. Открыть: /dars | ✅ Slides saved. Lessons: {}. Open: /dars
-Bu fayl darslardan biriga o'xshamadi. darslar.zip yoki dars nomi yozilgan PDF, PPTX yuboring. | Этот файл не похож ни на один урок. Отправьте darslar.zip либо PDF, PPTX с названием урока. | This file does not look like any lesson. Send darslar.zip, or a PDF or PPTX named after the lesson.
+1 daqiqalik dars | Урок на 1 минуту | One-minute lesson
 Kunlik skanerni yoqish yoki o'chirish | Включить или выключить дневной сканер | Turn the daily scanner on or off
 Kunlik yangilik va hisobotlar taqvimi | Новости дня и календарь отчётов | Daily news and calendar
 Kanal uchun post tayyorlash | Подготовить пост для канала | Prepare a channel post
 Kanalni ulash | Подключить канал | Connect the channel
-Ilovani ochish | Открыть приложение | Open the app
-📱 Ilovani ochish | 📱 Открыть приложение | 📱 Open the app
-Ilova | Приложение | App
-Ilovani yopib, botdan qayta oching. | Закройте приложение и откройте его снова из бота. | Close the app and open it again from the bot.
-Bu shaxsiy ilova. Kirish uchun botga /start yuborib, ruxsat so'rang. | Это личное приложение. Для доступа отправьте боту /start и запросите разрешение. | This is a private app. Send the bot /start to ask for access.
-Kiritilgan qiymat noto'g'ri, tekshirib qayta yozing. | Значение введено неверно, проверьте и введите снова. | That value is not valid. Check it and try again.
-{} hali botga ulanmagan. Manzil to'g'riligini tekshiring va 2-3 daqiqadan keyin qayta yuboring. | {} ещё не подключён к боту. Проверьте адрес и отправьте снова через 2-3 минуты. | {} is not connected to the bot yet. Check the address and send it again in 2-3 minutes.
-Ilova uchun bir marta internet manzili ochish kerak: | Для приложения нужно один раз открыть адрес в интернете: | The app needs a public address, set up once:
-1. Railway'da bot xizmatini oching: Settings > Networking > Public Networking. | 1. Откройте сервис бота в Railway: Settings > Networking > Public Networking. | 1. Open the bot service in Railway: Settings > Networking > Public Networking.
-2. Generate Domain tugmasini bosing. Port so'ralsa, taklif qilinganini qoldiring. | 2. Нажмите Generate Domain. Если спросит порт, оставьте предложенный. | 2. Press Generate Domain. If it asks for a port, keep the suggested one.
-3. Chiqqan manzilni nusxalab, shu yerga yuboring. | 3. Скопируйте полученный адрес и отправьте сюда. | 3. Copy the address you get and send it here.
-Portfel, ro'yxat, tahlil, yangiliklar va AI bitta oynada. Tugma yozish joyi yonida ham turadi. | Портфель, списки, анализ, новости и ИИ в одном окне. Кнопка есть и рядом с полем ввода. | Portfolio, lists, analysis, news and AI in one window. The button is also next to the message field.
 Boshqa akkauntimga ruxsat berish | Доступ для другого моего аккаунта | Give my other account access
 Tilni almashtirish | Сменить язык | Change language
 Joriy sozlamalar | Текущие настройки | Current settings
@@ -163,58 +139,7 @@ Havola 1 soat ishlaydi va bitta akkauntga yaraydi. Uni ochgan odam ro'yxat va po
 : o'chirish <code> | : удалить <code> | : remove <code>
 endi botdan foydalana olmaydi. | больше не имеет доступа к боту. | no longer has access.
 Bunday akkaunt yo'q. Ro'yxat: /ruxsat | Такого аккаунта нет. Список: /ruxsat | No such account. List: /ruxsat
-🤖 TrendIQ AI: savol bering | 🤖 TrendIQ AI: задать вопрос | 🤖 TrendIQ AI: ask a question
-📈 Tahlil | 📈 Анализ | 📈 Analysis
-🔍 Skaner | 🔍 Сканер | 🔍 Scanner
-⭐ Kuzatuv | ⭐ Списки | ⭐ Watchlist
-📓 Jurnal | 📓 Журнал | 📓 Journal
-💼 Pozitsiyalar | 💼 Позиции | 💼 Positions
-⚙️ Sozlama | ⚙️ Настройки | ⚙️ Settings
-📊 Demo savdo | 📊 Демо-торговля | 📊 Demo trading
-📊 Demo xarid | 📊 Демо-покупка | 📊 Demo buy
-📊 <b>Demo savdo</b> | 📊 <b>Демо-торговля</b> | 📊 <b>Demo trading</b>
-📅 Taqvim | 📅 Календарь | 📅 Calendar
-📅 <b>Taqvim (Toshkent vaqti)</b> | 📅 <b>Календарь (время Ташкента)</b> | 📅 <b>Calendar (Tashkent time)</b>
-📚 Darslik | 📚 Учебник | 📚 Course
-📰 Yangiliklar | 📰 Новости | 📰 News
-❓ Yordam | ❓ Помощь | ❓ Help
-📱 Ilova | 📱 Приложение | 📱 App
-👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | 👋 Здравствуйте! Я TrendIQ, проверяю акции по 7 критериям из уроков курса. | 👋 Hello! I'm TrendIQ. I check stocks against the 7 gates from the course.
-Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: | Нажмите одну из кнопок внизу или напишите тикер, например: | Press a button below or type a ticker, for example:
-Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring. | Бот только помогает. Каждое решение проверяйте сами. | The bot is only a helper. Check every decision yourself.
-🎯 <b>Portfelingiz hajmi</b> | 🎯 <b>Размер вашего портфеля</b> | 🎯 <b>Your portfolio size</b>
-Nechta aksiya olish va risk shu raqamga qarab hisoblanadi (bitta bitimda risk {}%). | По этой сумме считаются количество акций и риск (риск на сделку {}%). | Share counts and risk are worked out from this number (risk per trade {}%).
-Taxminiy summani tanlang, keyin Sozlama orqali o'zgartirasiz. | Выберите примерную сумму, потом её можно изменить в настройках. | Pick a rough amount. You can change it later in Settings.
-✏️ Boshqa summa | ✏️ Другая сумма | ✏️ Other amount
-Portfelingiz hajmini dollarda yozing, masalan: 5000 | Напишите размер портфеля в долларах, например: 5000 | Type your portfolio size in dollars, for example: 5000
-🤖 Savolingizni yozing. Masalan: P/E nima va qachon aldaydi? | 🤖 Напишите вопрос. Например: что такое P/E и когда он обманывает? | 🤖 Type your question. For example: what is P/E and when does it mislead?
-📈 Ticker yozing yoki tanlang: | 📈 Напишите тикер или выберите: | 📈 Type a ticker or choose one:
-🔍 <b>Oxirgi skaner: {}</b> | 🔍 <b>Последний сканер: {}</b> | 🔍 <b>Last scan: {}</b>
- · kirish {} · stop {} · {}/7 yashil |  · вход {} · стоп {} · {}/7 зелёных |  · entry {} · stop {} · {}/7 green
-Hozir mos kirish yo'q. Kutish ham qaror. | Сейчас подходящих входов нет. Ждать тоже решение. | No good entries right now. Waiting is a decision too.
-🔄 Hozir tekshirish | 🔄 Проверить сейчас | 🔄 Scan now
-💰 Portfel hajmi | 💰 Размер портфеля | 💰 Portfolio size
-🌐 Til | 🌐 Язык | 🌐 Language
-🔔 Kunlik skaner: yoqish/o'chirish | 🔔 Ежедневный сканер: вкл/выкл | 🔔 Daily scan: on/off
-Iqtisodiy taqvim hozir olinmadi, birozdan keyin qayta bosing. | Экономический календарь сейчас недоступен, нажмите ещё раз чуть позже. | The economic calendar is unavailable right now, press again a little later.
-<b>Kuzatuvdagi hisobotlar, 14 kun</b> | <b>Отчёты компаний из списков, 14 дней</b> | <b>Earnings on your watchlists, 14 days</b>
-Birja yopiq kunlar: | Биржа закрыта: | Market closed on:
-O'yin puli bilan mashq, haqiqiy buyurtma berilmaydi. | Тренировка на виртуальные деньги, реальные заявки не отправляются. | Practice with play money. No real orders are placed.
-Hisob: | Счёт: | Account:
-Bo'sh pul: | Свободно: | Cash:
-Yopilgan: {} ta, foydali {}, natija {} $ | Закрыто: {}, прибыльных {}, результат {} $ | Closed: {}, winners {}, result {} $
-➕ Sotib olish | ➕ Купить | ➕ Buy
-Sotish: | Продать: | Sell:
-🔄 Qaytadan boshlash | 🔄 Начать заново | 🔄 Start over
-Qaysi aksiyani olamiz? Ticker yozing, masalan: AAPL | Какую акцию покупаем? Напишите тикер, например: AAPL | Which stock do we buy? Type a ticker, for example: AAPL
-Qancha olamiz? Dars qoidasi: bitta aksiya 10% dan oshmasin. | На сколько покупаем? Правило курса: одна акция не больше 10%. | How much? Course rule: one stock stays under 10%.
-Demo hisobda bo'sh pul yetmaydi: {}. Avval biror aksiyani soting. | На демо-счёте не хватает денег: {}. Сначала продайте что-нибудь. | Not enough cash in the demo account: {}. Sell something first.
-✅ Demo: {} {} ta, {} dan olindi. | ✅ Демо: куплено {}, {} шт по {}. | ✅ Demo: bought {}, {} shares at {}.
-✅ Demo: {} {} dan sotildi. Natija | ✅ Демо: {} продано по {}. Результат | ✅ Demo: sold {} at {}. Result
-Demo hisobdagi hamma bitim o'chadi. Haqiqiy pozitsiyalaringizga tegilmaydi. | Все сделки демо-счёта удалятся. Реальные позиции не затрагиваются. | All demo trades will be deleted. Your real positions are not touched.
-Ha, qaytadan | Да, заново | Yes, start over
-Yo'q | Нет | No
-✅ Bot yangilandi. Tugmalar endi yozish joyi ostida turadi. | ✅ Бот обновлён. Кнопки теперь под полем ввода. | ✅ The bot is updated. The buttons now sit below the message box.
+Ticker yozing (masalan TEVA) yoki savolni /ai bilan bering. Buyruqlar: /yordam | Напишите тикер (например TEVA) или задайте вопрос через /ai. Команды: /yordam | Type a ticker (e.g. TEVA) or ask with /ai. Commands: /yordam
 DCF qo'llab bo'lmaydi (FCF manfiy yoki moliya kompaniyasi). | DCF неприменим (FCF отрицательный или финансовая компания). | DCF does not apply (negative FCF or a financial company).
 {}-ro'yxat ({}) | Список {} ({}) | List {} ({})
 bo'sh, qo'shish: | пусто, добавить: | empty, add with:
@@ -233,13 +158,7 @@ Matnni o'zgartirish uchun postga javob (reply) qilib yangi matnni yuboring. | Ч
 Kanal uzildi, endi post chiqarib bo'lmaydi. | Канал отключён, публиковать больше нельзя. | Channel disconnected; posts can no longer go out.
 Bot bu kanalga yoza olmaydi. Unga "Xabar joylash" huquqini bering: | Бот не может писать в этот канал. Дайте ему право «Публикация сообщений»: | The bot cannot post to this channel. Give it the "Post messages" right:
 topilmadi yoki bot u yerda administrator emas. Qo'shish: | не найден или бот там не администратор. Добавить: | not found, or the bot is not an administrator there. Add it:
-ulandi. Sinash: /post | подключён. Проверить: /post | connected. Try it: /post
-Avtomatik rejimni o'chirish: /kanal tasdiq | Выключить автоматический режим: /kanal tasdiq | Turn automatic mode off: /kanal tasdiq
-Kanal hali ulanmagan: /kanal | Канал ещё не подключён: /kanal | No channel connected yet: /kanal
-Rejim: avtomatik. Kunlik post har kuni {} da kanalga o'zi chiqadi. | Режим: автоматический. Пост дня сам выходит в канале каждый день в {}. | Mode: automatic. The daily post goes to the channel by itself every day at {}.
-Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq | Если в посте есть число, которого нет в источнике, он ждёт вашего подтверждения. Вернуть подтверждение: /kanal tasdiq | If the post has a number missing from the sources, it waits for your approval. Back to approval: /kanal tasdiq
-Rejim: tasdiqli. | Режим: с подтверждением. | Mode: approval.
-O'zi chiqishi uchun: /kanal avto | Чтобы выходил сам: /kanal avto | To publish automatically: /kanal avto
+ulandi. Post faqat siz tugmani bosganda chiqadi. Sinash: /post | подключён. Пост выходит, только когда вы нажмёте кнопку. Проверить: /post | connected. Posts go out only when you press the button. Try: /post
 Post faqat siz tugmani bosganda chiqadi. | Пост выходит, только когда вы нажмёте кнопку. | Posts go out only when you press the button.
 Telegram javob bermadi. Kanalni tekshiring: post chiqqan bo'lishi mumkin. | Telegram не ответил. Проверьте канал: пост мог выйти. | Telegram did not answer. Check the channel: the post may be out.
 Kanalga chiqmadi. Bot kanalda administrator ekanini va "Xabar joylash" huquqi borligini tekshiring: /kanal | Не опубликовано. Проверьте, что бот администратор канала с правом «Публикация сообщений»: /kanal | Not published. Check that the bot is a channel administrator with the "Post messages" right: /kanal

@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from html import escape as esc
 
+from . import halal
 from .calc import distorted
 from .gates import ICON, WEIGHTS, Analysis, Gate, num, pct
-from .model import Num
+from .model import Company, Num
 
 DISCLAIMER = "<i>Bu dars qoidalari bo'yicha avtomatik hisob, moliyaviy maslahat emas.</i>"
 VICON = {"SOTIB OLSA BO'LADI": "🟢", "KUTING": "🟡", "CHETLANG": "🔴"}
@@ -56,11 +57,27 @@ def plan_text(a: Analysis) -> str:
     return t
 
 
+HALAL = {halal.OK: "✅ <b>dastlab mos</b>", halal.CHECK: "⚠️ <b>tekshirish kerak</b>", halal.NO: "❌ <b>mos emas</b>"}
+HICON = {halal.OK: "✅", halal.CHECK: "⚠️", halal.NO: "❌"}
+
+
+def halal_text(c: Company) -> list[str]:
+    """AAOIFI 21-standarti bo'yicha xulosa va har mezon."""
+    h = halal.screen(c)
+    L = [f"☪️ Halollik (AAOIFI): {HALAL[h['status']]}"] + [f"{HICON[s]} {esc(t)}" for s, t in h["checks"]]
+    if h["purify"] and h["purify"] >= 0.0001:
+        L.append(f"Poklash: 1 aksiyaga yiliga ${h['purify']:.4f} (faqat foiz daromadi bo'yicha)")
+    if h["status"] != halal.NO:
+        L.append("Foizdan boshqa harom daromad ulushi ochiq ma'lumotda yo'q, Musaffa yoki ulamo orqali tasdiqlang.")
+    return L
+
+
 def summary(a: Analysis) -> str:
     c, v = a.company, a.val
     L = [f"<b>{esc(c.name)} ({c.ticker})</b>", f"{esc(c.sector or '')}{' · ' + esc(c.industry) if c.industry else ''}",
          f"Narx <b>{usd(c.price)}</b> · Kapitalizatsiya {big(c.market_cap)}", "",
          f"{VICON[a.verdict]} <b>{a.verdict}</b>", esc(a.verdict_why[0].upper() + a.verdict_why[1:]), "",
+         *halal_text(c), "",
          "<b>7 darvoza</b>"]
     L += [f"{ICON[g.status]} {i}. {g.title}: {esc(g.summary)}" for i, g in enumerate(a.gates, 1)]
     L += ["", f"<b>Umumiy ball: {a.composite:.0f}/100</b>" if a.composite is not None else "<b>Umumiy ball: hisoblanmadi</b>",

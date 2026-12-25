@@ -48,7 +48,7 @@ INCOME = {
     "interest": ["Interest Expense", "Interest Expense Non Operating"], "pretax": ["Pretax Income"],
     "tax": ["Tax Provision"], "net_income": ["Net Income Common Stockholders", "Net Income"],
     "shares": ["Diluted Average Shares", "Basic Average Shares"], "ebitda": ["EBITDA", "Normalized EBITDA"],
-    "unusual": ["Total Unusual Items"],
+    "unusual": ["Total Unusual Items"], "int_income": ["Interest Income", "Interest Income Non Operating"],
 }
 CASH = {"ocf": ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"],
         "capex": ["Capital Expenditure"], "fcf": ["Free Cash Flow"]}
@@ -56,7 +56,8 @@ BALANCE = {
     "cash": ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"],
     "receivables": ["Accounts Receivable", "Receivables"], "inventory": ["Inventory"],
     "cur_assets": ["Current Assets"], "assets": ["Total Assets"], "cur_liab": ["Current Liabilities"],
-    "liab": ["Total Liabilities Net Minority Interest"], "debt": ["Total Debt"],
+    "liab": ["Total Liabilities Net Minority Interest"], "debt": ["Total Debt"], "lease": ["Capital Lease Obligations"],
+    "invest": ["Available For Sale Securities", "Held To Maturity Securities"],
     "equity": ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"], "retained": ["Retained Earnings"],
 }
 

@@ -21,7 +21,11 @@ CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker 
   opened TEXT, closed TEXT DEFAULT (date('now')));
 CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, level REAL NOT NULL,
   up INTEGER NOT NULL, note TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS trades(id TEXT PRIMARY KEY, acct INTEGER NOT NULL, ticker TEXT NOT NULL, day TEXT NOT NULL, qty REAL NOT NULL,
+  price REAL NOT NULL, fee REAL NOT NULL, pnl REAL NOT NULL);
 """
+# acct: 0 qo'lda kiritilgan, 1 va 2 IBKR hisoblari; ibkr=1: jurnalga IBKR'dan tushgan
+ADDED = (("positions", "acct"), ("journal", "ibkr"))
 
 
 class Store:
@@ -32,6 +36,9 @@ class Store:
         if cols and "green" not in cols:        # rejalar har kuni qayta hisoblanadi, eski jadvalni saqlash shart emas
             self.run("DROP TABLE signals")
         self.db.executescript(SCHEMA)
+        for table, col in ADDED:
+            if col not in [r["name"] for r in self.run(f"PRAGMA table_info({table})")]:
+                self.run(f"ALTER TABLE {table} ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
         if self.run("SELECT 1 FROM sqlite_master WHERE name='watch'"):      # 1-versiyadagi bitta ro'yxat
             self.run("INSERT OR IGNORE INTO lists SELECT 1, ticker FROM watch")
             self.run("DROP TABLE watch")
@@ -86,6 +93,13 @@ class Store:
     def positions(self) -> list[sqlite3.Row]:
         return self.run("SELECT * FROM positions ORDER BY ticker, id")
 
+    def from_ibkr(self, ticker: str) -> bool:
+        return bool(self.run("SELECT 1 FROM positions WHERE ticker=? AND acct>0", ticker))
+
+    def levels(self, ticker: str, stop: float | None, tp: float | None) -> None:
+        """Ochiq pozitsiyaning stop va TP darajasi."""
+        self.run("UPDATE positions SET stop=?, tp=?, hit='' WHERE ticker=?", stop, tp, ticker)
+
     def close(self, ticker: str, price: float, qty: float | None = None) -> tuple[float, float]:
         """FIFO bo'yicha yopadi. Qaytaradi: (yopilgan soni, foyda $)."""
         rows = self.run("SELECT * FROM positions WHERE ticker=? ORDER BY id", ticker)
@@ -110,7 +124,7 @@ class Store:
         return done, pnl
 
     def stats(self) -> dict | None:
-        rows = self.run("SELECT * FROM journal ORDER BY id")
+        rows = self.run("SELECT * FROM journal ORDER BY closed, id")
         if not rows:
             return None
         p = [r["qty"] * (r["exit"] - r["entry"]) for r in rows]

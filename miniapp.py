@@ -160,7 +160,7 @@ async def stock(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     t, p, cap, size = x["t"], x["plan"], float(s.get("capital", "0")), None
     if cap and p and p["stop"] < p["entry"]:
         size = position_size(cap, float(s.get("risk", "1")), p["entry"], p["stop"], a.max_position)
-    return x | {"why": tr(x["why"]), "halal": x["halal"] | {"why": tr(x["halal"]["why"])}, "size": size, "cap": tr(report.big(a.company.market_cap)),
+    return x | {"why": tr(x["why"]), "halal": x["halal"] | {"why": tr(x["halal"]["why"]), "checks": [[st, tr(w)] for st, w in x["halal"]["checks"]]}, "size": size, "cap": tr(report.big(a.company.market_cap)),
                 "verdict": a.verdict, "gate_text": [tr(report.gate_text(a, g)) for g in a.gates], "notes": [tr(w) for w in report.warnings(a)],
                 "lists": [n for n in scan.LISTS if t in s.watchlist(n)]}
 
@@ -181,12 +181,16 @@ async def pos_add(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     stop, tp = (A.number(str(q[k])) if str(q.get(k) or "").strip() else None for k in ("stop", "tp"))
     if (stop and stop >= e) or (tp and tp <= e):
         raise ApiError(422, "Stop kirishdan past, TP esa yuqori bo'lishi kerak.")
+    if bd["store"].from_ibkr(t):
+        raise ApiError(422, A.OWNED.format(t))
     bd["store"].run("INSERT INTO positions(ticker,qty,entry,stop,tp) VALUES(?,?,?,?,?)", t, n, e, stop, tp)
     return {}
 
 
 async def pos_close(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     t, n = data.norm(str(q["t"])), A.number(str(q["q"]))
+    if bd["store"].from_ibkr(t):
+        raise ApiError(422, A.OWNED.format(t))
     try:
         done, pnl = bd["store"].close(t, A.number(str(q["p"])), n)
     except ValueError as e:
@@ -197,7 +201,10 @@ async def pos_close(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 
 
 async def pos_del(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
-    bd["store"].run("DELETE FROM positions WHERE ticker=?", data.norm(str(q["t"])))
+    t = data.norm(str(q["t"]))
+    if bd["store"].from_ibkr(t):
+        raise ApiError(422, A.OWNED.format(t))
+    bd["store"].run("DELETE FROM positions WHERE ticker=?", t)
     return {}
 
 

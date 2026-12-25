@@ -1,37 +1,86 @@
-"""Dastlabki halol saralash: soha va AAOIFI moliyaviy chegaralari. Fatvo emas.
+"""AAOIFI 21-Shariat standarti (3/4-band) bo'yicha saralash. Fatvo emas.
 
-Qarz va naqd pul joriy kapitalizatsiyaga bo'linadi (Musaffa 36 oylik o'rtachani oladi).
-Harom daromad ulushi (5% chegarasi) ochiq ma'lumotda yo'q, shuning uchun "mos" ham yakuniy emas.
+Standart: foizli qarz va foizli omonat bozor kapitalizatsiyasining 30% idan, taqiqlangan daromad jami daromadning 5% idan
+oshmasin (3/4/2 - 3/4/4), oxirgi hisobot olinadi (3/4/5), harom ulush poklanadi (3/4/6). Asosiy faoliyat ham halol bo'lishi shart.
+Yahoo'da yo'q narsa (omonatning foizli qismi, foizdan boshqa harom daromad) "mos" deb o'tkazilmaydi, natijada ochiq aytiladi.
 """
 from __future__ import annotations
 
 from .model import Company, Num
 
 OK, CHECK, NO = "mos", "tekshir", "nomos"
-LIMIT = 0.30
+LIMIT, INCOME_LIMIT = 0.30, 0.05
+DEPOSIT_RATE = 0.05         # foiz daromadi ko'rsatilmagan bo'lsa, pul va qog'ozlar ko'pi bilan shuncha keltiradi deb olinadi
 FORBIDDEN = ("bank", "insurance", "capital markets", "mortgage", "asset management", "brewers",
              "wineries", "tobacco", "gambling", "casino", "financial conglomerates")
-UNCLEAR = ("entertainment", "restaurants", "lodging", "defense", "discount stores", "grocery", "packaged foods",
-           "food distribution", "farm products", "broadcasting", "internet content", "electronic gaming", "travel",
-           "financial data", "credit services", "reit")
+UNCLEAR = ("entertainment", "restaurants", "lodging", "defense", "discount stores", "department stores", "grocery", "packaged foods",
+           "food distribution", "farm products", "broadcasting", "internet content", "internet retail", "pharmaceutical retailers",
+           "electronic gaming", "travel", "airlines", "financial data", "credit services", "reit", "conglomerates", "shell companies")
+
+
+def caps(c: Company) -> list[float]:
+    """Joriy kapitalizatsiya va narx tarixi bo'yicha o'rtachasi (ba'zi skrinerlar o'rtachani oladi)."""
+    if not c.market_cap:
+        return []
+    if c.history is None or not c.price or len(c.history) < 120:
+        return [c.market_cap]
+    return [c.market_cap, c.market_cap * float(c.history["Close"].mean()) / c.price]
+
+
+def debt_check(c: Company, cap: list[float]) -> tuple[str, str]:
+    debt = c.last("debt")
+    if not cap or debt is None:
+        return CHECK, "Foizli qarz: ma'lumot yo'q"
+    now, core = debt / cap[0], [(debt - min(c.last("lease") or 0, debt)) / x for x in cap]
+    text = f"Foizli qarz: kapitalizatsiyaning {now:.1%} qismi, chegara 30%"
+    if min(core) > LIMIT:
+        return NO, text
+    if max(core) > LIMIT:
+        return CHECK, text + f". O'rtacha kapitalizatsiya bo'yicha {debt / cap[1]:.1%}, ya'ni chegara atrofida"
+    if max(debt / x for x in cap) > LIMIT:
+        return CHECK, text + ". Ijara majburiyatisiz chegaradan past"
+    return OK, text
+
+
+def cash_check(c: Company, cap: list[float]) -> tuple[str, str]:
+    cash = c.last("cash")
+    if not cap or cash is None:
+        return CHECK, "Foizli omonat: ma'lumot yo'q"
+    r = [(cash + (c.last("invest") or 0)) / x for x in cap]
+    text = f"Foizli omonat: pul va qog'ozlar jami {r[0]:.1%}, chegara 30%"
+    return (CHECK, text + ". Qancha qismi foizli ekani ko'rsatilmagan") if max(r) > LIMIT else (OK, text)
+
+
+def income_check(c: Company) -> tuple[str, str, Num]:
+    """Foiz daromadi. Uchinchi qiymat: poklash uchun yillik summa (faqat hisobotda ko'rsatilgan bo'lsa)."""
+    rev, got, cash = c.last("revenue"), c.last("int_income"), c.last("cash")
+    if not rev or rev <= 0:
+        return CHECK, "Foiz daromadi: tushum yo'q, ulushini hisoblab bo'lmaydi", None
+    if got is not None and got >= 0:
+        return NO if got / rev > INCOME_LIMIT else OK, f"Foiz daromadi: tushumning {got / rev:.1%} qismi, chegara 5%", got
+    if cash is None:
+        return CHECK, "Foiz daromadi: ma'lumot yo'q", None
+    top = (cash + (c.last("invest") or 0)) * DEPOSIT_RATE / rev
+    return (CHECK if top > INCOME_LIMIT else OK), f"Foiz daromadi: hisobotda alohida yo'q, taxminan ko'pi bilan {top:.1%}, chegara 5%", None
 
 
 def screen(c: Company) -> dict:
-    """Natija: holat, sabab va ikki nisbat (qarz va naqd pulning kapitalizatsiyaga nisbati)."""
-    cap = c.market_cap
-    ratio = lambda k: c.last(k) / cap if cap and c.last(k) is not None else None  # noqa: E731
-    debt: Num = ratio("debt")
-    cash: Num = ratio("cash")
-    ind = c.industry.lower()
-    out = {"debt": debt, "cash": cash}
+    """Natija: holat, sabab, mezonlar (holat, matn), ikki nisbat va bitta aksiyaga poklash summasi."""
+    cap, ind = caps(c), c.industry.lower()
     if any(w in ind for w in FORBIDDEN):
-        return out | {"status": NO, "why": "asosiy faoliyati foiz, sug'urta, alkogol, tamaki yoki qimor bilan bog'liq"}
-    if debt is not None and debt > LIMIT:
-        return out | {"status": NO, "why": f"foizli qarz kapitalizatsiyaning {debt:.0%} qismi, chegara 30%"}
-    if cash is not None and cash > LIMIT:
-        return out | {"status": NO, "why": f"naqd pul va omonatlar kapitalizatsiyaning {cash:.0%} qismi, chegara 30%"}
-    if not ind or debt is None or cash is None:
-        return out | {"status": CHECK, "why": "ma'lumot to'liq emas"}
-    if any(w in ind for w in UNCLEAR):
-        return out | {"status": CHECK, "why": "daromadida shubhali qism bo'lishi mumkin, hisobotini tekshiring"}
-    return out | {"status": OK, "why": "soha va moliyaviy nisbatlar chegarada, daromad tarkibi tekshirilmagan"}
+        field = NO, f"Soha: {c.industry}. Asosiy faoliyati foiz, sug'urta, alkogol, tamaki yoki qimor bilan bog'liq"
+    elif not ind:
+        field = CHECK, "Soha: ma'lumot yo'q"
+    elif any(w in ind for w in UNCLEAR):
+        field = CHECK, f"Soha: {c.industry}. Daromadida taqiqlangan qism bo'lishi mumkin, hisobotini tekshiring"
+    else:
+        field = OK, f"Soha: {c.industry}. Taqiqlangan sohalar ro'yxatida emas"
+    *income, impure = income_check(c)
+    checks = [field, debt_check(c, cap), cash_check(c, cap), tuple(income)]
+    status = next((s for s in (NO, CHECK) if s in [x for x, _ in checks]), OK)
+    cash = c.last("cash")
+    return {"status": status, "checks": checks,
+            "why": next((t for s, t in checks if s == status), "") if status != OK else "Soha va moliyaviy nisbatlar chegarada",
+            "debt": c.last("debt") / cap[0] if cap and c.last("debt") is not None else None,
+            "cash": (cash + (c.last("invest") or 0)) / cap[0] if cap and cash is not None else None,
+            "purify": impure / c.shares if impure and c.shares and status != NO else None}

@@ -16,7 +16,7 @@ LISTS = (1, 2)
 NEAR, ZONE, MIN_RR = 1.03, 1.005, 1.5
 MAX_AGE, DAILY_REFRESH, TOP, LEAST = 7, 120, 10, 4
 FUND = "fond"
-HALAL = {halal.OK: "halol: dastlab mos", halal.CHECK: "halol: tekshirish kerak", halal.NO: "halol: mos emas"}
+HALAL = {halal.OK: "☪️ AAOIFI: dastlab mos", halal.CHECK: "☪️ AAOIFI: tekshirish kerak", halal.NO: "☪️ AAOIFI: mos emas"}
 
 
 class NYSE(AbstractHolidayCalendar):

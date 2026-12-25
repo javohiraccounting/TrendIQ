@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import os
+import re
 import secrets
 import sys
 import time
@@ -22,7 +23,7 @@ from telegram import (Bot, BotCommand, BotCommandScopeChat, InlineKeyboardButton
                       Update, User, WebAppInfo)
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import BadRequest, Forbidden, InvalidToken, NetworkError, TelegramError, TimedOut
-from telegram.ext import (Application, ApplicationBuilder, ApplicationHandlerStop, CallbackQueryHandler, CommandHandler,
+from telegram.ext import (Application, ApplicationBuilder, ApplicationHandlerStop, CallbackQueryHandler, ChatMemberHandler, CommandHandler,
                           ContextTypes, MessageHandler, TypeHandler, filters)
 from telegram.request import BaseRequest
 
@@ -34,7 +35,7 @@ if not __package__:     # "python app.py" deb, fayllar papkasiz yuklangan holda 
     main()
     sys.exit()
 
-from . import ai, calc, charts, darslik, data, gates, miniapp, news, report, scan, webdata
+from . import ai, calc, charts, darslik, data, gates, ibkr, miniapp, news, report, scan, webdata
 from .lessons import LESSONS
 from .model import Company
 from .report import usd
@@ -55,7 +56,7 @@ COMMANDS = [
     ("hisobot", "AI: 3000+ so'zli hisobot"), ("ai", "AI ga savol"),
     ("royxat", "Kuzatuv ro'yxati"), ("qosh", "Ro'yxatga qo'shish"), ("ochir", "Ro'yxatdan o'chirish"),
     ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("ogoh", "Narx ogohlantirishlari"),
-    ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("yop", "Pozitsiyani yopish"),
+    ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("stop", "Pozitsiyaga stop va TP qo'yish"), ("yop", "Pozitsiyani yopish"), ("ibkr", "IBKR pozitsiya va savdolari"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
     ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
     ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"),
@@ -82,6 +83,8 @@ HELP = """<b>Tahlil</b>
 <b>Pozitsiyalar</b>
 /pozitsiya TEVA 10 39.4 37.8 41.1: soni, kirish, stop, TP
 /pozitsiyalar · /yop TEVA 41 5 (narx, soni) · /jurnal
+/stop TEVA 37.8 41.1: stop va TP qo'yish
+/ibkr: IBKR'dagi pozitsiya va savdolarni o'zi olib keladi
 
 <b>Risk</b>
 /portfel 5000 1: kapital $5000, bitta bitimda 1% risk
@@ -101,6 +104,33 @@ Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman.
 /til: tilni almashtirish
 
 Ticker yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz."""
+
+
+OWNED = "{} IBKR hisobingizdan keladi: sotib olsangiz yoki sotsangiz, bot o'zi yangilaydi. Stop va TP qo'yish: /stop"
+SECRET = re.compile(r"(?<!\d)\d{18,}(?!\d)|\b\d{8,}:[\w-]{30,}|\bAIza[\w-]{30,}")      # IBKR Flex, Telegram va Google kalitlari
+IBKR_HELP = """🏦 <b>IBKR'ni ulash</b> (faqat o'qish, bir marta, 5 daqiqa)
+
+<b>1. Hisobot yaratish</b>
+interactivebrokers.com saytiga kiring: Performance &amp; Reports > Flex Queries. Activity Flex Query yonidagi + ni bosing.
+Query Name: TrendIQ
+Sections: Open Positions (Summary, Select All) va Trades (Execution, Select All)
+Accounts: ikkala hisobni tanlang
+Format: XML
+Period: Last 365 Calendar Days
+Continue, keyin Create. Ro'yxatda so'rov yonidagi (i) belgisini bosib, Query ID raqamini yozib oling.
+
+<b>2. Token</b>
+Shu sahifadagi Flex Web Service Configuration bo'limida xizmatni yoqing va token yarating. Muddat: 1 year. IP maydonini bo'sh qoldiring.
+
+<b>3. Railway</b>
+Bot xizmati > Variables bo'limiga ikkita o'zgaruvchi qo'shing:
+IBKR_QUERY: Query ID
+IBKR_TOKEN: token
+Keyin Deploy ni bosing.
+
+⚠️ Tokenni hech qayerga, shu chatga ham yubormang. U faqat Railway'ga yoziladi.
+
+Ikkinchi hisobingiz alohida login bilan ochilsa, xuddi shu ishni o'sha loginda qiling va IBKR_QUERY2, IBKR_TOKEN2 nomi bilan qo'shing."""
 
 
 def number(s: str) -> float:
@@ -309,7 +339,7 @@ def usage(example: str):
 def buttons(t: str) -> Kb:
     b = [Btn(tr(v), callback_data=f"g:{k}:{t}") for k, v in report.GATE_BTN.items()]
     return Kb([b[0:3], b[3:5], b[5:7], [Btn(tr("➕ Ro'yxatga"), callback_data=f"w:{t}"), Btn(tr("📄 AI hisobot"), callback_data=f"r:{t}")],
-               [Btn(tr("📊 Demo xarid"), callback_data=f"m:buy:{t}")]])
+               [Btn(tr("📊 Demo xarid"), callback_data=f"m:buy:{t}"), Btn(tr("☪️ Musaffa'da tekshirish"), url=f"https://musaffa.com/stock/{t.replace('-', '.')}/")]])
 
 
 async def do_analysis(update: Update, ctx: Ctx, ticker: str) -> None:
@@ -329,6 +359,15 @@ async def tahlil(update: Update, ctx: Ctx) -> None:
 
 async def plain(update: Update, ctx: Ctx) -> None:
     text = update.message.text.strip()
+    if SECRET.search(text):         # AI ga yoki jurnalga ketmasin
+        try:
+            await update.message.delete()
+            gone = "Xabarni chatdan o'chirdim."
+        except TelegramError:
+            gone = "Xabarni chatdan o'zingiz o'chiring."
+        await say(update, f"⚠️ Bu maxfiy token yoki kalitga o'xshaydi, uni saqlamadim. {gone} Token faqat Railway > Variables bo'limiga yoziladi, "
+                          "chatga emas. Ishonch uchun uni yangisiga almashtiring.")
+        return
     old = draft_of(update.message.reply_to_message)
     if old:
         await edit_draft(update, ctx, old)
@@ -338,6 +377,10 @@ async def plain(update: Update, ctx: Ctx) -> None:
         await ilova(update, ctx)
         return
     if await tugma.on_text(update, ctx, text):
+        return
+    if len(text.split()) == 1 and (text.startswith("@") or "t.me/" in text):
+        ctx.args = [text]
+        await kanal(update, ctx)
         return
     if len(text.split()) == 1 and len(text) <= 9:
         await do_analysis(update, ctx, text)
@@ -577,12 +620,14 @@ async def watch_prices(ctx: Ctx) -> None:
             await tell(ctx.bot, s, f"🔔 {r['ticker']} {usd(r['level'])} darajaga yetdi. Hozir {usd(p)}. {esc(r['note'])}".strip())
             s.run("DELETE FROM alerts WHERE id=?", r["id"])
     for r in pos:
+        if r["qty"] < 0:            # short: daraja teskari ishlaydi, bot uni kuzatmaydi
+            continue
         p = prices.get(r["ticker"])
         hit = "" if p is None else "stop" if r["stop"] and p <= r["stop"] else "tp" if r["tp"] and p >= r["tp"] else ""
         if hit and hit != r["hit"]:
             name = "🛑 Stop" if hit == "stop" else "🎯 TP"
             await tell(ctx.bot, s, f"{name}: {r['ticker']} {usd(p)} (daraja {usd(r[hit])}). "
-                                   f"Bot sotmaydi, IBKR'da tekshiring. Yopgach: /yop {r['ticker']} narx")
+                                   "Bot sotmaydi, IBKR'da tekshiring." + ("" if r["acct"] else f" Yopgach: /yop {r['ticker']} narx"))
             s.run("UPDATE positions SET hit=? WHERE id=?", hit, r["id"])
 
 
@@ -719,13 +764,14 @@ async def kanal(update: Update, ctx: Ctx) -> None:
     s = store(ctx)
     link = f"https://t.me/{ctx.bot.username}?startchannel&admin=post_messages"
     if not ctx.args:
+        tugma.expect(ctx, "kanal")
         await say(update, (f"Ulangan kanal: <b>{esc(s.get('channel_name'))}</b>. Uzish: <code>/kanal ochir</code>" if s.get("channel") else
                            f"1. Shu havolada kanalingizni tanlab, botga faqat \"Xabar joylash\" huquqini bering:\n{link}\n\n"
-                           "2. Menga yuboring: <code>/kanal @kanalingiz</code>") + "\n\n" + channel_mode(s))
+                           "2. Kanal nomini shu yerga yuboring, masalan: @kanalingiz") + "\n\n" + channel_mode(s), reply_markup=channel_buttons(s))
         return
     if ctx.args[0].lower() in ("avto", "tasdiq"):
         s.set("auto", int(ctx.args[0].lower() == "avto"))
-        await say(update, channel_mode(s) + ("" if s.get("channel") else "\n\nKanal hali ulanmagan: /kanal"))
+        await say(update, channel_mode(s) + ("" if s.get("channel") else "\n\nKanal hali ulanmagan: /kanal"), reply_markup=channel_buttons(s))
         return
     if ctx.args[0].lower() == "ochir":
         s.set("channel", "")
@@ -741,9 +787,30 @@ async def kanal(update: Update, ctx: Ctx) -> None:
     if chat.type != "channel" or not getattr(me, "can_post_messages", False):
         await say(update, f"Bot bu kanalga yoza olmaydi. Unga \"Xabar joylash\" huquqini bering: {link}")
         return
+    ctx.user_data.pop("wait", None)
     s.set("channel", chat.id)
     s.set("channel_name", chat.title or name)
-    await say(update, f"✅ {esc(chat.title or name)} ulandi. Sinash: /post\n\n{channel_mode(s)}")
+    await say(update, f"✅ {esc(chat.title or name)} ulandi. Sinash: /post\n\n{channel_mode(s)}", reply_markup=channel_buttons(s))
+
+
+def channel_buttons(s: Store) -> Kb | None:
+    if not s.get("channel"):
+        return None
+    auto = s.get("auto") == "1"
+    return Kb([[Btn(tr("👆 Tasdiqlab chiqaraman" if auto else "🤖 O'zi chiqsin"), callback_data=f"m:kanal:{'tasdiq' if auto else 'avto'}")],
+               [Btn(tr("📝 Hozir post tayyorlash"), callback_data="m:post:")]])
+
+
+async def joined(update: Update, ctx: Ctx) -> None:
+    """Ruxsatli akkaunt botni kanalga administrator qilsa, kanal o'zi ulanadi."""
+    s, m, uid = store(ctx), update.my_chat_member, str(update.effective_user.id)
+    if m.chat.type != "channel" or not getattr(m.new_chat_member, "can_post_messages", False) or s.get("channel") not in ("", str(m.chat.id)):
+        return
+    if not s.get("channel"):
+        s.set("channel", m.chat.id)
+        s.set("channel_name", m.chat.title or "Kanal")
+        await ctx.bot.send_message(uid, tr(f"✅ {esc(m.chat.title or 'Kanal')} ulandi. Sinash: /post\n\n{channel_mode(s)}"),
+                                   parse_mode=ParseMode.HTML, reply_markup=channel_buttons(s))
 
 
 async def fed_watch(ctx: Ctx) -> None:
@@ -790,7 +857,7 @@ async def morning(ctx: Ctx) -> None:
     s.set("news_day", now.date())
     p = await get_pack(ctx.bot_data)
     await tell(ctx.bot, s, lambda lang: news.brief(p, now.date(), lang))
-    if p.text:
+    if p.text or s.get("channel"):      # post yozilmasa, sababi aytiladi
         await send_post(ctx.bot, s, s.get("owner"), p, auto=bool(s.get("channel")) and s.get("auto") == "1")
 
 
@@ -814,6 +881,9 @@ async def pozitsiya(update: Update, ctx: Ctx) -> None:
         await say(update, "Stop kirishdan past, TP esa yuqori bo'lishi kerak.")
         return
     s = store(ctx)
+    if s.from_ibkr(t):
+        await say(update, OWNED.format(t))
+        return
     s.run("INSERT INTO positions(ticker,qty,entry,stop,tp) VALUES(?,?,?,?,?)", t, q, e, stop, tp)
     msg = f"Qo'shildi: {t} {q:g} ta, {usd(e)}."
     if not stop:
@@ -825,10 +895,32 @@ async def pozitsiya(update: Update, ctx: Ctx) -> None:
     await say(update, msg)
 
 
+@usage("/stop TEVA 37.8 41.1")
+async def stop(update: Update, ctx: Ctx) -> None:
+    s, t = store(ctx), data.norm(ctx.args[0])
+    low, high = number(ctx.args[1]), number(ctx.args[2]) if len(ctx.args) > 2 else None
+    rows = [r for r in s.positions() if r["ticker"] == t]
+    if not rows:
+        await say(update, f"{t} bo'yicha ochiq pozitsiya yo'q. /pozitsiyalar")
+        return
+    if any(r["qty"] < 0 for r in rows):
+        await say(update, f"{t} short pozitsiya, bot uning stop darajasini kuzatmaydi.")
+        return
+    if high and high <= low:
+        await say(update, "Stop TP dan past bo'lishi kerak.")
+        return
+    s.levels(t, low, high)
+    await say(update, f"✅ {t}: stop {usd(low)}, TP {usd(high)}. Narx yetganda xabar beraman. Bu faqat botdagi ogohlantirish, IBKR'ga buyurtma qo'yilmadi.")
+
+
+def ibkr_button() -> Btn:
+    return Btn(tr("🏦 IBKR savdolari" if ibkr.keys() else "🏦 IBKR'ni ulash"), callback_data="m:ibkr:")
+
+
 async def pozitsiyalar(update: Update, ctx: Ctx) -> None:
     rows = store(ctx).positions()
     if not rows:
-        await say(update, "Ochiq pozitsiya yo'q. Misol: <code>/pozitsiya TEVA 10 39.4 37.8 41.1</code>")
+        await say(update, "Ochiq pozitsiya yo'q. Misol: <code>/pozitsiya TEVA 10 39.4 37.8 41.1</code>", reply_markup=Kb([[ibkr_button()]]))
         return
     prices: dict[str, float | None] = {}
     for t in {r["ticker"] for r in rows}:
@@ -839,20 +931,91 @@ async def pozitsiyalar(update: Update, ctx: Ctx) -> None:
     L, total = ["<b>Ochiq pozitsiyalar</b>"], 0.0
     for r in rows:
         p = prices[r["ticker"]]
-        line = f"<b>{r['ticker']}</b> {r['qty']:g} ta, {usd(r['entry'])}"
+        line = f"<b>{r['ticker']}</b> {r['qty']:g} ta, {usd(r['entry'])}" + (f" · IBKR {r['acct']}" if r["acct"] else "")
         if p is None:
             line += ", narx olinmadi"
         else:
             total += r["qty"] * (p - r["entry"])
-            line += f" → {usd(p)} ({p / r['entry'] - 1:+.1%})"
+            line += f" → {usd(p)} ({(p / r['entry'] - 1) * (1 if r['qty'] > 0 else -1):+.1%})"
         L.append(line + f"\n   stop {usd(r['stop']) if r['stop'] else '⚠️ yo‘q'} · TP {usd(r['tp'])}")
     L.append(f"\nJami foyda/zarar: <b>{total:+,.2f} $</b>" + (" (narxi olinmaganlarsiz)" if None in prices.values() else ""))
-    await say(update, "\n".join(L))
+    if any(not r["stop"] and r["qty"] > 0 for r in rows):
+        L.append("Stop qo'yish: <code>/stop TEVA 37.8 41.1</code>")
+    await say(update, "\n".join(L), reply_markup=Kb([[ibkr_button()]]))
+
+
+# ---------- IBKR ----------
+def ibkr_status(s: Store) -> str:
+    """Hisoblar bo'yicha holat va oxirgi savdolar. Hisob raqami ko'rsatilmaydi."""
+    L = ["🏦 <b>IBKR</b> (faqat o'qish, bot buyurtma bera olmaydi)", ""]
+    for n in range(1, len(s.get("ibkr_accounts").split()) + 1):
+        count = s.run("SELECT count(*) AS c FROM positions WHERE acct=?", n)[0]["c"]
+        L.append(f"<b>{n}-hisob</b>: {count} ta pozitsiya, holat {s.get(f'ibkr_day:{n}') or 'nomalum'}")
+        if s.get(f"ibkr_other:{n}"):
+            L.append(f"Bot kuzatmaydi (opsion, valyuta yoki dollardan boshqa): {esc(s.get(f'ibkr_other:{n}'))}")
+    last = s.run("SELECT * FROM trades ORDER BY day DESC, rowid DESC LIMIT 10")
+    L += ["", "<b>Oxirgi savdolar</b>"] + [trade_line(dict(r) | {"t": r["ticker"], "d": r["day"], "q": r["qty"], "p": r["price"]}) for r in last]
+    if not last:
+        L.append("Savdo topilmadi.")
+    if s.get("ibkr_error"):
+        L += ["", "⚠️ " + s.get("ibkr_error")]
+    return "\n".join([*L, "", "IBKR bu hisobotni kuniga bir marta, savdo kuni yopilgach yangilaydi. Bugungi savdo ertaga ko'rinadi."])
+
+
+def trade_line(x: dict) -> str:
+    return (f"{x['d'][8:]}.{x['d'][5:7]} <b>{x['t']}</b> {'🟢 olindi' if x['q'] > 0 else '🔴 sotildi'} {abs(x['q']):g} ta, {usd(x['p'])}"
+            + (f", natija {x['pnl']:+,.2f} $" if x["pnl"] else ""))
+
+
+async def ibkr_sync(bd: dict) -> list[dict]:
+    """Hisobotni oladi. Xato saqlanadi, uni bot egasi bir marta biladi."""
+    s = bd["store"]
+    async with bd["ibkr_lock"]:
+        s.set("ibkr_try", time.time())
+        new, bad = await ibkr.sync(s)
+        s.set("ibkr_error", " ".join(bad))
+        return new
+
+
+async def ibkr_cmd(update: Update, ctx: Ctx) -> None:
+    s = store(ctx)
+    if not ibkr.keys():
+        await say(update, IBKR_HELP)
+        return
+    if ctx.bot_data["ibkr_lock"].locked():
+        await say(update, "IBKR hisoboti hozir olinyapti, biroz kuting.")
+        return
+    if time.time() - float(s.get("ibkr_try", "0")) > (60 if s.get("ibkr_error") else 600):        # ketma-ket bosilganda IBKR cheklovi ishlamasin
+        await say(update, "IBKR hisoboti olinyapti, 1-2 daqiqagacha kuting.")
+        await ibkr_sync(ctx.bot_data)
+        s.set("ibkr_told", s.get("ibkr_error"))
+    await say(update, ibkr_status(s), reply_markup=Kb([[Btn(tr("💼 Pozitsiyalar"), callback_data="m:poz:")]]))
+
+
+async def ibkr_job(ctx: Ctx) -> None:
+    """Har 6 soatda. Yangi savdo yoki yangi xato bo'lsa xabar beradi."""
+    s, bd = store(ctx), ctx.bot_data
+    if not s.get("owner") or not ibkr.keys() or bd["ibkr_lock"].locked() or time.time() - float(s.get("ibkr_try", "0")) < 6 * 3600:
+        return
+    first = not s.get("ibkr_accounts")
+    new = await ibkr_sync(bd)
+    if first and s.get("ibkr_accounts"):
+        await tell(ctx.bot, s, "✅ IBKR ulandi.\n\n" + ibkr_status(s))
+    elif new:
+        more = f"\nva yana {len(new) - 15} ta" if len(new) > 15 else ""
+        await tell(ctx.bot, s, "🏦 <b>IBKR: yangi savdolar</b>\n" + "\n".join(trade_line(x) for x in new[-15:]) + more + "\n\n/pozitsiyalar · /jurnal")
+    error = s.get("ibkr_error")
+    if error and "qayta urinaman" not in error and error != s.get("ibkr_told"):
+        await tell(ctx.bot, s, "⚠️ " + error)
+    s.set("ibkr_told", error)
 
 
 @usage("/yop TEVA 41 5")
 async def yop(update: Update, ctx: Ctx) -> None:
     t, price = data.norm(ctx.args[0]), number(ctx.args[1])
+    if store(ctx).from_ibkr(t):
+        await say(update, OWNED.format(t))
+        return
     q = number(ctx.args[2]) if len(ctx.args) > 2 else None
     try:
         n, pnl = store(ctx).close(t, price, q)
@@ -1007,6 +1170,7 @@ async def sozlama(update: Update, ctx: Ctx) -> None:
               f"Xabarnoma: {s.get('news_time', '08:30') if s.get('news', '1') == '1' else 'o‘chirilgan'}\nKanal: {esc(s.get('channel_name')) if s.get('channel') else 'ulanmagan'}\n"
               "Ma'lumot manbai: Yahoo Finance, Fed, CNBC",
               reply_markup=Kb([[Btn(tr("💰 Portfel hajmi"), callback_data="m:kapital:"), Btn(tr("🌐 Til"), callback_data="m:til:")],
+                               [Btn(tr("📢 Kanal"), callback_data="m:kanal:"), Btn("🏦 IBKR", callback_data="m:ibkr:")],
                                [Btn(tr("🔔 Kunlik skaner: yoqish/o'chirish"), callback_data="m:eslatma:")]]))
 
 
@@ -1089,6 +1253,8 @@ async def setup(app: Application) -> None:
     if not app.bot_data["store"].get("owner"):
         print(f"Botni o'zingizga bog'lash uchun Telegramda yuboring:  /start {app.bot_data['code']}")
     s = app.bot_data["store"]
+    if s.get("ibkr_error"):         # token yangilangan bo'lishi mumkin, kutmasdan qayta uriniladi
+        s.set("ibkr_try", 0)
     if miniapp.on_server():
         app.bot_data["web"] = miniapp.serve(app.bot, app.bot_data, int(os.getenv("PORT") or 8080))
         for uid in (s.get("owner"), *members(s)):
@@ -1112,19 +1278,21 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
         b = b.request(request).get_updates_request(request)
     app = b.build()
     app.bot_data.update(store=Store(db), code=new_code(), wrong=0, files=db.parent / "darslar",
-                        scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), pause=1.0, seen={})
+                        scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), ibkr_lock=asyncio.Lock(), pause=1.0, seen={})
     if seed:
         app.bot_data["store"].seed(seed)
     app.add_handler(TypeHandler(Update, guard), group=-1)
-    table = {"start": start, "ai": ai_cmd} | {c: globals()[c] for c, _ in COMMANDS if c != "ai"}
+    table = {"start": start, "ai": ai_cmd} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr")}
     for name, fn in table.items():
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(on_button))
+    app.add_handler(ChatMemberHandler(joined, ChatMemberHandler.MY_CHAT_MEMBER))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, plain))
     app.add_handler(MessageHandler(filters.Document.ALL & filters.ChatType.PRIVATE, lesson_file))
     app.add_error_handler(errors)
     app.job_queue.run_repeating(watch_prices, interval=180, first=15)
     app.job_queue.run_repeating(newsroom, interval=300, first=30)
+    app.job_queue.run_repeating(ibkr_job, interval=900, first=45)
     app.job_queue.run_daily(daily, dt.time(18, 0, tzinfo=TASHKENT), job_kwargs={"misfire_grace_time": 3600})
     app.job_queue.run_repeating(daily, interval=900, first=20)      # 18:00 da o'chiq bo'lgan bo'lsa
     return app
@@ -1149,7 +1317,7 @@ def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     seed = ROOT / "seed"
     try:
-        build(token, DATA_DIR / "bot.db", seed=seed if seed.is_dir() else ROOT).run_polling(allowed_updates=["message", "callback_query"])
+        build(token, DATA_DIR / "bot.db", seed=seed if seed.is_dir() else ROOT).run_polling(allowed_updates=["message", "callback_query", "my_chat_member"])
     except InvalidToken:
         raise SystemExit("Token noto'g'ri. .env faylidagi yoki Railway Variables'dagi TELEGRAM_BOT_TOKEN ni tuzating.") from None
     except NetworkError:
