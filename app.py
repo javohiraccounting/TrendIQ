@@ -16,8 +16,10 @@ from html import escape as esc
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import httpx
 from dotenv import load_dotenv
-from telegram import Bot, BotCommand, BotCommandScopeChat, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, Message, Update, User
+from telegram import (Bot, BotCommand, BotCommandScopeChat, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, MenuButtonWebApp, Message,
+                      Update, User, WebAppInfo)
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import BadRequest, Forbidden, InvalidToken, NetworkError, TelegramError, TimedOut
 from telegram.ext import (Application, ApplicationBuilder, ApplicationHandlerStop, CallbackQueryHandler, CommandHandler,
@@ -32,7 +34,7 @@ if not __package__:     # "python app.py" deb, fayllar papkasiz yuklangan holda 
     main()
     sys.exit()
 
-from . import ai, calc, charts, data, gates, news, report, scan
+from . import ai, calc, charts, darslik, data, gates, miniapp, news, report, scan, webdata
 from .lessons import LESSONS
 from .model import Company
 from .report import usd
@@ -48,13 +50,14 @@ TASHKENT, NEW_YORK = ZoneInfo("Asia/Tashkent"), ZoneInfo("America/New_York")
 Ctx = ContextTypes.DEFAULT_TYPE
 
 COMMANDS = [
+    ("ilova", "Ilovani ochish"),
     ("tahlil", "Aksiyaning to'liq tahlili"), ("qiymat", "O'z farazingiz bilan DCF"),
     ("hisobot", "AI: 3000+ so'zli hisobot"), ("ai", "AI ga savol"),
     ("royxat", "Kuzatuv ro'yxati"), ("qosh", "Ro'yxatga qo'shish"), ("ochir", "Ro'yxatdan o'chirish"),
     ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("ogoh", "Narx ogohlantirishlari"),
     ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("yop", "Pozitsiyani yopish"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
-    ("zakot", "Zakot hisobi (2.5%)"), ("dars", "1 daqiqalik dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
+    ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
     ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"),
 ]
@@ -88,7 +91,8 @@ HELP = """<b>Tahlil</b>
 /yangiliklar: hozirgi xabarnoma (har kuni 08:30 da o'zi keladi)
 /yangiliklar 9:00: vaqtini o'zgartirish · /yangiliklar ochir
 /post: kanal uchun tayyor post, siz tasdiqlagach chiqadi
-/kanal @kanalingiz: kanalni ulash
+/kanal @kanalingiz: kanalni ulash · /kanal avto: kunlik post o'zi chiqadi
+/ilova: portfel, ro'yxat, tahlil va yangiliklar bitta oynada
 Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman.
 
 <b>Boshqa</b>
@@ -143,6 +147,10 @@ async def analyse(ticker: str) -> gates.Analysis:
 def members(s: Store) -> dict[str, str]:
     """Egasi ruxsat bergan qo'shimcha akkauntlar: {id: ism}."""
     return json.loads(s.get("members", "{}"))
+
+
+def allowed(s: Store, uid: str) -> bool:
+    return bool(uid) and (uid == s.get("owner") or uid in members(s))
 
 
 def invited(s: Store, text: str) -> bool:
@@ -212,7 +220,7 @@ async def guard(update: Update, ctx: Ctx) -> None:
     if user is None:
         raise ApplicationHandlerStop
     owner, uid = s.get("owner"), str(user.id)
-    if owner and (uid == owner or uid in members(s)):
+    if allowed(s, uid):
         LANG.set(lang_of(s, uid))
         return
     text = (update.message.text or "").strip() if update.message else ""
@@ -322,6 +330,10 @@ async def plain(update: Update, ctx: Ctx) -> None:
     if old:
         await edit_draft(update, ctx, old)
         return
+    if text.lower().rstrip("/").endswith(".railway.app"):       # Railway bergan manzil buyruqsiz yuborilsa ham bo'ladi
+        ctx.args = [text]
+        await ilova(update, ctx)
+        return
     if len(text.split()) == 1 and len(text) <= 9:
         await do_analysis(update, ctx, text)
     else:
@@ -387,6 +399,8 @@ async def on_button(update: Update, ctx: Ctx) -> None:
     elif kind == "a":
         act, _, uid = rest.partition(":")
         await answer_access(update, ctx, act, uid)
+    elif kind == "d":
+        await lesson_button(update, ctx, rest)
     elif kind == "l":
         await set_lang(update, ctx, rest)
     elif kind == "p":
@@ -475,6 +489,11 @@ async def run_scan(bot: Bot, bd: dict) -> None:
         found = [(a, s.save_signal(a.company.ticker, scan.entry_state(a), a.tech and a.tech["plan"], scan.green(a),
                                    scan.armed(a), scan.note(a, today))) for a in done]
         bd["seen"].clear()
+        if done:
+            keep = ("t", "n", "p", "chg", "score", "gates", "state", "earn", "plan")
+            rows = [{k: x[k] for k in keep} | {"hist": x["hist"][-30:], "halal": x["halal"]["st"], "green": scan.green(a), "armed": scan.armed(a)}
+                    for a, x in ((a, webdata.row(a)) for a in done)]
+            s.set("web_rows", json.dumps({"at": time.time(), "rows": rows}, ensure_ascii=False))
         await tell(bot, s, scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST)))))
         if found and now.hour >= 18:        # ertalabki qo'lda tekshiruv kechki skanerni bekor qilmasin
             s.set("scanned", today.isoformat())
@@ -564,16 +583,17 @@ def draft_buttons(key: str, again: bool) -> Kb:
     return Kb([[Btn(tr("✅ Kanalga chiqarish"), callback_data=f"p:y:{key}")] + [Btn(tr("🔄 Boshqacha yoz"), callback_data="p:n:")] * again])
 
 
-async def offer(bot: Bot, s: Store, chat: str, text: str, png: object = None, again: bool = False) -> None:
-    """Post qoralamasi. Kanalga faqat tugma bosilganda, aynan shu ko'rinishda nusxalanadi."""
+async def offer(bot: Bot, s: Store, chat: str, text: str, png: object = None, again: bool = False) -> tuple[str, int]:
+    """Post qoralamasi: (kaliti, xabar raqami). Kanalga tugma bosilganda (yoki avto rejimda) aynan shu ko'rinishda nusxalanadi."""
     LANG.set(lang_of(s, chat))      # tugmalar akkaunt tilida, post esa kanal tilida (o'zbekcha)
     key = secrets.token_hex(4)
     s.set(f"draft:{key}", "open")
     kw = {"parse_mode": ParseMode.HTML, "reply_markup": draft_buttons(key, again)}
     if png and news.plain_len(text) <= news.CAPTION:
-        await bot.send_photo(chat, png, caption=text, **kw)
+        m = await bot.send_photo(chat, png, caption=text, **kw)
     else:
-        await bot.send_message(chat, text, disable_web_page_preview=True, **kw)
+        m = await bot.send_message(chat, text, disable_web_page_preview=True, **kw)
+    return key, m.message_id
 
 
 def draft_of(m: Message | None) -> str:
@@ -591,25 +611,27 @@ async def edit_draft(update: Update, ctx: Ctx, old: str) -> None:
     await offer(ctx.bot, s, str(m.chat_id), m.text_html, photo[-1].file_id if photo else None)
 
 
-async def publish(update: Update, ctx: Ctx, key: str) -> None:
-    s, m = store(ctx), update.callback_query.message
+async def release(bot: Bot, s: Store, key: str, chat: object, message: int) -> str:
+    """Qoralamani kanalga bir marta chiqaradi, natijasini matn qilib qaytaradi."""
     if not s.get("channel"):
-        await say(update, "Kanal hali ulanmagan. Avval botni kanalga administrator qiling, keyin <code>/kanal @kanalingiz</code> yuboring.")
-        return
+        return "Kanal hali ulanmagan. Avval botni kanalga administrator qiling, keyin <code>/kanal @kanalingiz</code> yuboring."
     if not s.run("UPDATE settings SET value='closed' WHERE key=? AND value='open' RETURNING key", f"draft:{key}"):
-        await say(update, "Bu post allaqachon chiqarilgan yoki yangisi bilan almashtirilgan.")
-        return
+        return "Bu post allaqachon chiqarilgan yoki yangisi bilan almashtirilgan."
     try:
-        await ctx.bot.copy_message(s.get("channel"), m.chat.id, m.message_id)
+        await bot.copy_message(s.get("channel"), chat, message)
     except Exception as e:
-        if not isinstance(e, TimedOut):         # javob kelmagan bo'lsa, post chiqqan bo'lishi mumkin: takrorlamaymiz
-            s.set(f"draft:{key}", "open")
         log.warning("kanalga chiqmadi: %s", e)
-        await say(update, "Telegram javob bermadi. Kanalni tekshiring: post chiqqan bo'lishi mumkin." if isinstance(e, TimedOut) else
-                  "Kanalga chiqmadi. Bot kanalda administrator ekanini va \"Xabar joylash\" huquqi borligini tekshiring: /kanal")
-        return
-    await ctx.bot.edit_message_reply_markup(m.chat.id, m.message_id)
-    await say(update, f"✅ {esc(s.get('channel_name'))} kanaliga chiqdi.")
+        if isinstance(e, TimedOut):         # post chiqqan bo'lishi mumkin: takrorlamaymiz
+            return "Telegram javob bermadi. Kanalni tekshiring: post chiqqan bo'lishi mumkin."
+        s.set(f"draft:{key}", "open")
+        return "Kanalga chiqmadi. Bot kanalda administrator ekanini va \"Xabar joylash\" huquqi borligini tekshiring: /kanal"
+    await bot.edit_message_reply_markup(chat, message)
+    return f"✅ {esc(s.get('channel_name'))} kanaliga chiqdi."
+
+
+async def publish(update: Update, ctx: Ctx, key: str) -> None:
+    m = update.callback_query.message
+    await say(update, await release(ctx.bot, store(ctx), key, m.chat.id, m.message_id))
 
 
 def mine(s: Store) -> set[str]:
@@ -627,14 +649,19 @@ async def get_pack(bd: dict) -> news.Pack:
         return p
 
 
-async def send_post(bot: Bot, s: Store, chat: str, p: news.Pack) -> None:
+async def send_post(bot: Bot, s: Store, chat: str, p: news.Pack, auto: bool = False) -> None:
+    """Qoralama yuboradi. auto: kanalga o'zi chiqaradi, manbada yo'q raqam bo'lsa esa tasdiq kutadi."""
     day = dt.datetime.now(TASHKENT).date()
     if not p.text:
         await bot.send_message(chat, tr("Post tayyorlanmadi. " + p.error, lang_of(s, chat)))
         return
     text, doubt = news.post(p, day)
     png = await asyncio.to_thread(charts.card, p.market, day) if p.market else None
-    await offer(bot, s, chat, text, png, again=True)
+    key, message = await offer(bot, s, chat, text, png, again=True)
+    if auto and not doubt:
+        await bot.send_message(chat, tr(await release(bot, s, key, chat, message) + "\nAvtomatik rejimni o'chirish: /kanal tasdiq", lang_of(s, chat)),
+                               parse_mode=ParseMode.HTML)
+        return
     await bot.send_message(chat, tr(("⚠️ Manbada topilmagan raqamlar, tekshiring: " + ", ".join(doubt) + "\n\n" if doubt else "")
                            + "Post sarlavhalar asosida yozildi, chiqarishdan oldin havolalarni ko'rib chiqing. "
                              "Matnni o'zgartirish uchun postga javob (reply) qilib yangi matnni yuboring.", lang_of(s, chat)))
@@ -673,13 +700,24 @@ async def yangiliklar(update: Update, ctx: Ctx) -> None:
         await say(update, news.brief(await get_pack(ctx.bot_data), dt.datetime.now(TASHKENT).date(), LANG.get()), raw=True)
 
 
+def channel_mode(s: Store) -> str:
+    if s.get("auto") == "1":
+        return (f"Rejim: avtomatik. Kunlik post har kuni {s.get('news_time', '08:30')} da kanalga o'zi chiqadi. "
+                "Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq")
+    return "Rejim: tasdiqli. Post faqat siz tugmani bosganda chiqadi. O'zi chiqishi uchun: /kanal avto"
+
+
 async def kanal(update: Update, ctx: Ctx) -> None:
     s = store(ctx)
     link = f"https://t.me/{ctx.bot.username}?startchannel&admin=post_messages"
     if not ctx.args:
         await say(update, (f"Ulangan kanal: <b>{esc(s.get('channel_name'))}</b>. Uzish: <code>/kanal ochir</code>" if s.get("channel") else
                            f"1. Shu havolada kanalingizni tanlab, botga faqat \"Xabar joylash\" huquqini bering:\n{link}\n\n"
-                           "2. Menga yuboring: <code>/kanal @kanalingiz</code>") + "\n\nPost faqat siz tugmani bosganda chiqadi.")
+                           "2. Menga yuboring: <code>/kanal @kanalingiz</code>") + "\n\n" + channel_mode(s))
+        return
+    if ctx.args[0].lower() in ("avto", "tasdiq"):
+        s.set("auto", int(ctx.args[0].lower() == "avto"))
+        await say(update, channel_mode(s) + ("" if s.get("channel") else "\n\nKanal hali ulanmagan: /kanal"))
         return
     if ctx.args[0].lower() == "ochir":
         s.set("channel", "")
@@ -697,7 +735,7 @@ async def kanal(update: Update, ctx: Ctx) -> None:
         return
     s.set("channel", chat.id)
     s.set("channel_name", chat.title or name)
-    await say(update, f"✅ {esc(chat.title or name)} ulandi. Post faqat siz tugmani bosganda chiqadi. Sinash: /post")
+    await say(update, f"✅ {esc(chat.title or name)} ulandi. Sinash: /post\n\n{channel_mode(s)}")
 
 
 async def fed_watch(ctx: Ctx) -> None:
@@ -745,7 +783,7 @@ async def morning(ctx: Ctx) -> None:
     p = await get_pack(ctx.bot_data)
     await tell(ctx.bot, s, lambda lang: news.brief(p, now.date(), lang))
     if p.text:
-        await send_post(ctx.bot, s, s.get("owner"), p)
+        await send_post(ctx.bot, s, s.get("owner"), p, auto=bool(s.get("channel")) and s.get("auto") == "1")
 
 
 async def newsroom(ctx: Ctx) -> None:
@@ -876,11 +914,61 @@ async def zakot(update: Update, ctx: Ctx) -> None:
               "kirishini ulamodan aniqlang: bu faqat arifmetika.")
 
 
+def lesson_page(n: int) -> tuple[str, Kb]:
+    """n = 0: ro'yxat, aks holda dars matni."""
+    if not n:
+        rows = [[Btn(f"{i}. {x.title}", callback_data=f"d:{i}")] for i, x in enumerate(darslik.ALL, 1)]
+        note = "" if LANG.get() == "uz" else "\n" + tr("Dars matnlari o'zbek tilida.")
+        return tr("📚 <b>Darslik</b>\nDarsni tanlang.") + note, Kb([*rows, [Btn(tr("💡 Qisqa maslahat"), callback_data="d:t")]])
+    x, last = darslik.ALL[n - 1], len(darslik.ALL)
+    move = [Btn(tr(t), callback_data=f"d:{i}") for t, i in (("◀️ Oldingi", n - 1), ("Keyingi ▶️", n + 1)) if 1 <= i <= last]
+    return (f"📖 <b>{n}. {esc(x.title)}</b>\n\n{x.text}",
+            Kb([[Btn(tr("📄 Slaydlar"), callback_data=f"d:f{n}"), Btn(tr("📚 Ro'yxat"), callback_data="d:0")], move]))
+
+
 async def dars(update: Update, ctx: Ctx) -> None:
+    text, kb = lesson_page(0)
+    await say(update, text, raw=True, reply_markup=kb)
+
+
+async def tip(update: Update, ctx: Ctx) -> None:
     s = store(ctx)
     i = int(s.get("lesson", "0")) % len(LESSONS)
     s.set("lesson", i + 1)
     await say(update, f"<b>{esc(LESSONS[i][0])}</b> ({i + 1}/{len(LESSONS)})\n{esc(LESSONS[i][1])}")
+
+
+async def lesson_button(update: Update, ctx: Ctx, what: str) -> None:
+    if what == "t":
+        await tip(update, ctx)
+    elif what.startswith("f"):
+        n = int(what[1:])
+        path = darslik.find(ctx.bot_data["files"], n)
+        if path is None:
+            await say(update, "Bu darsning slaydlari hali yuklanmagan. darslar.zip faylini shu yerga yuboring.")
+            return
+        await update.effective_message.reply_document(path.read_bytes(), filename=f"{n}-dars. {darslik.ALL[n - 1].title}{path.suffix}")
+    else:
+        text, kb = lesson_page(int(what))
+        try:
+            await update.callback_query.edit_message_text(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=kb)
+        except BadRequest as e:
+            if "not modified" not in str(e).lower():       # tugma ikki marta bosilgan
+                raise
+
+
+async def lesson_file(update: Update, ctx: Ctx) -> None:
+    """Botga yuborilgan dars fayli (ZIP, PDF yoki PPTX)."""
+    doc = update.message.document
+    if (doc.file_size or 0) > darslik.MAX:
+        await say(update, "Fayl 20 MB dan katta, Telegram uni botga bermaydi. Darslarni bittalab yuboring.")
+        return
+    blob = bytes(await (await doc.get_file()).download_as_bytearray())
+    done = await asyncio.to_thread(darslik.save, ctx.bot_data["files"], doc.file_name or "", blob)
+    if done:
+        await say(update, f"✅ Slaydlar saqlandi. Darslar: {', '.join(map(str, done))}. Ochish: /dars")
+    else:
+        await say(update, "Bu fayl darslardan biriga o'xshamadi. darslar.zip yoki dars nomi yozilgan PDF, PPTX yuboring.")
 
 
 async def eslatma(update: Update, ctx: Ctx) -> None:
@@ -930,7 +1018,49 @@ async def yordam(update: Update, ctx: Ctx) -> None:
     await say(update, HELP)
 
 
+async def menu(bot: Bot, s: Store, uid: str) -> None:
+    """Yozish joyi yonidagi "Ilova" tugmasi. Faqat ruxsatli akkauntlarda ko'rinadi."""
+    link = miniapp.url(s)
+    if link:
+        try:
+            await bot.set_chat_menu_button(uid, MenuButtonWebApp(tr("Ilova", lang_of(s, uid)), WebAppInfo(link)))
+        except TelegramError as e:
+            log.warning("ilova tugmasi qo'yilmadi: %s", e)
+
+
+async def ilova(update: Update, ctx: Ctx) -> None:
+    """Ilova tugmasi. Manzil yo'q bo'lsa, uni qanday ochishni tushuntiradi; /ilova manzil bo'lsa, tekshirib saqlaydi."""
+    s, uid = store(ctx), str(update.effective_user.id)
+    if ctx.args and uid == s.get("owner"):
+        host = ctx.args[0].lower().removeprefix("https://").split("/")[0]
+        if not miniapp.HOST.fullmatch(host):
+            await say(update, "Bunday yozing: <code>/ilova trendiq-production.up.railway.app</code>")
+            return
+        try:
+            async with httpx.AsyncClient(timeout=15) as http:
+                ok = (await http.get(f"https://{host}/health")).json()["bot"] == ctx.bot.id
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            ok = False
+        if not ok:
+            await say(update, f"{host} hali botga ulanmagan. Manzil to'g'riligini tekshiring va 2-3 daqiqadan keyin qayta yuboring.")
+            return
+        s.set("app_host", host)
+        for u in (s.get("owner"), *members(s)):
+            await menu(ctx.bot, s, u)
+    link = miniapp.url(s)
+    if not link:
+        await say(update, "Ilova uchun bir marta internet manzili ochish kerak:\n\n"
+                  "1. Railway'da bot xizmatini oching: Settings > Networking > Public Networking.\n"
+                  "2. Generate Domain tugmasini bosing. Port so'ralsa, taklif qilinganini qoldiring.\n"
+                  "3. Chiqqan manzilni nusxalab, shu yerga yuboring.")
+        return
+    await menu(ctx.bot, s, uid)
+    await say(update, "Portfel, ro'yxat, tahlil, yangiliklar va AI bitta oynada. Tugma yozish joyi yonida ham turadi.",
+              reply_markup=Kb([[Btn(tr("📱 Ilovani ochish"), web_app=WebAppInfo(link))]]))
+
+
 async def start(update: Update, ctx: Ctx) -> None:
+    await menu(ctx.bot, store(ctx), str(update.effective_user.id))
     await say(update, "Salom! Men aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n" + HELP)
 
 
@@ -944,6 +1074,13 @@ async def setup(app: Application) -> None:
     print(f"\nBot ishlayapti: https://t.me/{me.username}")
     if not app.bot_data["store"].get("owner"):
         print(f"Botni o'zingizga bog'lash uchun Telegramda yuboring:  /start {app.bot_data['code']}")
+    s = app.bot_data["store"]
+    if miniapp.on_server():
+        app.bot_data["web"] = miniapp.serve(app.bot, app.bot_data, int(os.getenv("PORT") or 8080))
+        for uid in (s.get("owner"), *members(s)):
+            if uid:
+                await menu(app.bot, s, uid)
+        print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
 
 
@@ -952,7 +1089,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     if request:
         b = b.request(request).get_updates_request(request)
     app = b.build()
-    app.bot_data.update(store=Store(db), code=new_code(), wrong=0,
+    app.bot_data.update(store=Store(db), code=new_code(), wrong=0, files=db.parent / "darslar",
                         scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), pause=1.0, seen={})
     if seed:
         app.bot_data["store"].seed(seed)
@@ -962,6 +1099,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, plain))
+    app.add_handler(MessageHandler(filters.Document.ALL & filters.ChatType.PRIVATE, lesson_file))
     app.add_error_handler(errors)
     app.job_queue.run_repeating(watch_prices, interval=180, first=15)
     app.job_queue.run_repeating(newsroom, interval=300, first=30)

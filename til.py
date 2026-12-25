@@ -36,7 +36,8 @@ MATN = r"""
 /yangiliklar: hozirgi xabarnoma (har kuni 08:30 da o'zi keladi) | /yangiliklar: сводка сейчас (сама приходит каждый день в 08:30) | /yangiliklar: digest now (arrives by itself daily at 08:30)
 /yangiliklar 9:00: vaqtini o'zgartirish · /yangiliklar ochir | /yangiliklar 9:00: изменить время · /yangiliklar ochir: выключить | /yangiliklar 9:00: change the time · /yangiliklar ochir: turn off
 /post: kanal uchun tayyor post, siz tasdiqlagach chiqadi | /post: готовый пост для канала, выходит после вашего подтверждения | /post: a ready channel post, published after you approve it
-/kanal @kanalingiz: kanalni ulash | /kanal @kanalingiz: подключить канал | /kanal @kanalingiz: connect your channel
+/kanal @kanalingiz: kanalni ulash · /kanal avto: kunlik post o'zi chiqadi | /kanal @kanalingiz: подключить канал · /kanal avto: публиковать пост дня автоматически | /kanal @kanalingiz: connect your channel · /kanal avto: publish the daily post automatically
+/ilova: portfel, ro'yxat, tahlil va yangiliklar bitta oynada | /ilova: портфель, списки, анализ и новости в одном окне | /ilova: portfolio, watchlists, analysis and news in one window
 Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman. | О решениях ФРС и важных данных сообщаю сразу. | I message you at once on Fed decisions and key economic data.
 <b>Boshqa</b> | <b>Другое</b> | <b>Other</b>
 /ruxsat: boshqa akkauntingizga ruxsat berish | /ruxsat: доступ для другого вашего аккаунта | /ruxsat: give your other account access
@@ -60,11 +61,35 @@ Bitimlar statistikasi | Статистика сделок | Trade statistics
 Kapital va riskni sozlash | Настроить капитал и риск | Set capital and risk
 Nechta aksiya olish | Сколько акций купить | How many shares to buy
 Zakot hisobi (2.5%) | Расчёт закята (2.5%) | Zakat calculation (2.5%)
-1 daqiqalik dars | Урок на 1 минуту | One-minute lesson
+Darslik: 9 ta dars | Учебник: 9 уроков | Course: 9 lessons
+Dars matnlari o'zbek tilida. | Тексты уроков на узбекском языке. | The lesson texts are in Uzbek.
+📚 <b>Darslik</b> | 📚 <b>Учебник</b> | 📚 <b>Course</b>
+Darsni tanlang. | Выберите урок. | Choose a lesson.
+💡 Qisqa maslahat | 💡 Короткий совет | 💡 Quick tip
+◀️ Oldingi | ◀️ Назад | ◀️ Previous
+Keyingi ▶️ | Далее ▶️ | Next ▶️
+📄 Slaydlar | 📄 Слайды | 📄 Slides
+📚 Ro'yxat | 📚 Список | 📚 List
+Bu darsning slaydlari hali yuklanmagan. darslar.zip faylini shu yerga yuboring. | Слайды этого урока ещё не загружены. Отправьте сюда файл darslar.zip. | The slides for this lesson are not loaded yet. Send the file darslar.zip here.
+Fayl 20 MB dan katta, Telegram uni botga bermaydi. Darslarni bittalab yuboring. | Файл больше 20 МБ, Telegram не передаёт его боту. Отправьте уроки по одному. | The file is over 20 MB, so Telegram will not pass it to the bot. Send the lessons one by one.
+✅ Slaydlar saqlandi. Darslar: {}. Ochish: /dars | ✅ Слайды сохранены. Уроки: {}. Открыть: /dars | ✅ Slides saved. Lessons: {}. Open: /dars
+Bu fayl darslardan biriga o'xshamadi. darslar.zip yoki dars nomi yozilgan PDF, PPTX yuboring. | Этот файл не похож ни на один урок. Отправьте darslar.zip либо PDF, PPTX с названием урока. | This file does not look like any lesson. Send darslar.zip, or a PDF or PPTX named after the lesson.
 Kunlik skanerni yoqish yoki o'chirish | Включить или выключить дневной сканер | Turn the daily scanner on or off
 Kunlik yangilik va hisobotlar taqvimi | Новости дня и календарь отчётов | Daily news and calendar
 Kanal uchun post tayyorlash | Подготовить пост для канала | Prepare a channel post
 Kanalni ulash | Подключить канал | Connect the channel
+Ilovani ochish | Открыть приложение | Open the app
+📱 Ilovani ochish | 📱 Открыть приложение | 📱 Open the app
+Ilova | Приложение | App
+Ilovani yopib, botdan qayta oching. | Закройте приложение и откройте его снова из бота. | Close the app and open it again from the bot.
+Bu shaxsiy ilova. Kirish uchun botga /start yuborib, ruxsat so'rang. | Это личное приложение. Для доступа отправьте боту /start и запросите разрешение. | This is a private app. Send the bot /start to ask for access.
+Kiritilgan qiymat noto'g'ri, tekshirib qayta yozing. | Значение введено неверно, проверьте и введите снова. | That value is not valid. Check it and try again.
+{} hali botga ulanmagan. Manzil to'g'riligini tekshiring va 2-3 daqiqadan keyin qayta yuboring. | {} ещё не подключён к боту. Проверьте адрес и отправьте снова через 2-3 минуты. | {} is not connected to the bot yet. Check the address and send it again in 2-3 minutes.
+Ilova uchun bir marta internet manzili ochish kerak: | Для приложения нужно один раз открыть адрес в интернете: | The app needs a public address, set up once:
+1. Railway'da bot xizmatini oching: Settings > Networking > Public Networking. | 1. Откройте сервис бота в Railway: Settings > Networking > Public Networking. | 1. Open the bot service in Railway: Settings > Networking > Public Networking.
+2. Generate Domain tugmasini bosing. Port so'ralsa, taklif qilinganini qoldiring. | 2. Нажмите Generate Domain. Если спросит порт, оставьте предложенный. | 2. Press Generate Domain. If it asks for a port, keep the suggested one.
+3. Chiqqan manzilni nusxalab, shu yerga yuboring. | 3. Скопируйте полученный адрес и отправьте сюда. | 3. Copy the address you get and send it here.
+Portfel, ro'yxat, tahlil, yangiliklar va AI bitta oynada. Tugma yozish joyi yonida ham turadi. | Портфель, списки, анализ, новости и ИИ в одном окне. Кнопка есть и рядом с полем ввода. | Portfolio, lists, analysis, news and AI in one window. The button is also next to the message field.
 Boshqa akkauntimga ruxsat berish | Доступ для другого моего аккаунта | Give my other account access
 Tilni almashtirish | Сменить язык | Change language
 Joriy sozlamalar | Текущие настройки | Current settings
@@ -158,7 +183,13 @@ Matnni o'zgartirish uchun postga javob (reply) qilib yangi matnni yuboring. | Ч
 Kanal uzildi, endi post chiqarib bo'lmaydi. | Канал отключён, публиковать больше нельзя. | Channel disconnected; posts can no longer go out.
 Bot bu kanalga yoza olmaydi. Unga "Xabar joylash" huquqini bering: | Бот не может писать в этот канал. Дайте ему право «Публикация сообщений»: | The bot cannot post to this channel. Give it the "Post messages" right:
 topilmadi yoki bot u yerda administrator emas. Qo'shish: | не найден или бот там не администратор. Добавить: | not found, or the bot is not an administrator there. Add it:
-ulandi. Post faqat siz tugmani bosganda chiqadi. Sinash: /post | подключён. Пост выходит, только когда вы нажмёте кнопку. Проверить: /post | connected. Posts go out only when you press the button. Try: /post
+ulandi. Sinash: /post | подключён. Проверить: /post | connected. Try it: /post
+Avtomatik rejimni o'chirish: /kanal tasdiq | Выключить автоматический режим: /kanal tasdiq | Turn automatic mode off: /kanal tasdiq
+Kanal hali ulanmagan: /kanal | Канал ещё не подключён: /kanal | No channel connected yet: /kanal
+Rejim: avtomatik. Kunlik post har kuni {} da kanalga o'zi chiqadi. | Режим: автоматический. Пост дня сам выходит в канале каждый день в {}. | Mode: automatic. The daily post goes to the channel by itself every day at {}.
+Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq | Если в посте есть число, которого нет в источнике, он ждёт вашего подтверждения. Вернуть подтверждение: /kanal tasdiq | If the post has a number missing from the sources, it waits for your approval. Back to approval: /kanal tasdiq
+Rejim: tasdiqli. | Режим: с подтверждением. | Mode: approval.
+O'zi chiqishi uchun: /kanal avto | Чтобы выходил сам: /kanal avto | To publish automatically: /kanal avto
 Post faqat siz tugmani bosganda chiqadi. | Пост выходит, только когда вы нажмёте кнопку. | Posts go out only when you press the button.
 Telegram javob bermadi. Kanalni tekshiring: post chiqqan bo'lishi mumkin. | Telegram не ответил. Проверьте канал: пост мог выйти. | Telegram did not answer. Check the channel: the post may be out.
 Kanalga chiqmadi. Bot kanalda administrator ekanini va "Xabar joylash" huquqi borligini tekshiring: /kanal | Не опубликовано. Проверьте, что бот администратор канала с правом «Публикация сообщений»: /kanal | Not published. Check that the bot is a channel administrator with the "Post messages" right: /kanal

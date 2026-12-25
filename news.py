@@ -308,6 +308,13 @@ def split_day(p: Pack, day: dt.date) -> tuple[list[Event], list[Event]]:
     return [e for e in p.events if e.at < end], [e for e in p.events if e.at >= end]
 
 
+def headlines(p: Pack, lang: str) -> list[tuple[Item, str]]:
+    """8 ta asosiy yangilik o'quvchi tilida; AI matni bo'lmasa, asl sarlavha."""
+    if p.text and lang != "en":
+        return [(p.items[b["manba"] - 1], b["rus" if lang == "ru" else "matn"]) for b in p.text["tarjima"][:8]]
+    return [(i, i.title) for i in p.items[:8]]
+
+
 def brief(p: Pack, day: dt.date, lang: str = "uz") -> str:
     """Egasi uchun kunlik xabarnoma."""
     today, later = split_day(p, day)
@@ -329,9 +336,9 @@ def brief(p: Pack, day: dt.date, lang: str = "uz") -> str:
             L.append(f"va yana {len(p.earnings) - 15} ta")
     elif not p.earnings_ok:
         L += ["", "Kompaniya hisobotlari taqvimi hozir olinmadi."]
-    news = [(p.items[b["manba"] - 1], b["rus" if lang == "ru" else "matn"]) for b in p.text["tarjima"]] if p.text and lang != "en" else [(i, i.title) for i in p.items[:8]]
-    if news:
-        L += ["", "<b>Asosiy yangiliklar</b>"] + [f'• {esc(t)} (<a href="{esc(i.url)}">{esc(i.who)}</a>)' for i, t in news[:8]]
+    top = headlines(p, lang)
+    if top:
+        L += ["", "<b>Asosiy yangiliklar</b>"] + [f'• {esc(t)} (<a href="{esc(i.url)}">{esc(i.who)}</a>)' for i, t in top]
     if p.error:
         L += ["", f"⚠️ {esc(p.error)}"]
     return tr("\n".join(L), lang)
