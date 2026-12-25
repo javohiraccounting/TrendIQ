@@ -64,6 +64,7 @@ COMMANDS = [
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"),
 ]
 
+VERSION = 9
 CARDS = "2"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -540,38 +541,105 @@ async def refresh(bd: dict, tickers: list[str], day: str) -> None:
         await asyncio.sleep(bd["pause"])
 
 
+async def prices(bd: dict, tickers: list[str]) -> dict:
+    """Narx tarixi 100 tadan bo'lib olinadi: bitta qism qotib qolsa, qolganlari to'xtab turmaydi."""
+    out: dict = {}
+    for i in range(0, len(tickers), 100):
+        bd["progress"] = (i, len(tickers))
+        try:
+            out |= await asyncio.wait_for(asyncio.to_thread(data.histories, tickers[i:i + 100]), 150)
+        except Exception as e:
+            log.warning("narxlar %s-%s: %s", i, i + 100, e or type(e).__name__)
+    return out
+
+
+async def score(s: Store, hist: dict, tickers: list[str], today: dt.date, add: bool = False) -> tuple[list, list[str], dict[str, dict]]:
+    """Tahlil, reja va signal kartalarini hisoblab saqlaydi: (tahlil va avvalgi holat, ma'lumoti yo'qlari, kartalar). add: eskilariga qo'shadi."""
+    done, failed = await asyncio.to_thread(scan.examine, s.companies(), hist, tickers, today)
+    found = [(a, s.save_signal(a.company.ticker, scan.entry_state(a), a.tech and a.tech["plan"], scan.green(a),
+                               scan.armed(a), scan.note(a, today))) for a in done]
+    if not done:
+        return found, failed, {}
+    keep = ("t", "n", "p", "chg", "score", "gates", "state", "earn", "plan")
+
+    def work() -> tuple[list[dict], dict[str, dict]]:
+        return ([{k: x[k] for k in keep} | {"hist": x["hist"][-30:], "halal": x["halal"]["st"], "green": scan.green(a), "armed": scan.armed(a)}
+                 for a, x in ((a, webdata.row(a)) for a in done)], {x["t"]: x for x in (signallar.build(a, today) for a in done)})
+    rows, cards = await asyncio.to_thread(work)
+    signallar.save(s, list(cards.values()))
+    if add:
+        rows += [r for r in json.loads(s.get("web_rows", "{}")).get("rows", []) if r["t"] not in cards]
+    s.set("web_rows", json.dumps({"at": time.time(), "rows": rows}, ensure_ascii=False))
+    s.set("cards_v", CARDS)
+    return found, failed, cards
+
+
 async def run_scan(bot: Bot, bd: dict) -> None:
-    """Ro'yxatlardagi hamma aksiyani bugungi narx bilan tekshiradi, rejalarni saqlaydi va xabar yuboradi."""
+    """Bor ma'lumot bilan darhol hisoblaydi va xabar yuboradi. Hisoboti hali yuklanmagan kompaniyalar keyin, bo'lib-bo'lib qo'shiladi."""
     s, lock = bd["store"], bd["scan_lock"]
     if lock.locked():
-        await tell(bot, s, "Skaner allaqachon ishlayapti, natijasini kuting.")
+        await tell(bot, s, busy_text(bd))
         return
     async with lock:
-        cards: dict[str, dict] = {}
-        now, tickers = dt.datetime.now(TASHKENT), s.watchlist()
+        now, tickers, new = dt.datetime.now(TASHKENT), s.watchlist(), set(s.missing())
         today = now.date()
-        await refresh(bd, [t for t in tickers if t not in s.companies()], today.isoformat())
-        hist = await asyncio.to_thread(data.histories, tickers)
-        saved = s.companies()
-        done, failed = await asyncio.to_thread(scan.examine, saved, hist, tickers, today)
-        found = [(a, s.save_signal(a.company.ticker, scan.entry_state(a), a.tech and a.tech["plan"], scan.green(a),
-                                   scan.armed(a), scan.note(a, today))) for a in done]
+        bd["scan_at"] = time.monotonic()
+        if len(new) < 10:           # bir nechtasini kutsa bo'ladi, ko'pi esa keyin bo'lib-bo'lib yuklanadi
+            await refresh(bd, sorted(new), today.isoformat())
+            new = set()
+        hist = await prices(bd, tickers)
+        bd["progress"] = (len(tickers), len(tickers))
+        if not hist and tickers:
+            if s.get("yahoo_told") != today.isoformat():
+                s.set("yahoo_told", today.isoformat())
+                await tell(bot, s, "⚠️ Yahoo hozir narx bermayapti, shuning uchun signallar hisoblanmadi. Har 10-15 daqiqada o'zim qayta urinaman.")
+            return
+        found, failed, cards = await score(s, hist, [t for t in tickers if t not in new], today)
         bd["seen"].clear()
-        if done:
-            keep = ("t", "n", "p", "chg", "score", "gates", "state", "earn", "plan")
-            rows = [{k: x[k] for k in keep} | {"hist": x["hist"][-30:], "halal": x["halal"]["st"], "green": scan.green(a), "armed": scan.armed(a)}
-                    for a, x in ((a, webdata.row(a)) for a in done)]
-            cards = {x["t"]: x for x in await asyncio.to_thread(lambda: [signallar.build(a, today) for a in done])}
-            signallar.save(s, list(cards.values()))
-            s.set("cards_v", CARDS)
+        if found:
             s.set("no_data", " ".join(failed))
-            s.set("web_rows", json.dumps({"at": time.time(), "rows": rows}, ensure_ascii=False))
-        vix = await qoshimcha.vix()
-        await tell(bot, s, scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST))), vix, cards))
+        if found or not new:
+            vix = await qoshimcha.vix()
+            await tell(bot, s, scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST))), vix, cards))
         if found and now.hour >= 18:        # ertalabki qo'lda tekshiruv kechki skanerni bekor qilmasin
             s.set("scanned", today.isoformat())
             await qoshimcha.channel_daily(bot, s, cards, vix, today)
-        await refresh(bd, scan.stale(saved, tickers, today), today.isoformat())     # ertangi skaner uchun
+    if bd.get("filling"):
+        return
+    bd["filling"] = True
+    try:
+        if new:
+            await fill(bot, bd, hist, sorted(new), today, first=not found)
+        await refresh(bd, scan.stale(s.companies(), tickers, today), today.isoformat())     # ertangi skaner uchun
+    finally:
+        bd["filling"], bd["fill_at"] = False, time.monotonic()
+
+
+async def fill(bot: Bot, bd: dict, hist: dict, new: list[str], today: dt.date, first: bool) -> None:
+    """Hisoboti yo'q kompaniyalarni 10 tadan yuklaydi, signali har qismdan keyin chiqadi."""
+    s, ready, empty = bd["store"], 0, 0
+    if len(new) >= 10:
+        await tell(bot, s, f"⏳ {len(new)} ta kompaniyaning hisoboti hali yuklanmagan, hozir yuklayapman. Signallari 10 tadan qo'shilib boradi, 📡 Signallar tugmasida ko'rasiz.")
+    for i in range(0, len(new), 10):
+        bd["fill"] = (i, len(new))
+        await refresh(bd, new[i:i + 10], today.isoformat())
+        left = set(s.missing())
+        part = [t for t in new[i:i + 10] if t not in left]
+        found, _, _ = await score(s, hist, part, today, add=True) if part else ([], [], {})
+        ready, empty = ready + len(found), 0 if part else empty + 1
+        if empty >= 2:          # Yahoo cheklab qo'ydi, bir soatdan keyin davom etadi
+            break
+    bd.pop("fill", None)
+    s.set("no_data", " ".join(t for t in s.watchlist() if not signallar.load(s, t)))
+    if ready and (first or len(new) >= 10):
+        await tell(bot, s, f"✅ Yana {ready} ta kompaniyaning signali tayyor: /signal")
+
+
+def busy_text(bd: dict) -> str:
+    done, n = bd.get("progress") or (0, len(bd["store"].watchlist()))
+    spent = int((time.monotonic() - bd.get("scan_at", time.monotonic())) // 60)
+    step = f"narxlar {done}/{n}" if done < n else "narxlar keldi, hisoblanyapti"
+    return f"⏳ Signallar tayyorlanyapti: {step}. Boshlanganiga {spent} daqiqa bo'ldi. Tayyor bo'lgach xabar beraman."
 
 
 @usage("/kuch 5")
@@ -588,17 +656,24 @@ async def skaner(update: Update, ctx: Ctx) -> None:
     if not w:
         await royxat(update, ctx)
         return
+    if ctx.bot_data["scan_lock"].locked():
+        await say(update, busy_text(ctx.bot_data))
+        return
     await say(update, f"{len(w)} ta aksiya tekshirilyapti, odatda 1-3 daqiqa ketadi. Yangi qo'shilganlariga uzoqroq.")
     await run_scan(ctx.bot, ctx.bot_data)
 
 
 # ---------- signallar ----------
-def signal_home(s: Store) -> tuple[str, Kb]:
+def signal_home(s: Store, bd: dict) -> tuple[str, Kb]:
     n = signallar.counts(s)
     at = json.loads(s.get("web_rows", "{}")).get("at")
     L = [f"📡 <b>Signallar: {sum(n.values())} ta kompaniya</b>", qoshimcha.market_line(dt.datetime.now(NEW_YORK))]
     if at:
         L.append(f"Hisoblangan vaqti: {dt.datetime.fromtimestamp(at, TASHKENT):%d.%m %H:%M}. Har birja kuni 18:00 da yangilanadi.")
+    if bd.get("fill"):
+        L.append(f"⏳ Yangi kompaniyalar yuklanyapti: {bd['fill'][0]}/{bd['fill'][1]}")
+    if not scan.trading_day(dt.datetime.now(NEW_YORK).date()):
+        L.append("Bugun birja yopiq: narx zonaga tushgani haqidagi xabarlar birja ochilgach keladi.")
     L += ["", "Bo'limni tanlang yoki kompaniyani so'rang: <code>/signal AAPL</code>"]
     lost = [t for t in s.get("no_data").split() if t in s.watchlist()]
     if lost:
@@ -621,10 +696,13 @@ async def signal(update: Update, ctx: Ctx) -> None:
     if ctx.args:
         await signal_card(update, ctx, data.norm(ctx.args[0]))
     elif signallar.counts(s):
-        text, kb = signal_home(s)
+        text, kb = signal_home(s, ctx.bot_data)
         await say(update, text, raw=True, reply_markup=kb)
     elif ctx.bot_data["scan_lock"].locked():
-        await say(update, "Signallar hisoblanyapti, tayyor bo'lgach xabar beraman.")
+        await say(update, busy_text(ctx.bot_data))
+    elif ctx.bot_data.get("fill"):
+        k, n = ctx.bot_data["fill"]
+        await say(update, f"⏳ Yangi kompaniyalar yuklanyapti: {k}/{n}. Birinchi signallar bir necha daqiqada chiqadi.")
     else:
         await skaner(update, ctx)
 
@@ -656,7 +734,7 @@ async def signal_press(update: Update, ctx: Ctx, what: str) -> None:
         await signal_card(update, ctx, x)
         return
     st, _, n = x.partition(":")
-    text, kb = signal_home(store(ctx)) if act == "home" else signal_page(store(ctx), st, int(n))
+    text, kb = signal_home(store(ctx), ctx.bot_data) if act == "home" else signal_page(store(ctx), st, int(n))
     try:
         await update.callback_query.edit_message_text(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=kb)
     except BadRequest as e:
@@ -665,10 +743,14 @@ async def signal_press(update: Update, ctx: Ctx, what: str) -> None:
 
 
 async def first_cards(ctx: Ctx) -> None:
-    """Yangilanishdan keyin signallar hali yo'q yoki eski ko'rinishda bo'lsa, 18:00 ni kutmasdan bir marta hisoblaydi."""
-    s = store(ctx)
-    if s.get("owner") and s.watchlist() and s.get("cards_v") != CARDS and not ctx.bot_data["scan_lock"].locked():
-        await run_scan(ctx.bot, ctx.bot_data)
+    """Yangilanishdan keyin signallar hali yo'q yoki eski ko'rinishda bo'lsa, 18:00 ni kutmasdan bir marta hisoblaydi.
+    Yahoo javob bermagan yoki hisobotlar yuklanib bo'lmagan bo'lsa, keyingi safar davom etadi."""
+    s, bd = store(ctx), ctx.bot_data
+    if not s.get("owner") or not s.watchlist() or bd["scan_lock"].locked() or bd.get("filling"):
+        return
+    waited = time.monotonic() - bd.get("fill_at", -3600) >= 3600
+    if s.get("cards_v") != CARDS and waited or len(s.missing()) >= 10 and waited:
+        await run_scan(ctx.bot, bd)
 
 
 # ---------- ogohlantirish ----------
@@ -1404,11 +1486,11 @@ async def setup(app: Application) -> None:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
-        if uid and not s.get(f"menu2:{uid}"):
+        if uid and not s.get(f"menu3:{uid}"):
             try:
                 lang = lang_of(s, uid)
-                await app.bot.send_message(uid, tr("✅ Bot yangilandi. Tugmalar endi yozish joyi ostida turadi.", lang), reply_markup=tugma.keyboard(lang))
-                s.set(f"menu2:{uid}", 1)
+                await app.bot.send_message(uid, tr(f"✅ Bot yangilandi ({VERSION}-versiya). Signallar bir necha daqiqada tayyor bo'ladi.", lang), reply_markup=tugma.keyboard(lang))
+                s.set(f"menu3:{uid}", 1)
             except TelegramError as e:
                 log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
@@ -1422,7 +1504,8 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     app.bot_data.update(store=Store(db), code=new_code(), wrong=0, files=db.parent / "darslar",
                         scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), ibkr_lock=asyncio.Lock(), pause=1.0, seen={})
     if seed:
-        app.bot_data["store"].seed(seed)
+        for folder in dict.fromkeys((seed, ROOT / "seed", ROOT, HERE)):      # fayllar papkali ham, papkasiz ham yuklangan bo'lishi mumkin
+            app.bot_data["store"].seed(folder)
         app.bot_data["store"].add_once("royxat524", royxat524.TICKERS)
     app.add_handler(TypeHandler(Update, guard), group=-1)
     table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr", "texnik")}
@@ -1437,7 +1520,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     app.job_queue.run_repeating(watch_prices, interval=180, first=15)
     app.job_queue.run_repeating(newsroom, interval=300, first=30)
     app.job_queue.run_repeating(ibkr_job, interval=900, first=45)
-    app.job_queue.run_once(first_cards, 90)
+    app.job_queue.run_repeating(first_cards, interval=600, first=20)
     app.job_queue.run_daily(daily, dt.time(18, 0, tzinfo=TASHKENT), job_kwargs={"misfire_grace_time": 3600})
     app.job_queue.run_repeating(daily, interval=900, first=20)      # 18:00 da o'chiq bo'lgan bo'lsa
     return app

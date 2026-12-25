@@ -13,6 +13,15 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+⚠️ Yahoo hozir narx bermayapti, shuning uchun signallar hisoblanmadi. Har 10-15 daqiqada o'zim qayta urinaman. | ⚠️ Yahoo сейчас не отдаёт цены, поэтому сигналы не рассчитаны. Буду пробовать снова каждые 10-15 минут. | ⚠️ Yahoo is not returning prices now, so signals were not calculated. I will retry every 10-15 minutes.
+⏳ {} ta kompaniyaning hisoboti hali yuklanmagan, hozir yuklayapman. Signallari 10 tadan qo'shilib boradi, 📡 Signallar tugmasida ko'rasiz. | ⏳ Отчёты {} компаний ещё не загружены, загружаю сейчас. Сигналы добавляются по 10, смотрите кнопку 📡 Сигналы. | ⏳ Reports of {} companies are not loaded yet; loading now. Signals are added 10 at a time, see the 📡 Signals button.
+✅ Yana {} ta kompaniyaning signali tayyor: /signal | ✅ Готовы сигналы ещё по {} компаниям: /signal | ✅ Signals for {} more companies are ready: /signal
+⏳ Signallar tayyorlanyapti: narxlar {}/{}. Boshlanganiga {} daqiqa bo'ldi. Tayyor bo'lgach xabar beraman. | ⏳ Сигналы готовятся: цены {}/{}. Прошло {} мин. Сообщу, когда будет готово. | ⏳ Signals are being prepared: prices {}/{}. {} min so far. I will message you when ready.
+⏳ Signallar tayyorlanyapti: narxlar keldi, hisoblanyapti. Boshlanganiga {} daqiqa bo'ldi. Tayyor bo'lgach xabar beraman. | ⏳ Сигналы готовятся: цены получены, идёт расчёт. Прошло {} мин. Сообщу, когда будет готово. | ⏳ Signals are being prepared: prices received, calculating. {} min so far. I will message you when ready.
+⏳ Yangi kompaniyalar yuklanyapti: | ⏳ Загружаются новые компании: | ⏳ Loading new companies:
+. Birinchi signallar bir necha daqiqada chiqadi. | . Первые сигналы появятся через несколько минут. | . The first signals appear in a few minutes.
+Bugun birja yopiq: narx zonaga tushgani haqidagi xabarlar birja ochilgach keladi. | Сегодня биржа закрыта: сообщения о входе цены в зону придут после открытия. | The market is closed today: alerts about prices reaching a zone come once it opens.
+✅ Bot yangilandi ({}-versiya). Signallar bir necha daqiqada tayyor bo'ladi. | ✅ Бот обновлён (версия {}). Сигналы будут готовы через несколько минут. | ✅ The bot is updated (version {}). Signals will be ready in a few minutes.
 /texnik TEVA: 4 taymfreymli texnik tahlil | /texnik TEVA: технический анализ на 4 таймфреймах | /texnik TEVA: technical analysis on 4 timeframes
 4 taymfreymli texnik tahlil | Технический анализ на 4 таймфреймах | Technical analysis on 4 timeframes
 Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Grafik skrinshotini yuborsangiz, AI o'qib beradi. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz. | Можно просто написать тикер или название компании. Пришлите скриншот графика, и ИИ его прочитает. Бот не выставляет заявки, сделки вы делаете сами в IBKR. | You can also just type a ticker or a company name. Send a chart screenshot and the AI will read it. The bot places no orders; you trade in IBKR yourself.

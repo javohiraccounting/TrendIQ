@@ -78,16 +78,15 @@ class Store:
         self.run("INSERT OR REPLACE INTO companies VALUES(?,?,?)", c.ticker, day, json.dumps(asdict(replace(c, history=None))))
 
     def seed(self, folder: Path) -> None:
-        """Bot bilan birga kelgan ro'yxat va moliyaviy ma'lumotni bir marta yuklaydi."""
+        """Bot bilan birga kelgan ro'yxat bir marta, moliyaviy ma'lumot esa bazada yetishmasa har safar yuklanadi."""
         names, bodies = folder / "watchlist.txt", folder / "companies.json.gz"
-        if self.get("seeded") or not names.exists():
-            return
-        with self.db:
-            self.db.executemany("INSERT OR IGNORE INTO lists VALUES(1,?)", [(t,) for t in names.read_text().split()])
-            if bodies.exists():
-                rows = json.loads(gzip.decompress(bodies.read_bytes()))
-                self.db.executemany("INSERT OR IGNORE INTO companies VALUES(?,?,?)", rows)
-        self.set("seeded", 1)
+        if names.exists() and not self.get("seeded"):
+            with self.db:
+                self.db.executemany("INSERT OR IGNORE INTO lists VALUES(1,?)", [(t,) for t in names.read_text().split()])
+            self.set("seeded", 1)
+        if bodies.exists() and self.missing():
+            with self.db:
+                self.db.executemany("INSERT OR IGNORE INTO companies VALUES(?,?,?)", json.loads(gzip.decompress(bodies.read_bytes())))
 
     def add_once(self, key: str, tickers: list[str]) -> None:
         """Tayyor ro'yxatni 1-ro'yxatga bir marta qo'shadi: keyin o'chirilganlari qaytib kelmaydi."""
@@ -95,6 +94,10 @@ class Store:
             with self.db:
                 self.db.executemany("INSERT OR IGNORE INTO lists VALUES(1,?)", [(t,) for t in tickers])
             self.set(key, 1)
+
+    def missing(self) -> list[str]:
+        """Kuzatuvda bor, moliyaviy ma'lumoti hali yuklanmagan aksiyalar."""
+        return [r["ticker"] for r in self.run("SELECT DISTINCT ticker FROM lists WHERE ticker NOT IN (SELECT ticker FROM companies) ORDER BY ticker")]
 
     def companies(self) -> dict[str, tuple[str, Company]]:
         return {r["ticker"]: (r["day"], Company(**json.loads(r["body"]))) for r in self.run("SELECT * FROM companies")}
