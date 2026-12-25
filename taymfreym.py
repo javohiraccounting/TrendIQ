@@ -183,7 +183,8 @@ def study(h: pd.DataFrame) -> dict:
 
 # ---------- kirish tasdig'i va strategiya (kunlik) ----------
 def confirm(h: pd.DataFrame) -> dict:
-    """Qaytish belgilari. Uchtadan ikkitasi bo'lsa, tasdiq bor deb olinadi."""
+    """Qaytish belgilari. Hajm belgisi shart, yoniga qolgan ikkitasidan kamida bittasi kerak:
+    5 yillik sinovda hajmsiz tasdiq oddiy kirishdan yaxshi natija bermagan."""
     o, hi, lo, c = (h[k].to_numpy() for k in ("Open", "High", "Low", "Close"))
     r = technical.rsi(h["Close"]).to_numpy()
     avg = h["Volume"].iloc[-21:-1].mean()
@@ -192,7 +193,12 @@ def confirm(h: pd.DataFrame) -> dict:
     items = [("Yashil qaytish shami", bool(strong or mark and mark[1] > 0)),
              ("RSI pastdan yuqoriga burildi", bool(r[-1] > r[-2] + 1 and r[-4:-1].min() < 45)),
              ("Xarid hajmi o'rtachadan 20% ko'p", bool(c[-1] > c[-2] and avg and h["Volume"].iloc[-1] >= 1.2 * avg))]
-    return {"ok": sum(x for _, x in items) >= 2, "items": items}
+    return {"ok": items[2][1] and sum(x for _, x in items) >= 2, "items": items}
+
+
+def falling(h: pd.DataFrame | None) -> bool:
+    """Kunlik cho'qqi va tublar pasayyaptimi."""
+    return h is not None and trend(*swings(h.tail(160)), float(h["Close"].iloc[-1])) == DOWN
 
 
 def strategy(h: pd.DataFrame, t: dict) -> dict:

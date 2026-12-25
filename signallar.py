@@ -24,7 +24,7 @@ def place(price: float, plan: dict | None, armed: bool, avoid: bool, conf: dict 
     if not armed or not plan or price <= plan["stop"]:
         return NONE
     if scan.in_zone(price, plan["entry"], plan["stop"]):
-        return CONF if conf and not conf["ok"] else ZONE
+        return ZONE if conf and conf["ok"] else CONF
     return NEAR if price <= plan["entry"] * scan.NEAR else FAR
 
 
@@ -55,7 +55,7 @@ def reasons(a: gates.Analysis, today: dt.date) -> tuple[list[str], list[str]]:
             pro.append(f"Modellar bo'yicha arzon: adolatli qiymat {usd(fair)}")
         elif st["price"].status == BAD:
             con.append("Modellar bo'yicha qimmat" + (f": adolatli qiymat {usd(fair)}" if fair else "")
-                       + (". GAAP foyda bir martalik xarajat tufayli past bo'lishi mumkin" if calc.distorted(c) else ""))
+                       + (". GAAP foyda bir martalik xarajat tufayli past bo'lishi mumkin" if calc.distorted(c) else ". Farq juda katta: modellar bu kompaniyaga mos kelmasligi mumkin" if fair and c.price and fair < c.price / 2 else ""))
         if c.target_mean and c.price:
             up = c.target_mean / c.price - 1
             if up >= 0.10:
@@ -76,6 +76,8 @@ def reasons(a: gates.Analysis, today: dt.date) -> tuple[list[str], list[str]]:
         pro.append(f"Kirish qo'llab-quvvatlash darajasi {usd(t['support'][0])} yonida: foyda/risk {p['rr']:.1f}")
     else:
         con.append(f"Foyda/risk {p['rr']:.1f}: 1.5 dan past, TP1 juda yaqin")
+    if t and st["tech"].status != BAD and taymfreym.falling(c.history):
+        con.append("Kunlik cho'qqi va tublar pasayyapti: trend pastga")
     days = (dt.date.fromisoformat(c.earnings_date) - today).days if c.earnings_date else -1
     if 0 <= days <= 7:
         con.append(f"Hisobot {days} kundan keyin: narx keskin o'zgarishi mumkin")
@@ -101,9 +103,9 @@ def action(x: dict, st: str, price: float) -> list[str]:
     if st == AVOID:
         return ["🔴 <b>KIRMANG</b>", esc(x["why"][:1].upper() + x["why"][1:])]
     if st == ZONE:
-        return ["🟢 <b>KIRISH MUMKIN</b>", f"Narx kirish zonasida: {usd(p['stop'])} dan yuqori, {usd(p['entry'] * scan.ZONE)} gacha."]
+        return ["🟢 <b>KIRISH MUMKIN</b>", f"Narx kirish zonasida: {usd(p['stop'])} dan yuqori, {usd(p['entry'])} gacha. Undan yuqoriga chiqsa, kutish kerak."]
     if st == CONF:
-        return ["🔵 <b>TASDIQ KUTING</b>", "Narx kirish zonasida, lekin qaytish belgisi hali yetarli emas. Kerak: 3 belgidan 2 tasi."]
+        return ["🔵 <b>TASDIQ KUTING</b>", "Narx kirish zonasida, lekin qaytish hali tasdiqlanmagan. Kerak: hajm belgisi va yana kamida bittasi."]
     if st in (NEAR, FAR):
         return ["🟡 <b>YAQIN, KUTING</b>" if st == NEAR else "⏳ <b>KUTING</b>",
                 f"Narx {usd(p['entry'])} gacha tushsa kiring. Hozir undan {price / p['entry'] - 1:.1%} yuqori."]
@@ -118,11 +120,14 @@ def card(x: dict, live: float | None = None) -> str:
     L = [f"📡 <b>{x['t']}</b> · {esc(x['n'])}", f"Narx <b>{usd(price)}</b>" + ("" if live else f" ({x['day'][8:]}.{x['day'][5:7]} yopilishi)"), "", *action(x, st, price)]
     if st in (ZONE, CONF) and conf:
         L += [f"{'✅' if ok else '▫️'} {name}" for name, ok in conf["items"]]
+        if scan.short_day(x["day"]):
+            L.append("⚠️ Qisqa savdo kuni edi: hajm odatdagidan past, belgilar to'liq kunda aniqroq bo'ladi.")
     if p:
         real = st in (ZONE, CONF, NEAR, FAR)
         L += ["", "<b>Reja</b>" if real else "<b>Texnik darajalar (signal emas)</b>",
               f"Kirish: <b>{usd(p['entry'])}</b>" + (f" (zona {usd(p['low'])} - {usd(p['entry'])})" if p.get("low") else ""), f"Stop: <b>{usd(p['stop'])}</b> ({p['stop'] / p['entry'] - 1:+.1%})",
-              f"TP1: <b>{usd(p['tp1'])}</b> ({p['tp1'] / p['entry'] - 1:+.1%})", f"TP2: {usd(p['tp2'])} ({p['tp2'] / p['entry'] - 1:+.1%})"]
+              f"TP1: <b>{usd(p['tp1'])}</b> ({p['tp1'] / p['entry'] - 1:+.1%})", f"TP2: {usd(p['tp2'])} ({p['tp2'] / p['entry'] - 1:+.1%})",
+              f"Foyda/risk: <b>{scan.reward(p, price):.1f}</b> " + ("(hozirgi narxdan)" if scan.in_zone(price, p["entry"], p["stop"]) else "(kirish narxidan)")]
     if x.get("strat"):
         y = x["strat"]
         L += ["", f"🎯 Strategiya: <b>{y['name']}</b>, shartlar {y['met']}/{y['of']}" if y["clear"] else f"🎯 Strategiya aniq emas ({y['name']} shartlari {y['met']}/{y['of']})"]
@@ -143,10 +148,15 @@ def card(x: dict, live: float | None = None) -> str:
 
 
 # ---------- saqlash va ro'yxat ----------
+def order(x: dict) -> float:
+    """Bo'limdagi o'rni. Signal bo'lsa foyda/risk, qolganida yashil darvozalar bo'yicha."""
+    return scan.reward(x["plan"], x["p"]) if x["st"] in (ZONE, CONF, NEAR, FAR) else x["green"] + x["score"] / 1000
+
+
 def save(s: Store, cards: list[dict]) -> None:
     with s.db:
         s.db.executemany("INSERT OR REPLACE INTO cards VALUES(?,?,?,?)", [
-            (x["t"], x["st"], x["green"] + x["score"] / 1000, json.dumps(x, ensure_ascii=False)) for x in cards])
+            (x["t"], x["st"], order(x), json.dumps(x, ensure_ascii=False)) for x in cards])
 
 
 def load(s: Store, ticker: str) -> dict | None:
@@ -169,5 +179,5 @@ def line(x: dict) -> str:
     p, h = x["plan"], HICON.get(x["halal"], "")
     head = f"<b>{x['t']}</b> {usd(x['p'])}"
     if p and not x["avoid"]:
-        head += f" · kirish {usd(p['entry'])} · TP1 {usd(p['tp1'])}"
+        head += f" · kirish {usd(p['entry'])} · stop {usd(p['stop'])} · TP1 {usd(p['tp1'])} · f/r {scan.reward(p, x['p']):.1f}"
     return head + (f" · ☪️{h}" if h else "")

@@ -13,6 +13,18 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+Hozir tasdiqlangan signal yo'q. Bu odatiy: shartlar qat'iy, signal ko'p kunlarda chiqmaydi. Narx va hajm mos kelganda o'zim xabar beraman. | Сейчас нет подтверждённых сигналов. Это нормально: условия строгие, в большинстве дней сигнала не бывает. Когда цена и объём совпадут, я сообщу. | No confirmed signals right now. That is normal: the rules are strict and most days have none. I will message you when price and volume line up.
+f/r: foyda/risk. Kattasi oldinda. | п/р: прибыль/риск. Больший первым. | r/r: reward/risk. Highest first.
+f/r: foyda/risk. Kuchlisi oldinda. | п/р: прибыль/риск. Сильные первыми. | r/r: reward/risk. Strongest first.
+Ochilganda narx hali zonada bo'lsagina kiring. | Входите, только если при открытии цена ещё в зоне. | Enter only if the price is still in the zone at the open.
+⚠️ Qisqa savdo kuni edi: hajm odatdagidan past, belgilar to'liq kunda aniqroq bo'ladi. | ⚠️ Был короткий торговый день: объём ниже обычного, в полный день признаки будут точнее. | ⚠️ It was a short trading day: volume was below normal, the signs will be clearer on a full day.
+Kunlik cho'qqi va tublar pasayyapti: trend pastga | Дневные максимумы и минимумы снижаются: тренд вниз | Daily highs and lows are falling: the trend is down
+. Farq juda katta: modellar bu kompaniyaga mos kelmasligi mumkin | . Разница очень большая: модели могут не подходить этой компании | . The gap is very large: the models may not suit this company
+(hozirgi narxdan) | (от текущей цены) | (from the current price)
+(kirish narxidan) | (от цены входа) | (from the entry price)
+ · kirish {} · stop {} · TP1 {} · f/r {} |  · вход {} · стоп {} · TP1 {} · п/р {} |  · entry {} · stop {} · TP1 {} · r/r {}
+Foyda/risk: | Прибыль/риск: | Reward/risk:
+🟢 <b>Narx kirish zonasida, tasdiq bor</b> | 🟢 <b>Цена в зоне входа, есть подтверждение</b> | 🟢 <b>The price is in the entry zone, confirmed</b>
 ⚠️ Yahoo hozir narx bermayapti, shuning uchun signallar hisoblanmadi. Har 10-15 daqiqada o'zim qayta urinaman. | ⚠️ Yahoo сейчас не отдаёт цены, поэтому сигналы не рассчитаны. Буду пробовать снова каждые 10-15 минут. | ⚠️ Yahoo is not returning prices now, so signals were not calculated. I will retry every 10-15 minutes.
 ⏳ {} ta kompaniyaning hisoboti hali yuklanmagan, hozir yuklayapman. Signallari 10 tadan qo'shilib boradi, 📡 Signallar tugmasida ko'rasiz. | ⏳ Отчёты {} компаний ещё не загружены, загружаю сейчас. Сигналы добавляются по 10, смотрите кнопку 📡 Сигналы. | ⏳ Reports of {} companies are not loaded yet; loading now. Signals are added 10 at a time, see the 📡 Signals button.
 ✅ Yana {} ta kompaniyaning signali tayyor: /signal | ✅ Готовы сигналы ещё по {} компаниям: /signal | ✅ Signals for {} more companies are ready: /signal
@@ -79,7 +91,7 @@ MACD gistogrammasi o'syapti | Гистограмма MACD растёт | MACD hi
 🟢 Kirish zonasida, tasdiq bor | 🟢 В зоне, подтверждено | 🟢 In the zone, confirmed
 🔵 Zonada, tasdiq kutilmoqda | 🔵 В зоне, ждём подтверждения | 🔵 In the zone, awaiting confirmation
 🔵 <b>TASDIQ KUTING</b> | 🔵 <b>ЖДИТЕ ПОДТВЕРЖДЕНИЯ</b> | 🔵 <b>WAIT FOR CONFIRMATION</b>
-Narx kirish zonasida, lekin qaytish belgisi hali yetarli emas. Kerak: 3 belgidan 2 tasi. | Цена в зоне входа, но признаков разворота пока мало. Нужно 2 из 3. | The price is in the entry zone, but there are too few signs of a turn. Needed: 2 of 3.
+Narx kirish zonasida, lekin qaytish hali tasdiqlanmagan. Kerak: hajm belgisi va yana kamida bittasi. | Цена в зоне входа, но разворот ещё не подтверждён. Нужен признак объёма и ещё хотя бы один. | The price is in the entry zone, but the reversal is not confirmed yet. It needs the volume sign and at least one more.
 (zona {}) | (зона {}) | (zone {})
 ⚠️ AAOIFI bo'yicha dastlab mos deb topilmagan kompaniya bor: {}. Shuning uchun kanalga o'zi chiqmadi. | ⚠️ Есть компания, не прошедшая предварительную проверку AAOIFI: {}. Поэтому пост не вышел в канал сам. | ⚠️ It names a company that did not pass the preliminary AAOIFI screen: {}. So it did not go to the channel by itself.
 Bugungi xabarlarda kanal qoidasiga mos (AAOIFI bo'yicha dastlab mos kompaniyalar yoki umumiy bozor) mavzu topilmadi | В новостях дня нет темы, подходящей под правило канала (компании, прошедшие AAOIFI, или рынок в целом) | Today's news has no topic that fits the channel rule (companies passing the AAOIFI screen, or the market in general)
@@ -99,9 +111,9 @@ Holat: zonada, tasdiq bor | Статус: в зоне, подтверждено 
 Holat: zonada, tasdiq kutilmoqda | Статус: в зоне, ждём подтверждения | Status: in the zone, awaiting confirmation
 Holat: kirishga yaqin | Статус: близко ко входу | Status: near entry
 Holat: kutish | Статус: ожидание | Status: waiting
-🟢 <b>Narx kirish zonasiga tushdi</b> | 🟢 <b>Цена вошла в зону входа</b> | 🟢 <b>The price reached the entry zone</b>
+<b>Narx kirish zonasiga tushdi</b> | <b>Цена вошла в зону входа</b> | <b>The price reached the entry zone</b>
 ✅ Tasdiq bor: | ✅ Подтверждение есть: | ✅ Confirmed:
-⏳ Tasdiq hali yo'q ({}). Kelsa, alohida xabar beraman | ⏳ Подтверждения пока нет ({}). Когда появится, сообщу отдельно | ⏳ Not confirmed yet ({}). I will message you when it is
+⏳ Hozircha KUTING, tasdiq yo'q ({}). Kelsa, alohida xabar beraman | ⏳ Пока ЖДИТЕ, подтверждения нет ({}). Когда появится, сообщу отдельно | ⏳ WAIT for now, not confirmed ({}). I will message you when it is
 ✅ <b>Kirish tasdiqlandi</b> | ✅ <b>Вход подтверждён</b> | ✅ <b>Entry confirmed</b>
 Bugungi sham yopilguncha o'zgarishi mumkin. Sababi: | До закрытия сегодняшней свечи может измениться. Почему: | It can change before today's candle closes. Why:
 Qaysi kompaniya? | Какая компания? | Which company?
@@ -112,7 +124,7 @@ Qaysi kompaniya? | Какая компания? | Which company?
 📡 Bot hisobi | 📡 Расчёт бота | 📡 Bot's numbers
 : nega shunday?</b> | : почему так?</b> | : why?</b>
 <b>{} strategiyasi shartlari: {}</b> | <b>Условия стратегии {}: {}</b> | <b>{} strategy conditions: {}</b>
-<b>Qaytish tasdig'i</b> (3 tadan 2 tasi kerak) | <b>Подтверждение разворота</b> (нужно 2 из 3) | <b>Reversal confirmation</b> (2 of 3 needed)
+<b>Qaytish tasdig'i</b> (hajm va yana kamida bittasi kerak) | <b>Подтверждение разворота</b> (нужен объём и ещё хотя бы один) | <b>Reversal confirmation</b> (volume and at least one more needed)
 : savdodan keyingi qadamlar</b> | : шаги после сделки</b> | : after the trade</b>
 <b>1. Hisob-kitob (T+1)</b> | <b>1. Расчёты (T+1)</b> | <b>1. Settlement (T+1)</b>
 {} kuni qilingan bitim {} kuni yakunlanadi. | Сделка от {} завершится {}. | A trade made on {} settles on {}.
@@ -607,7 +619,7 @@ Signallar: kirish, TP1 va sababi | Сигналы: вход, TP1 и причин
 Hisoblangan vaqti: {}. Har birja kuni 18:00 da yangilanadi. | Рассчитано: {}. Обновляется каждый торговый день в 18:00. | Calculated: {}. Updated every trading day at 18:00.
 Bo'limni tanlang yoki kompaniyani so'rang: | Выберите раздел или спросите о компании: | Pick a section or ask about a company:
 Hozir bu bo'limda aksiya yo'q. | Сейчас в этом разделе акций нет. | No stocks in this section right now.
-Kuchlisi oldinda. Sababini ko'rish uchun tickerni bosing. | Сильные первыми. Нажмите тикер, чтобы увидеть причину. | Strongest first. Tap a ticker to see the reason.
+Sababini ko'rish uchun tickerni bosing. | Нажмите тикер, чтобы увидеть причину. | Tap a ticker to see the reason.
 📡 Bo'limlar | 📡 Разделы | 📡 Sections
 📈 To'liq tahlil | 📈 Полный анализ | 📈 Full analysis
 Signallar hisoblanyapti, tayyor bo'lgach xabar beraman. | Сигналы рассчитываются, сообщу, когда будет готово. | Signals are being calculated, I will message you when ready.
@@ -622,7 +634,7 @@ Signallar hisoblanyapti, tayyor bo'lgach xabar beraman. | Сигналы рас�
 ⏳ <b>KUTING</b> | ⏳ <b>ЖДИТЕ</b> | ⏳ <b>WAIT</b>
 ⚪️ <b>REJA BEKOR</b> | ⚪️ <b>ПЛАН ОТМЕНЁН</b> | ⚪️ <b>PLAN CANCELLED</b>
 ⚪️ <b>HOZIR SIGNAL YO'Q</b> | ⚪️ <b>СЕЙЧАС НЕТ СИГНАЛА</b> | ⚪️ <b>NO SIGNAL NOW</b>
-Narx kirish zonasida: {} dan yuqori, {} gacha. | Цена в зоне входа: выше {}, до {}. | The price is in the entry zone: above {}, up to {}.
+Narx kirish zonasida: {} dan yuqori, {} gacha. Undan yuqoriga chiqsa, kutish kerak. | Цена в зоне входа: выше {}, до {}. Если поднимется выше, нужно ждать. | The price is in the entry zone: above {}, up to {}. If it goes higher, wait.
 Narx {} gacha tushsa kiring. Hozir undan {} yuqori. | Входите, если цена опустится до {}. Сейчас она выше на {}. | Enter if the price drops to {}. It is {} above that now.
 Narx stop darajasidan pastga tushgan, keyingi skanerni kuting. | Цена ниже стопа, дождитесь следующего сканера. | The price fell below the stop, wait for the next scan.
 Kirish shartlari to'liq bajarilmagan, sababi pastda. | Условия входа выполнены не полностью, причина ниже. | Entry conditions are not fully met, the reason is below.

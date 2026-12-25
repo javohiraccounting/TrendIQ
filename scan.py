@@ -8,12 +8,12 @@ from html import escape as esc
 from pandas.tseries.holiday import (AbstractHolidayCalendar, GoodFriday, Holiday, USLaborDay, USMartinLutherKingJr,
                                     USMemorialDay, USPresidentsDay, USThanksgivingDay, USFederalHolidayCalendar, nearest_workday, sunday_to_monday)
 
-from . import data, gates, halal
+from . import data, gates, halal, taymfreym, technical
 from .model import Company
 from .report import usd
 
 LISTS = (1, 2)
-NEAR, ZONE, MIN_RR = 1.03, 1.005, 1.5
+NEAR, MIN_RR = 1.03, technical.MIN_RR
 MAX_AGE, DAILY_REFRESH, TOP, LEAST = 7, 120, 10, 4
 FUND = "fond"
 HALAL = {halal.OK: "☪️ AAOIFI: dastlab mos", halal.CHECK: "☪️ AAOIFI: tekshirish kerak", halal.NO: "☪️ AAOIFI: mos emas"}
@@ -48,10 +48,10 @@ def rejected(a: gates.Analysis) -> bool:
 
 
 def armed(a: gates.Analysis) -> bool:
-    """Kirish xabari beriladigan reja: sifati tekshirilgan va o'tgan, trend qizil emas, foyda/risk yetarli."""
+    """Kirish xabari beriladigan reja: sifati tekshirilgan va o'tgan, trend pastga emas, foyda/risk yetarli."""
     p, c = a.tech and a.tech["plan"], a.company
     known = a.gate("health").status != gates.NA or c.is_financial or c.source == FUND
-    return bool(p and known and not rejected(a) and a.gate("tech").status != gates.BAD and p["rr"] >= MIN_RR)
+    return bool(p and known and not rejected(a) and a.gate("tech").status != gates.BAD and p["rr"] >= MIN_RR and not taymfreym.falling(c.history))
 
 
 def entry_state(a: gates.Analysis) -> str:
@@ -105,11 +105,21 @@ def mood(vix: float | None) -> str:
 
 
 def in_zone(price: float, entry: float, stop: float) -> bool:
-    return stop < price <= entry * ZONE
+    """Qat'iy: kirish narxidan yuqorida har doim kutiladi."""
+    return stop < price <= entry
 
 
-def levels(p: dict) -> str:
-    return f"Kirish {usd(p['entry'])} · Stop {usd(p['stop'])} · TP1 {usd(p['tp1'])} · TP2 {usd(p['tp2'])} · f/r {p['rr']:.1f}"
+def reward(p: dict, price: float) -> float:
+    """Foyda/risk: narx zonada bo'lsa hozirgi narxdan, aks holda kirish narxidan."""
+    return technical.ratio(price if in_zone(price, p["entry"], p["stop"]) else p["entry"], p)
+
+
+def short_day(day: str) -> bool:
+    return close_time(dt.date.fromisoformat(day)) < dt.time(16)
+
+
+def levels(p: dict, price: float | None = None) -> str:
+    return f"Kirish {usd(p['entry'])} · Stop {usd(p['stop'])} · TP1 {usd(p['tp1'])} · TP2 {usd(p['tp2'])} · f/r {p['rr'] if price is None else reward(p, price):.1f}"
 
 
 def stale(saved: dict[str, tuple[str, Company]], tickers: list[str], today: dt.date) -> list[str]:
@@ -167,7 +177,7 @@ def digest(found: list[tuple[gates.Analysis, str | None]], failed: list[str], da
         medal = ("🥇", "🥈", "🥉")[i] if i < 3 else "🟢" if entry_state(a) == "buy" else "🟡"
         L += ["", f"{medal} <b>{c.ticker}</b> {usd(c.price)}{new}"]
         if p:
-            L.append(levels(p))
+            L.append(levels(p, c.price))
         x = (cards or {}).get(c.ticker)
         if x:
             L.append(state_line(x))
@@ -196,15 +206,16 @@ def sign(conf: dict) -> str:
     seen = [n for n, ok in conf["items"] if ok]
     if conf["ok"]:
         return "✅ Tasdiq bor: " + ", ".join(seen)
-    return f"⏳ Tasdiq hali yo'q ({len(seen)}/3). Kelsa, alohida xabar beraman"
+    return f"⏳ Hozircha KUTING, tasdiq yo'q ({len(seen)}/3). Kelsa, alohida xabar beraman"
 
 
 def alert(hits: list[tuple[dict, float]], why: dict[str, list[str]] | None = None, conf: dict[str, dict] | None = None) -> str:
     """Bir vaqtda tushgan signallar bitta xabarda, kuchlisi oldinda. conf: taymfreym.confirm natijalari."""
-    hits.sort(key=lambda x: (-x[0]["green"], -x[0]["rr"]))
-    L = ["🟢 <b>Narx kirish zonasiga tushdi</b>"]
+    hits.sort(key=lambda x: (-x[0]["green"], -reward(*x)))
+    yes = any((conf or {}).get(r["ticker"], {}).get("ok") for r, _ in hits)
+    L = [("🟢" if yes else "🔵") + " <b>Narx kirish zonasiga tushdi</b>"]
     for r, p in hits[:TOP]:
-        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}", levels(r), *([sign(conf[r["ticker"]])] if conf and r["ticker"] in conf else []), esc(r["note"])] + [f"✅ {esc(x)}" for x in (why or {}).get(r["ticker"], [])[:3]]
+        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}", levels(r, p), *([sign(conf[r["ticker"]])] if conf and r["ticker"] in conf else []), esc(r["note"])] + [f"✅ {esc(x)}" for x in (why or {}).get(r["ticker"], [])[:3]]
     if hits[TOP:]:
         L += ["", "<b>Yana:</b>"] + [f"{r['ticker']} kirish {usd(r['entry'])}, stop {usd(r['stop'])}, TP1 {usd(r['tp1'])}" for r, _ in hits[TOP:]]
     r = hits[0][0]

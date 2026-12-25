@@ -136,7 +136,7 @@ async def why(update: Update, ctx: A.Ctx, t: str) -> None:
         y = x["strat"]
         L += ["", f"<b>{y['name']} strategiyasi shartlari: {y['met']}/{y['of']}</b>"] + [f"{'✅' if ok else '▫️'} {n}" for n, ok in y["items"]]
     if x.get("conf"):
-        L += ["", "<b>Qaytish tasdig'i</b> (3 tadan 2 tasi kerak)"] + [f"{'✅' if ok else '▫️'} {n}" for n, ok in x["conf"]["items"]]
+        L += ["", "<b>Qaytish tasdig'i</b> (hajm va yana kamida bittasi kerak)"] + [f"{'✅' if ok else '▫️'} {n}" for n, ok in x["conf"]["items"]]
     await A.say(update, "\n".join(L))
     await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
     told = await ai.ask(f"Yangi boshlagan investorga {t} bo'yicha botning quyidagi xulosasi nega shunday chiqqanini 5-7 gapda oddiy tilda tushuntir. "
@@ -250,9 +250,10 @@ async def late_confirm(ctx: A.Ctx, watched: set[str]) -> None:
         return
     L = ["✅ <b>Kirish tasdiqlandi</b>"]
     for t, c in done.items():
-        L += ["", f"<b>{t}</b> hozir {usd(c['price'])}", scan.levels(rows[t]), scan.sign(c)]
+        L += ["", f"<b>{t}</b> hozir {usd(c['price'])}", scan.levels(rows[t], c["price"]), scan.sign(c)]
         s.run("UPDATE signals SET told=1 WHERE ticker=?", t)
     await A.tell(ctx.bot, s, "\n".join(L + ["", "Bugungi sham yopilguncha o'zgarishi mumkin. Sababi: /signal " + next(iter(done))]))
+    await channel_alert(ctx.bot, s, [(rows[t], c["price"]) for t, c in done.items()], {t: signallar.load(s, t) for t in done}, done)
 
 
 # ---------- kanal: avtomatik ----------
@@ -297,7 +298,7 @@ def public(x: dict, price: float, conf: dict | None) -> list[str]:
     where = {signallar.ZONE: "zonada, qaytish tasdig'i bor", signallar.CONF: "zonada, qaytish tasdig'i kutilmoqda"}.get(state, "zonaga yaqin, kutamiz")
     L = [f"<b>{x['t']}</b> · {esc(x['n'])}", f"Narx {usd(price)}: {where}", f"Kirish zonasi: {usd(p.get('low') or p['entry'])} - {usd(p['entry'])}",
          f"Stop: {usd(p['stop'])} ({p['stop'] / p['entry'] - 1:+.1%})",
-         f"TP1: {usd(p['tp1'])} ({p['tp1'] / p['entry'] - 1:+.1%}) · TP2: {usd(p['tp2'])} ({p['tp2'] / p['entry'] - 1:+.1%})"]
+         f"TP1: {usd(p['tp1'])} ({p['tp1'] / p['entry'] - 1:+.1%}) · TP2: {usd(p['tp2'])} ({p['tp2'] / p['entry'] - 1:+.1%})", f"Foyda/risk: {scan.reward(p, price):.1f}"]
     L += [f"✅ {esc(r)}" for r in x["pro"][:2]] + [f"⚠️ {esc(r.split(': adolatli')[0])}" for r in x["con"][:1]]
     return L + ([f"☪️ AAOIFI saralashi: {report.HALAL[x['halal']]}"] if x["halal"] else [])
 
@@ -332,14 +333,14 @@ async def channel_daily(bot: Bot, s: Store, cards: dict[str, dict], level: float
 
 
 async def channel_alert(bot: Bot, s: Store, hits: list[tuple[dict, float]], cards: dict[str, dict | None], conf: dict[str, dict]) -> None:
-    """Narx kirish zonasiga tushganda, kuniga ko'pi bilan CHANNEL_MAX ta aksiya."""
+    """Narx zonada va qaytish tasdiqlanganda (tasdiqsizi kanalga chiqmaydi), kuniga ko'pi bilan CHANNEL_MAX ta aksiya."""
     today = str(dt.datetime.now(A.TASHKENT).date())
     day, _, n = s.get("chan_count").partition(" ")
     left = CHANNEL_MAX - (int(n) if day == today else 0)
-    rows = [(cards[r["ticker"]], p) for r, p in hits if cards.get(r["ticker"]) and lawful(cards[r["ticker"]])][:max(left, 0)]
+    rows = [(cards[r["ticker"]], p) for r, p in hits if conf.get(r["ticker"], {}).get("ok") and cards.get(r["ticker"]) and lawful(cards[r["ticker"]])][:max(left, 0)]
     if not signals_on(s) or not rows:
         return
-    L, png = ["🟢 <b>Narx kirish zonasiga tushdi</b>"], b""
+    L, png = ["🟢 <b>Narx kirish zonasida, tasdiq bor</b>"], b""
     for x, p in rows:
         L += ["", *public(x, p, conf.get(x["t"]))]
     if len(rows) == 1:

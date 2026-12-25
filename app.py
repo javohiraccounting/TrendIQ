@@ -64,8 +64,8 @@ COMMANDS = [
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"),
 ]
 
-VERSION = 9
-CARDS = "2"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
+VERSION = 10
+CARDS = "3"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
@@ -674,6 +674,8 @@ def signal_home(s: Store, bd: dict) -> tuple[str, Kb]:
         L.append(f"⏳ Yangi kompaniyalar yuklanyapti: {bd['fill'][0]}/{bd['fill'][1]}")
     if not scan.trading_day(dt.datetime.now(NEW_YORK).date()):
         L.append("Bugun birja yopiq: narx zonaga tushgani haqidagi xabarlar birja ochilgach keladi.")
+    if n and not n.get(signallar.ZONE):
+        L += ["", "Hozir tasdiqlangan signal yo'q. Bu odatiy: shartlar qat'iy, signal ko'p kunlarda chiqmaydi. Narx va hajm mos kelganda o'zim xabar beraman."]
     L += ["", "Bo'limni tanlang yoki kompaniyani so'rang: <code>/signal AAPL</code>"]
     lost = [t for t in s.get("no_data").split() if t in s.watchlist()]
     if lost:
@@ -685,7 +687,7 @@ def signal_page(s: Store, st: str, n: int) -> tuple[str, Kb]:
     rows, last = signallar.page(s, st, n)
     L = [f"<b>{signallar.NAMES[st]}</b> ({n + 1}/{last})", ""] + ([signallar.line(x) for x in rows] or ["Hozir bu bo'limda aksiya yo'q."])
     if rows:
-        L += ["", "Kuchlisi oldinda. Sababini ko'rish uchun tickerni bosing."]
+        L += ["", "f/r: foyda/risk. " + ("Kattasi oldinda." if st in (signallar.ZONE, signallar.CONF, signallar.NEAR, signallar.FAR) else "Kuchlisi oldinda."), "Sababini ko'rish uchun tickerni bosing."]
     ts = [Btn(x["t"], callback_data=f"s:t:{x['t']}") for x in rows]
     move = [Btn(tr(t), callback_data=f"s:p:{st}:{i}") for t, i in (("◀️ Oldingi", n - 1), ("Keyingi ▶️", n + 1)) if 0 <= i < last]
     return tr("\n".join(L)), Kb([*[ts[i:i + 4] for i in range(0, len(ts), 4)], move, [Btn(tr("📡 Bo'limlar"), callback_data="s:home")]])
@@ -714,17 +716,20 @@ async def signal_card(update: Update, ctx: Ctx, t: str) -> None:
         try:
             h = (await asyncio.to_thread(data.histories, [t])).get(t)
             if h is not None and len(h) >= 40:
-                live, x["conf"] = float(h["Close"].iloc[-1]), taymfreym.confirm(h)
+                live, x["conf"], x["day"] = float(h["Close"].iloc[-1]), taymfreym.confirm(h), h.index[-1].date().isoformat()
         except Exception as e:
             log.warning("jonli narx %s: %s", t, e)
     else:
         a = await analyse(t)
         x, live, h = signallar.build(a, dt.datetime.now(TASHKENT).date()), a.company.price, a.company.history
     p = x["plan"]
+    now, closed = dt.datetime.now(NEW_YORK), ""
+    if signallar.place(live or x["p"], p, x["armed"], x["avoid"], x["conf"]) in (signallar.ZONE, signallar.CONF) and not market_open(now):
+        closed = f"\n\n{qoshimcha.market_line(now)}\nOchilganda narx hali zonada bo'lsagina kiring."
     png = await asyncio.to_thread(charts.entry, t, h, p) if h is not None and len(h) >= 40 else b""
     if png:
         await update.effective_message.reply_photo(png)
-    await say(update, signallar.card(x, live) + (f"\n\nNechta olish: <code>/hajm {t} {p['entry']:.2f} {p['stop']:.2f}</code>" if p and x["armed"] else ""),
+    await say(update, signallar.card(x, live) + closed + (f"\n\nNechta olish: <code>/hajm {t} {p['entry']:.2f} {p['stop']:.2f}</code>" if p and x["armed"] else ""),
               reply_markup=qoshimcha.card_buttons(t))
 
 
@@ -800,7 +805,7 @@ async def watch_prices(ctx: Ctx) -> None:
         conf = await qoshimcha.confirmed([r["ticker"] for r, _ in hits])
         await tell(ctx.bot, s, scan.alert(hits, {t: x["pro"] for t, x in cards.items() if x}, conf))
         for r, _ in hits:
-            s.run("UPDATE signals SET told=? WHERE ticker=?", 1 if conf.get(r["ticker"], {"ok": True})["ok"] else 2, r["ticker"])
+            s.run("UPDATE signals SET told=? WHERE ticker=?", 1 if conf.get(r["ticker"], {"ok": False})["ok"] else 2, r["ticker"])
         await qoshimcha.channel_alert(ctx.bot, s, hits, cards, conf)
     for r in alerts:
         p = prices.get(r["ticker"])
@@ -1486,11 +1491,11 @@ async def setup(app: Application) -> None:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
-        if uid and not s.get(f"menu3:{uid}"):
+        if uid and not s.get(f"menu4:{uid}"):
             try:
                 lang = lang_of(s, uid)
                 await app.bot.send_message(uid, tr(f"✅ Bot yangilandi ({VERSION}-versiya). Signallar bir necha daqiqada tayyor bo'ladi.", lang), reply_markup=tugma.keyboard(lang))
-                s.set(f"menu3:{uid}", 1)
+                s.set(f"menu4:{uid}", 1)
             except TelegramError as e:
                 log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)

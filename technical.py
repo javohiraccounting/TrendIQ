@@ -53,6 +53,26 @@ def distinct(xs: list[float], gap: float) -> list[float]:
     return out
 
 
+MIN_RR = 1.5
+
+
+def ratio(price: float, p: dict) -> float:
+    """Shu narxdan kirilsa, foyda/risk."""
+    return (p["tp1"] - price) / (price - p["stop"]) if price > p["stop"] else 0.0
+
+
+def scheme(p: float, a: float, s: float, res: list[float], floor: float) -> dict:
+    """Kirish rejasi. p: narx, a: ATR, s: qo'llab-quvvatlash, res: qarshiliklar, floor: oxirgi 10 kunning eng past narxi.
+    Stop tayanchdan ham, oxirgi tubdan ham past. Zonaning yuqori chegarasida ham foyda/risk 1.5 dan kam bo'lmaydi."""
+    top, stop = s + 0.25 * a, min(s - a, floor - 0.25 * a)
+    goals = [x for x in res if x - top >= 1.25 * a] or [top + 2.5 * a]
+    limit = (goals[0] + MIN_RR * stop) / (1 + MIN_RR)
+    entry = limit if s <= limit < top else top
+    out = {"low": s, "entry": entry, "stop": stop, "tp1": goals[0],
+           "tp2": next((x for x in goals if x > goals[0] * 1.02), max(entry + 3 * (entry - stop), goals[0] + entry - stop)), "wait": p > entry + 0.5 * a}
+    return out | {"rr": ratio(min(p, entry), out)}
+
+
 def analyse(h: pd.DataFrame | None) -> dict | None:
     if h is None or len(h) < 40:
         return None
@@ -71,11 +91,5 @@ def analyse(h: pd.DataFrame | None) -> dict | None:
         "support": sup[:3], "resistance": res[:3], "bars": len(h), "plan": None,
     }
     if sup:
-        s = sup[0]
-        entry, stop = min(s + 0.25 * a, p), s - a
-        risk = entry - stop
-        goals = [x for x in res if x - entry >= risk] or [entry + 2 * risk]
-        tp2 = next((x for x in goals if x > goals[0] * 1.02), max(entry + 3 * risk, goals[0] + risk))
-        out["plan"] = {"low": s, "entry": entry, "stop": stop, "tp1": goals[0], "tp2": tp2,
-                       "rr": (goals[0] - entry) / risk, "wait": p > entry + 0.5 * a}
+        out["plan"] = scheme(p, a, sup[0], res, float(h["Low"].tail(10).min()))
     return out
