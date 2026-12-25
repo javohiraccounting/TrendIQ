@@ -35,7 +35,7 @@ if not __package__:     # "python app.py" deb, fayllar papkasiz yuklangan holda 
     main()
     sys.exit()
 
-from . import ai, calc, charts, darslik, data, gates, ibkr, miniapp, news, report, scan, webdata
+from . import ai, calc, charts, darslik, data, gates, ibkr, miniapp, news, report, royxat as royxat524, scan, signallar, taymfreym, webdata
 from .lessons import LESSONS
 from .model import Company
 from .report import usd
@@ -52,7 +52,8 @@ Ctx = ContextTypes.DEFAULT_TYPE
 
 COMMANDS = [
     ("ilova", "Ilovani ochish"),
-    ("tahlil", "Aksiyaning to'liq tahlili"), ("qiymat", "O'z farazingiz bilan DCF"),
+    ("signal", "Signallar: kirish, TP1 va sababi"),
+    ("texnik", "4 taymfreymli texnik tahlil"), ("tahlil", "Aksiyaning to'liq tahlili"), ("qiymat", "O'z farazingiz bilan DCF"),
     ("hisobot", "AI: 3000+ so'zli hisobot"), ("ai", "AI ga savol"),
     ("royxat", "Kuzatuv ro'yxati"), ("qosh", "Ro'yxatga qo'shish"), ("ochir", "Ro'yxatdan o'chirish"),
     ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("ogoh", "Narx ogohlantirishlari"),
@@ -63,8 +64,12 @@ COMMANDS = [
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"),
 ]
 
+CARDS = "2"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
+
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
+/signal TEVA: kirish, stop, TP1 va nima uchun · /signal: hamma kompaniyalar
+/texnik TEVA: 4 taymfreymli texnik tahlil
 /qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy)
 /hisobot TEVA: AI bilan 3000+ so'zli tahlil (Gemini kaliti kerak)
 /ai savolingiz
@@ -103,7 +108,7 @@ Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman.
 /ruxsat: boshqa akkauntingizga ruxsat berish
 /til: tilni almashtirish
 
-Ticker yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz."""
+Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Grafik skrinshotini yuborsangiz, AI o'qib beradi. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz."""
 
 
 OWNED = "{} IBKR hisobingizdan keladi: sotib olsangiz yoki sotsangiz, bot o'zi yangilaydi. Stop va TP qo'yish: /stop"
@@ -343,12 +348,17 @@ def buttons(t: str) -> Kb:
 
 
 async def do_analysis(update: Update, ctx: Ctx, ticker: str) -> None:
+    ticker = await qoshimcha.resolve(update, ctx, ticker)
+    if not ticker:
+        return
     m = update.effective_message
     await ctx.bot.send_chat_action(m.chat_id, ChatAction.TYPING)
     a = await analyse(ticker)
     png = await asyncio.to_thread(charts.render, a)
     if png:
         await m.reply_photo(png)
+    await say(update, signallar.card(signallar.build(a, dt.datetime.now(TASHKENT).date()), a.company.price),
+              reply_markup=qoshimcha.card_buttons(a.company.ticker, full=False))
     await say(update, report.summary(a), reply_markup=buttons(a.company.ticker))
 
 
@@ -382,7 +392,10 @@ async def plain(update: Update, ctx: Ctx) -> None:
         ctx.args = [text]
         await kanal(update, ctx)
         return
-    if len(text.split()) == 1 and len(text) <= 9:
+    name = qoshimcha.company_in(store(ctx), text)
+    if name:
+        await do_analysis(update, ctx, name)
+    elif len(text.split()) == 1 and len(text) <= 9:
         await do_analysis(update, ctx, text)
     else:       # erkin yozilgan gap AI ga savol
         ctx.args = text.split()
@@ -428,7 +441,8 @@ async def ai_cmd(update: Update, ctx: Ctx) -> None:
     if not ctx.args:
         raise ValueError
     await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
-    ans = await ai.ask(" ".join(ctx.args))
+    q = " ".join(ctx.args)
+    ans = await ai.ask(q + qoshimcha.context(store(ctx), q))
     await say(update, esc(ans), raw=True)
 
 
@@ -448,6 +462,8 @@ async def on_button(update: Update, ctx: Ctx) -> None:
     elif kind == "a":
         act, _, uid = rest.partition(":")
         await answer_access(update, ctx, act, uid)
+    elif kind == "s":
+        await signal_press(update, ctx, rest)
     elif kind == "d":
         await lesson_button(update, ctx, rest)
     elif kind == "m":
@@ -531,6 +547,7 @@ async def run_scan(bot: Bot, bd: dict) -> None:
         await tell(bot, s, "Skaner allaqachon ishlayapti, natijasini kuting.")
         return
     async with lock:
+        cards: dict[str, dict] = {}
         now, tickers = dt.datetime.now(TASHKENT), s.watchlist()
         today = now.date()
         await refresh(bd, [t for t in tickers if t not in s.companies()], today.isoformat())
@@ -544,10 +561,16 @@ async def run_scan(bot: Bot, bd: dict) -> None:
             keep = ("t", "n", "p", "chg", "score", "gates", "state", "earn", "plan")
             rows = [{k: x[k] for k in keep} | {"hist": x["hist"][-30:], "halal": x["halal"]["st"], "green": scan.green(a), "armed": scan.armed(a)}
                     for a, x in ((a, webdata.row(a)) for a in done)]
+            cards = {x["t"]: x for x in await asyncio.to_thread(lambda: [signallar.build(a, today) for a in done])}
+            signallar.save(s, list(cards.values()))
+            s.set("cards_v", CARDS)
+            s.set("no_data", " ".join(failed))
             s.set("web_rows", json.dumps({"at": time.time(), "rows": rows}, ensure_ascii=False))
-        await tell(bot, s, scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST)))))
+        vix = await qoshimcha.vix()
+        await tell(bot, s, scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST))), vix, cards))
         if found and now.hour >= 18:        # ertalabki qo'lda tekshiruv kechki skanerni bekor qilmasin
             s.set("scanned", today.isoformat())
+            await qoshimcha.channel_daily(bot, s, cards, vix, today)
         await refresh(bd, scan.stale(saved, tickers, today), today.isoformat())     # ertangi skaner uchun
 
 
@@ -567,6 +590,85 @@ async def skaner(update: Update, ctx: Ctx) -> None:
         return
     await say(update, f"{len(w)} ta aksiya tekshirilyapti, odatda 1-3 daqiqa ketadi. Yangi qo'shilganlariga uzoqroq.")
     await run_scan(ctx.bot, ctx.bot_data)
+
+
+# ---------- signallar ----------
+def signal_home(s: Store) -> tuple[str, Kb]:
+    n = signallar.counts(s)
+    at = json.loads(s.get("web_rows", "{}")).get("at")
+    L = [f"📡 <b>Signallar: {sum(n.values())} ta kompaniya</b>", qoshimcha.market_line(dt.datetime.now(NEW_YORK))]
+    if at:
+        L.append(f"Hisoblangan vaqti: {dt.datetime.fromtimestamp(at, TASHKENT):%d.%m %H:%M}. Har birja kuni 18:00 da yangilanadi.")
+    L += ["", "Bo'limni tanlang yoki kompaniyani so'rang: <code>/signal AAPL</code>"]
+    lost = [t for t in s.get("no_data").split() if t in s.watchlist()]
+    if lost:
+        L += ["", "Ma'lumot yo'q yoki savdosi to'xtagan: " + ", ".join(lost[:30])]
+    return tr("\n".join(L)), Kb([[Btn(f"{tr(name)} ({n.get(k, 0)})", callback_data=f"s:p:{k}:0")] for k, name in signallar.NAMES.items()])
+
+
+def signal_page(s: Store, st: str, n: int) -> tuple[str, Kb]:
+    rows, last = signallar.page(s, st, n)
+    L = [f"<b>{signallar.NAMES[st]}</b> ({n + 1}/{last})", ""] + ([signallar.line(x) for x in rows] or ["Hozir bu bo'limda aksiya yo'q."])
+    if rows:
+        L += ["", "Kuchlisi oldinda. Sababini ko'rish uchun tickerni bosing."]
+    ts = [Btn(x["t"], callback_data=f"s:t:{x['t']}") for x in rows]
+    move = [Btn(tr(t), callback_data=f"s:p:{st}:{i}") for t, i in (("◀️ Oldingi", n - 1), ("Keyingi ▶️", n + 1)) if 0 <= i < last]
+    return tr("\n".join(L)), Kb([*[ts[i:i + 4] for i in range(0, len(ts), 4)], move, [Btn(tr("📡 Bo'limlar"), callback_data="s:home")]])
+
+
+async def signal(update: Update, ctx: Ctx) -> None:
+    s = store(ctx)
+    if ctx.args:
+        await signal_card(update, ctx, data.norm(ctx.args[0]))
+    elif signallar.counts(s):
+        text, kb = signal_home(s)
+        await say(update, text, raw=True, reply_markup=kb)
+    elif ctx.bot_data["scan_lock"].locked():
+        await say(update, "Signallar hisoblanyapti, tayyor bo'lgach xabar beraman.")
+    else:
+        await skaner(update, ctx)
+
+
+async def signal_card(update: Update, ctx: Ctx, t: str) -> None:
+    """Saqlangan karta jonli narx bilan. Karta bo'lmasa, tahlil qilib tuzadi."""
+    x, live, h = signallar.load(store(ctx), t), None, None
+    if x:
+        try:
+            h = (await asyncio.to_thread(data.histories, [t])).get(t)
+            if h is not None and len(h) >= 40:
+                live, x["conf"] = float(h["Close"].iloc[-1]), taymfreym.confirm(h)
+        except Exception as e:
+            log.warning("jonli narx %s: %s", t, e)
+    else:
+        a = await analyse(t)
+        x, live, h = signallar.build(a, dt.datetime.now(TASHKENT).date()), a.company.price, a.company.history
+    p = x["plan"]
+    png = await asyncio.to_thread(charts.entry, t, h, p) if h is not None and len(h) >= 40 else b""
+    if png:
+        await update.effective_message.reply_photo(png)
+    await say(update, signallar.card(x, live) + (f"\n\nNechta olish: <code>/hajm {t} {p['entry']:.2f} {p['stop']:.2f}</code>" if p and x["armed"] else ""),
+              reply_markup=qoshimcha.card_buttons(t))
+
+
+async def signal_press(update: Update, ctx: Ctx, what: str) -> None:
+    act, _, x = what.partition(":")
+    if act == "t":
+        await signal_card(update, ctx, x)
+        return
+    st, _, n = x.partition(":")
+    text, kb = signal_home(store(ctx)) if act == "home" else signal_page(store(ctx), st, int(n))
+    try:
+        await update.callback_query.edit_message_text(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=kb)
+    except BadRequest as e:
+        if "not modified" not in str(e).lower():
+            raise
+
+
+async def first_cards(ctx: Ctx) -> None:
+    """Yangilanishdan keyin signallar hali yo'q yoki eski ko'rinishda bo'lsa, 18:00 ni kutmasdan bir marta hisoblaydi."""
+    s = store(ctx)
+    if s.get("owner") and s.watchlist() and s.get("cards_v") != CARDS and not ctx.bot_data["scan_lock"].locked():
+        await run_scan(ctx.bot, ctx.bot_data)
 
 
 # ---------- ogohlantirish ----------
@@ -589,7 +691,7 @@ async def ogoh(update: Update, ctx: Ctx) -> None:
 
 def market_open(now: dt.datetime) -> bool:
     n = now.astimezone(NEW_YORK)
-    return scan.trading_day(n.date()) and dt.time(9, 30) <= n.time() <= dt.time(16, 5)
+    return scan.trading_day(n.date()) and dt.time(9, 30) <= n.time() <= scan.close_time(n.date()).replace(minute=5)
 
 
 async def watch_prices(ctx: Ctx) -> None:
@@ -601,6 +703,7 @@ async def watch_prices(ctx: Ctx) -> None:
     watched = set(s.watchlist())
     plans = [dict(r) for r in s.run("SELECT * FROM signals WHERE armed=1 AND told=0 AND green>=?", int(s.get("least", str(scan.LEAST))))
              if r["ticker"] in watched]
+    await qoshimcha.late_confirm(ctx, watched)
     seen = ctx.bot_data["seen"]
     need = ({r["ticker"] for r in alerts} | {p["ticker"] for p in pos if p["stop"] or p["tp"]}
             | set(scan.due(plans, seen, time.monotonic())))
@@ -611,9 +714,12 @@ async def watch_prices(ctx: Ctx) -> None:
     hits = [(r, prices[r["ticker"]]) for r in plans
             if r["ticker"] in prices and scan.in_zone(prices[r["ticker"]], r["entry"], r["stop"])]
     if hits:
-        await tell(ctx.bot, s, scan.alert(hits))
+        cards = {r["ticker"]: signallar.load(s, r["ticker"]) for r, _ in hits}
+        conf = await qoshimcha.confirmed([r["ticker"] for r, _ in hits])
+        await tell(ctx.bot, s, scan.alert(hits, {t: x["pro"] for t, x in cards.items() if x}, conf))
         for r, _ in hits:
-            s.run("UPDATE signals SET told=1 WHERE ticker=?", r["ticker"])
+            s.run("UPDATE signals SET told=? WHERE ticker=?", 1 if conf.get(r["ticker"], {"ok": True})["ok"] else 2, r["ticker"])
+        await qoshimcha.channel_alert(ctx.bot, s, hits, cards, conf)
     for r in alerts:
         p = prices.get(r["ticker"])
         if p is not None and (p >= r["level"] if r["up"] else p <= r["level"]):
@@ -696,26 +802,35 @@ async def get_pack(bd: dict) -> news.Pack:
     async with bd["news_lock"]:
         at, p = bd.get("pack") or (0.0, None)
         if p is None or time.monotonic() - at > 1200:
-            p = await news.gather(mine(bd["store"]), dt.datetime.now(dt.timezone.utc))
+            p = await news.gather(mine(bd["store"]), dt.datetime.now(dt.timezone.utc), qoshimcha.firms(bd["store"]))
             if not p.error:
                 bd["pack"] = (time.monotonic(), p)
         return p
 
 
+NOTHING = "Bugungi xabarlarda kanal qoidasiga mos (AAOIFI bo'yicha dastlab mos kompaniyalar yoki umumiy bozor) mavzu topilmadi"
+
+
 async def send_post(bot: Bot, s: Store, chat: str, p: news.Pack, auto: bool = False) -> None:
     """Qoralama yuboradi. auto: kanalga o'zi chiqaradi, manbada yo'q raqam bo'lsa esa tasdiq kutadi."""
     day = dt.datetime.now(TASHKENT).date()
-    if not p.text:
-        await bot.send_message(chat, tr("Post tayyorlanmadi. " + p.error, lang_of(s, chat)))
+    if not p.text or not p.text["bandlar"]:
+        await bot.send_message(chat, tr("Post tayyorlanmadi. " + (p.error or NOTHING), lang_of(s, chat)))
         return
     text, doubt = news.post(p, day)
+    if auto and (doubt or p.stray):     # manbada yo'q raqam yoki mos bo'lmagan kompaniya chiqsa, bir marta qayta yozdiriladi
+        again = replace(p, text=None, error="", stray=[])
+        await news.write(again, day)
+        if again.text and again.text["bandlar"]:
+            p, (text, doubt) = again, news.post(again, day)
     png = await asyncio.to_thread(charts.card, p.market, day) if p.market else None
     key, message = await offer(bot, s, chat, text, png, again=True)
-    if auto and not doubt:
+    if auto and not doubt and not p.stray:
         await bot.send_message(chat, tr(await release(bot, s, key, chat, message) + "\nAvtomatik rejimni o'chirish: /kanal tasdiq", lang_of(s, chat)),
                                parse_mode=ParseMode.HTML)
         return
     await bot.send_message(chat, tr(("⚠️ Manbada topilmagan raqamlar, tekshiring: " + ", ".join(doubt) + "\n\n" if doubt else "")
+                           + (f"⚠️ AAOIFI bo'yicha dastlab mos deb topilmagan kompaniya bor: {', '.join(p.stray)}. Shuning uchun kanalga o'zi chiqmadi.\n\n" if p.stray else "")
                            + "Post sarlavhalar asosida yozildi, chiqarishdan oldin havolalarni ko'rib chiqing. "
                              "Matnni o'zgartirish uchun postga javob (reply) qilib yangi matnni yuboring.", lang_of(s, chat)))
 
@@ -754,9 +869,12 @@ async def yangiliklar(update: Update, ctx: Ctx) -> None:
 
 
 def channel_mode(s: Store) -> str:
-    if s.get("auto") == "1":
-        return (f"Rejim: avtomatik. Kunlik post har kuni {s.get('news_time', '08:30')} da kanalga o'zi chiqadi. "
-                "Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq")
+    if qoshimcha.auto(s):
+        on = s.get("chan_signals", "1") == "1"
+        return (f"Rejim: avtomatik. Kunlik post har kuni {s.get('news_time', '08:30')} da kanalga o'zi chiqadi, Fed qarorlari va iqtisodiy ma'lumotlar chiqishi bilan. "
+                "Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq\n"
+                + ("Signallar: birja kunlari 18:00 da eng kuchli 3 tasi va narx kirish zonasiga tushganda, kuniga ko'pi bilan 5 ta. Kanalga faqat AAOIFI bo'yicha dastlab mos aksiyalar chiqadi, botda esa hammasi keladi. Pozitsiya va summalaringiz kanalga chiqmaydi."
+                   if on else "Signallar kanalga chiqmaydi."))
     return "Rejim: tasdiqli. Post faqat siz tugmani bosganda chiqadi. O'zi chiqishi uchun: /kanal avto"
 
 
@@ -790,14 +908,16 @@ async def kanal(update: Update, ctx: Ctx) -> None:
     ctx.user_data.pop("wait", None)
     s.set("channel", chat.id)
     s.set("channel_name", chat.title or name)
-    await say(update, f"✅ {esc(chat.title or name)} ulandi. Sinash: /post\n\n{channel_mode(s)}", reply_markup=channel_buttons(s))
+    s.set("auto", 1)
+    await say(update, f"✅ {esc(chat.title or name)} ulandi. {qoshimcha.first_post(s)}\n\n{channel_mode(s)}", reply_markup=channel_buttons(s))
 
 
 def channel_buttons(s: Store) -> Kb | None:
     if not s.get("channel"):
         return None
-    auto = s.get("auto") == "1"
+    auto, on = qoshimcha.auto(s), s.get("chan_signals", "1") == "1"
     return Kb([[Btn(tr("👆 Tasdiqlab chiqaraman" if auto else "🤖 O'zi chiqsin"), callback_data=f"m:kanal:{'tasdiq' if auto else 'avto'}")],
+               *([[Btn(tr("📡 Signallarni kanalga chiqarmaslik" if on else "📡 Signallarni kanalga chiqarish"), callback_data="m:kansig:")]] if auto else []),
                [Btn(tr("📝 Hozir post tayyorlash"), callback_data="m:post:")]])
 
 
@@ -809,7 +929,8 @@ async def joined(update: Update, ctx: Ctx) -> None:
     if not s.get("channel"):
         s.set("channel", m.chat.id)
         s.set("channel_name", m.chat.title or "Kanal")
-        await ctx.bot.send_message(uid, tr(f"✅ {esc(m.chat.title or 'Kanal')} ulandi. Sinash: /post\n\n{channel_mode(s)}"),
+        s.set("auto", 1)
+        await ctx.bot.send_message(uid, tr(f"✅ {esc(m.chat.title or 'Kanal')} ulandi. {qoshimcha.first_post(s)}\n\n{channel_mode(s)}"),
                                    parse_mode=ParseMode.HTML, reply_markup=channel_buttons(s))
 
 
@@ -824,8 +945,10 @@ async def fed_watch(ctx: Ctx) -> None:
         langs = {"uz"} | {lang_of(s, u) for u in (owner, *members(s))}
         out = {lang: await news.fed_post(i, lang) for lang in sorted(langs)}
         ready = out["uz"][1]
-        if ready:           # kanalga yaraydi: egasiga tugma bilan
-            await offer(ctx.bot, s, owner, out["uz"][0])
+        if ready:           # kanalga yaraydi: avtomatik rejimda o'zi chiqadi, aks holda egasi tugmani bosadi
+            key, message = await offer(ctx.bot, s, owner, out["uz"][0])
+            if s.get("channel") and qoshimcha.auto(s):
+                await ctx.bot.send_message(owner, tr(await release(ctx.bot, s, key, owner, message), lang_of(s, owner)), parse_mode=ParseMode.HTML)
         await tell(ctx.bot, s, lambda lang: out[lang][0], skip=owner if ready and lang_of(s, owner) == "uz" else "")
     s.set("fed_seen", items[-1].at.isoformat())
 
@@ -846,6 +969,7 @@ async def data_watch(ctx: Ctx) -> None:
         out = [e for e in await load() or [] if e.key in due and e.actual is not None]
         if out:
             await tell(ctx.bot, s, news.results(out))
+            await qoshimcha.to_channel(ctx.bot, s, news.results(out))
             s.set("told_data", json.dumps((told + [e.key for e in out])[-60:]))
 
 
@@ -857,14 +981,31 @@ async def morning(ctx: Ctx) -> None:
     s.set("news_day", now.date())
     p = await get_pack(ctx.bot_data)
     await tell(ctx.bot, s, lambda lang: news.brief(p, now.date(), lang))
-    if p.text or s.get("channel"):      # post yozilmasa, sababi aytiladi
-        await send_post(ctx.bot, s, s.get("owner"), p, auto=bool(s.get("channel")) and s.get("auto") == "1")
+    if not (s.get("channel") and qoshimcha.auto(s)) and (p.text or s.get("channel")):      # post yozilmasa, sababi aytiladi
+        await send_post(ctx.bot, s, s.get("owner"), p)
+
+
+async def autopost(ctx: Ctx) -> None:
+    """Kunlik post kanalga o'zi chiqadi. AI yoki manba javob bermasa, yarim soatdan keyin qayta uriniladi, sababi bir marta aytiladi."""
+    s, now = store(ctx), dt.datetime.now(TASHKENT)
+    today = str(now.date())
+    if (not s.get("channel") or not qoshimcha.auto(s) or s.get("post_day") == today or not qoshimcha.post_time(s, now)
+            or time.time() - float(s.get("post_try", "0")) < 1800):
+        return
+    s.set("post_try", time.time())
+    p = await get_pack(ctx.bot_data)
+    if p.text and p.text["bandlar"]:
+        s.set("post_day", today)
+        await send_post(ctx.bot, s, s.get("owner"), p, auto=True)
+    elif s.get("post_fail") != today:
+        s.set("post_fail", today)
+        await ctx.bot.send_message(s.get("owner"), tr(f"Kanal posti hali tayyor emas: {p.error or NOTHING}. Har 30 daqiqada qayta urinaman.", lang_of(s, s.get("owner"))))
 
 
 async def newsroom(ctx: Ctx) -> None:
     if not store(ctx).get("owner"):
         return
-    for job in (fed_watch, data_watch, morning):
+    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.review):
         try:
             await job(ctx)
         except Exception:       # bittasi ishlamasa, qolganlari to'xtamasin
@@ -1171,7 +1312,8 @@ async def sozlama(update: Update, ctx: Ctx) -> None:
               "Ma'lumot manbai: Yahoo Finance, Fed, CNBC",
               reply_markup=Kb([[Btn(tr("💰 Portfel hajmi"), callback_data="m:kapital:"), Btn(tr("🌐 Til"), callback_data="m:til:")],
                                [Btn(tr("📢 Kanal"), callback_data="m:kanal:"), Btn("🏦 IBKR", callback_data="m:ibkr:")],
-                               [Btn(tr("🔔 Kunlik skaner: yoqish/o'chirish"), callback_data="m:eslatma:")]]))
+                               [Btn(tr("🔔 Kunlik skaner: yoqish/o'chirish"), callback_data="m:eslatma:")],
+                               [Btn(tr("🗓 Haftalik va oylik xulosa: yoqish/o'chirish"), callback_data="m:xulosa:")]]))
 
 
 async def til(update: Update, ctx: Ctx) -> None:
@@ -1262,11 +1404,11 @@ async def setup(app: Application) -> None:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
-        if uid and not s.get(f"menu:{uid}"):
+        if uid and not s.get(f"menu2:{uid}"):
             try:
                 lang = lang_of(s, uid)
                 await app.bot.send_message(uid, tr("✅ Bot yangilandi. Tugmalar endi yozish joyi ostida turadi.", lang), reply_markup=tugma.keyboard(lang))
-                s.set(f"menu:{uid}", 1)
+                s.set(f"menu2:{uid}", 1)
             except TelegramError as e:
                 log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
@@ -1281,18 +1423,21 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
                         scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), ibkr_lock=asyncio.Lock(), pause=1.0, seen={})
     if seed:
         app.bot_data["store"].seed(seed)
+        app.bot_data["store"].add_once("royxat524", royxat524.TICKERS)
     app.add_handler(TypeHandler(Update, guard), group=-1)
-    table = {"start": start, "ai": ai_cmd} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr")}
+    table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr", "texnik")}
     for name, fn in table.items():
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(ChatMemberHandler(joined, ChatMemberHandler.MY_CHAT_MEMBER))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, plain))
+    app.add_handler(MessageHandler(filters.PHOTO & filters.ChatType.PRIVATE, qoshimcha.photo))
     app.add_handler(MessageHandler(filters.Document.ALL & filters.ChatType.PRIVATE, lesson_file))
     app.add_error_handler(errors)
     app.job_queue.run_repeating(watch_prices, interval=180, first=15)
     app.job_queue.run_repeating(newsroom, interval=300, first=30)
     app.job_queue.run_repeating(ibkr_job, interval=900, first=45)
+    app.job_queue.run_once(first_cards, 90)
     app.job_queue.run_daily(daily, dt.time(18, 0, tzinfo=TASHKENT), job_kwargs={"misfire_grace_time": 3600})
     app.job_queue.run_repeating(daily, interval=900, first=20)      # 18:00 da o'chiq bo'lgan bo'lsa
     return app
@@ -1324,7 +1469,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import tugma  # noqa: E402  (tugma shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, tugma  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 
 if __name__ == "__main__":
     main()

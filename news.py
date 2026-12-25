@@ -11,7 +11,7 @@ import logging
 import re
 import time
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from html import escape as esc
 from zoneinfo import ZoneInfo
@@ -83,6 +83,8 @@ class Pack:
     error: str = ""
     calendar_ok: bool = True
     earnings_ok: bool = True
+    firms: dict[str, tuple[str, bool]] = field(default_factory=dict)      # ticker -> (qisqa nomi, AAOIFI bo'yicha dastlab mosmi)
+    stray: list[str] = field(default_factory=list)      # postda qolgan, kanalga mumkin bo'lmagan kompaniyalar
 
 
 # ---------- manbalar ----------
@@ -200,10 +202,12 @@ def market() -> list[tuple[str, float, float]]:
 
 
 # ---------- AI matni ----------
-SCHEMA = {"type": "OBJECT", "required": ["sarlavha", "bandlar", "ahamiyati", "saboq", "tarjima"], "properties": {
+TICKERS = {"type": "ARRAY", "items": {"type": "STRING"}}
+SCHEMA = {"type": "OBJECT", "required": ["sarlavha", "bandlar", "ahamiyati", "saboq", "tickerlar", "tarjima"], "properties": {
+    "tickerlar": TICKERS,
     "sarlavha": {"type": "STRING"}, "ahamiyati": {"type": "STRING"}, "saboq": {"type": "STRING"},
-    "bandlar": {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["matn", "manba"],
-                                           "properties": {"matn": {"type": "STRING"}, "manba": {"type": "INTEGER"}}}},
+    "bandlar": {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["matn", "manba", "tickerlar"],
+                                           "properties": {"matn": {"type": "STRING"}, "manba": {"type": "INTEGER"}, "tickerlar": TICKERS}}},
     "tarjima": {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["matn", "rus", "manba"],
                                            "properties": {"matn": {"type": "STRING"}, "rus": {"type": "STRING"}, "manba": {"type": "INTEGER"}}}}}}
 PROMPT = """Bugun {day}. "Aqlli Investor UZ" Telegram kanali uchun kunlik bozor posti tayyorla.
@@ -213,14 +217,18 @@ Qoidalar:
 - Faqat quyidagi sarlavha, tavsif va raqamlarda bor narsani yoz. Sarlavhadan ortiq tafsilot, sabab yoki raqam qo'shma.
 - Sarlavhani ko'chirma, o'z so'zing bilan ayt. Aniq bo'lmagan xabarni aniqdek yozma ("xabarlarga ko'ra").
 - "Sotib oling", "soting" dema, narx bashorat qilma, foyda va'da qilma.
+- sarlavha, bandlar, ahamiyati va saboqda kompaniya nomini yozma: umumiy bozor, iqtisodiyot, Fed, neft, oltin haqida yoz.
+  Faqat shu kompaniyalar mustasno: {firms}. Boshqa kompaniya haqidagi xabarni band qilma.
 - Emoji, hashtag va havola qo'yma: ularni dastur qo'shadi.
 
 Maydonlar:
 - sarlavha: 8 so'zgacha, kunning asosiy voqeasi.
-- bandlar: 3 ta eng muhim, bir-birini takrorlamaydigan xabar. matn: 1-2 qisqa gap, 140 belgigacha. manba: xabar raqami.
+- bandlar: 5 ta eng muhim, muhimidan boshlab, bir-birini takrorlamaydigan xabar. matn: 1-2 qisqa gap, 140 belgigacha. manba: xabar raqami.
+  tickerlar: shu bandda yoki uning manbasida tilga olingan har bir kompaniyaning AQSH tickeri (bilmasang, nomi), bo'lmasa bo'sh.
 - ahamiyati: oddiy investor uchun bu nimani anglatishi, 1-2 gap, 150 belgigacha.
 - saboq: shu yangiliklarga bog'liq bitta moliyaviy tushunchani 1-2 gapda tushuntir, 150 belgigacha.
-- tarjima: eng muhim 8 ta xabar sarlavhasining mazmuni, muhimidan boshlab. matn: o'zbekcha, rus: ruscha.
+- tickerlar: sarlavha, ahamiyati va saboqda tilga olingan kompaniyalar tickeri, bo'lmasa bo'sh.
+- tarjima (bu qismga kompaniya cheklovi tegishli emas): eng muhim 8 ta xabar sarlavhasining mazmuni, muhimidan boshlab. matn: o'zbekcha, rus: ruscha.
 
 <xabarlar>
 {items}
@@ -263,13 +271,35 @@ def raw(p: Pack) -> tuple[str, str, str]:
             "\n".join(event_line(e, day=True) for e in p.events) or "yo'q")
 
 
+SUFFIX = r"(?:'s|s|(?:lar)?(?:i|si)?(?:ning|ni|ga|da|dan)?)(?!\w)"
+ALIAS = {"Google": "GOOGL", "YouTube": "GOOGL", "Meta": "META", "Facebook": "META", "Instagram": "META", "JPMorgan": "JPM", "Exxon": "XOM", "Amazon": "AMZN"}
+
+
+def named(text: str, firms: dict[str, tuple[str, bool]]) -> set[str]:
+    """Matnda nomi katta harf bilan yozilgan kompaniyalar tickeri. Shubhali moslik ham olinadi: ortiqcha tashlagan yaxshi."""
+    names = [(n, t) for t, (n, _) in firms.items() if len(n) > 1] + [(n, t) for n, t in ALIAS.items() if t in firms]
+    return {t for n, t in names if n.lower() in text.lower()
+            and any(m[0][0].isupper() or m[0][0].isdigit() for m in re.finditer(r"(?<!\w)" + re.escape(n) + SUFFIX, text, re.I))}
+
+
+def purge(p: Pack) -> None:
+    """Kanal qoidasi: postda faqat AAOIFI bo'yicha dastlab mos kompaniyalar bo'ladi. Ro'yxatda yo'q kompaniya mos deb olinmaydi."""
+    t, ok = p.text, {x for x, (_, fine) in p.firms.items() if fine}
+
+    def bad(text: str, tickers: list[str]) -> set[str]:
+        return ({str(x).strip().upper().replace(".", "-") for x in tickers if str(x).strip()} | named(text, p.firms)) - ok
+    t["bandlar"] = [b for b in t["bandlar"] if not bad(f"{b['matn']} {p.items[b['manba'] - 1].title}", b.get("tickerlar") or [])]
+    p.stray = sorted(bad(" ".join([t["sarlavha"], t["ahamiyati"], t["saboq"]]), t.get("tickerlar") or []))
+
+
 async def write(p: Pack, day: dt.date) -> None:
     if not p.items:
         p.error = "Yangilik manbalari javob bermadi, birozdan keyin urinib ko'ring"
         return
     items, prices, events = raw(p)
     try:
-        t = await ai.write(PROMPT.format(day=f"{day:%d.%m.%Y}", items=items, market=prices, events=events), SCHEMA)
+        t = await ai.write(PROMPT.format(day=f"{day:%d.%m.%Y}", items=items, market=prices, events=events,
+                                       firms=", ".join(sorted(p.firms[x][0] for x in named(items, p.firms) if p.firms[x][1])) or "yo'q"), SCHEMA)
     except ai.AIError as e:
         p.error = str(e)
         return
@@ -279,9 +309,10 @@ async def write(p: Pack, day: dt.date) -> None:
         p.error = "AI manbali post yoza olmadi, /post bilan qayta urinib ko'ring"
         return
     p.text = t
+    purge(p)
 
 
-async def gather(mine: set[str], now: dt.datetime) -> Pack:
+async def gather(mine: set[str], now: dt.datetime, firms: dict[str, tuple[str, bool]] | None = None) -> Pack:
     day = now.astimezone(TASHKENT).date()
 
     def from_yahoo() -> tuple:      # ketma-ket: bir vaqtda ko'p so'rovni Yahoo cheklaydi
@@ -291,7 +322,7 @@ async def gather(mine: set[str], now: dt.datetime) -> Pack:
         asyncio.to_thread(from_yahoo), *(feed(u, w) for w, us in FEEDS.items() for u in us))
     flat += [i for part in feeds for i in part]
     p = Pack(choose(flat, now) or choose(flat, now, hours=72), [e for e in events or [] if e.at > now],
-             [r for r in reports or [] if r[0] > now], prices, calendar_ok=events is not None, earnings_ok=reports is not None)
+             [r for r in reports or [] if r[0] > now], prices, calendar_ok=events is not None, earnings_ok=reports is not None, firms=firms or {})
     await write(p, day)
     return p
 

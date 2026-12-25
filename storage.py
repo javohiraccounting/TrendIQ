@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, ticker T
   up INTEGER NOT NULL, note TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS trades(id TEXT PRIMARY KEY, acct INTEGER NOT NULL, ticker TEXT NOT NULL, day TEXT NOT NULL, qty REAL NOT NULL,
   price REAL NOT NULL, fee REAL NOT NULL, pnl REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS cards(ticker TEXT PRIMARY KEY, st TEXT NOT NULL, rank REAL NOT NULL, body TEXT NOT NULL);
 """
 # acct: 0 qo'lda kiritilgan, 1 va 2 IBKR hisoblari; ibkr=1: jurnalga IBKR'dan tushgan
 ADDED = (("positions", "acct"), ("journal", "ibkr"))
@@ -66,9 +67,10 @@ class Store:
         """Yangi rejani yozadi, avvalgi holatni qaytaradi. Reja deyarli o'zgarmasa, xabar takrorlanmaydi."""
         old = self.run("SELECT * FROM signals WHERE ticker=?", t)
         p = plan or {}
+        # told: 0 aytilmagan, 1 aytilgan, 2 aytilgan, lekin tasdig'i hali kelmagan
         same = bool(old and old[0]["told"] and p and old[0]["entry"] and abs(p["entry"] / old[0]["entry"] - 1) < 0.02)
         self.run("INSERT OR REPLACE INTO signals VALUES(?,?,?,?,?,?,?,?,?,?,?)", t, state, p.get("entry"), p.get("stop"),
-                 p.get("tp1"), p.get("tp2"), p.get("rr"), green, int(armed), int(same), note)
+                 p.get("tp1"), p.get("tp2"), p.get("rr"), green, int(armed), old[0]["told"] if same else 0, note)
         return old[0]["state"] if old else None
 
     def save_company(self, c: Company, day: str) -> None:
@@ -86,6 +88,13 @@ class Store:
                 rows = json.loads(gzip.decompress(bodies.read_bytes()))
                 self.db.executemany("INSERT OR IGNORE INTO companies VALUES(?,?,?)", rows)
         self.set("seeded", 1)
+
+    def add_once(self, key: str, tickers: list[str]) -> None:
+        """Tayyor ro'yxatni 1-ro'yxatga bir marta qo'shadi: keyin o'chirilganlari qaytib kelmaydi."""
+        if not self.get(key):
+            with self.db:
+                self.db.executemany("INSERT OR IGNORE INTO lists VALUES(1,?)", [(t,) for t in tickers])
+            self.set(key, 1)
 
     def companies(self) -> dict[str, tuple[str, Company]]:
         return {r["ticker"]: (r["day"], Company(**json.loads(r["body"]))) for r in self.run("SELECT * FROM companies")}

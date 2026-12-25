@@ -10,12 +10,12 @@ from html import escape as esc
 from telegram import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, KeyboardButton, ReplyKeyboardMarkup, Update
 from telegram.error import BadRequest
 
-from . import app as A, data, news, scan
+from . import app as A, data, news, qoshimcha as Q, scan
 from .report import usd
 from .storage import Store
 from .til import LANGS, tr
 
-MENU = [["🤖 TrendIQ AI: savol bering"], ["📈 Tahlil", "🔍 Skaner"], ["⭐ Kuzatuv", "📓 Jurnal"], ["💼 Pozitsiyalar", "⚙️ Sozlama"],
+MENU = [["🤖 TrendIQ AI: savol bering"], ["📡 Signallar"], ["📈 Tahlil", "🔍 Skaner"], ["⭐ Kuzatuv", "📓 Jurnal"], ["💼 Pozitsiyalar", "⚙️ Sozlama"],
         ["📊 Demo savdo", "📅 Taqvim"], ["📚 Darslik", "📰 Yangiliklar"], ["❓ Yordam", "📱 Ilova"]]
 SIZES = (1_000, 10_000, 100_000)
 SHARES = (3, 5, 10)
@@ -50,7 +50,7 @@ async def on_text(update: Update, ctx: A.Ctx, text: str) -> bool:
         ctx.args = text.split()
         await A.ai_cmd(update, ctx)
     elif what == "tahlil":
-        if len(text.split()) > 1:
+        if len(text.split()) > 1 and not Q.company_in(A.store(ctx), text):
             return False
         await A.do_analysis(update, ctx, text)
     elif what == "kapital":
@@ -58,6 +58,11 @@ async def on_text(update: Update, ctx: A.Ctx, text: str) -> bool:
         await set_capital(update, ctx)
     elif what == "demo":
         await demo_pick(update, ctx, text)
+    elif what == "kanal":
+        if len(text.split()) > 1:
+            return False
+        ctx.args = [text]
+        await A.kanal(update, ctx)
     return True
 
 
@@ -79,6 +84,15 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await A.skaner(update, ctx)
     elif act in ("til", "eslatma"):
         await {"til": A.til, "eslatma": A.eslatma}[act](update, ctx)
+    elif act == "kanal":
+        ctx.args = [x] if x in ("avto", "tasdiq") else []
+        await A.kanal(update, ctx)
+    elif act in ("post", "ibkr", "poz"):
+        await {"post": A.post, "ibkr": A.ibkr_cmd, "poz": A.pozitsiyalar}[act](update, ctx)
+    elif act in ("tf", "nega", "keyin"):
+        await {"tf": Q.frames, "nega": Q.why, "keyin": Q.after}[act](update, ctx, x)
+    elif act in ("kansig", "xulosa"):
+        await {"kansig": Q.channel_signals, "xulosa": Q.review_switch}[act](update, ctx)
     elif act == "demo":
         await demo(update, ctx)
     elif act == "buy":
@@ -118,7 +132,7 @@ async def ask_ticker(update: Update, ctx: A.Ctx) -> None:
     s = A.store(ctx)
     expect(ctx, "tahlil")
     ts = list(dict.fromkeys([p["ticker"] for p in s.positions()] + [r["t"] for r in near(s)] + ["AAPL", "NVDA", "MSFT", "AMZN"]))[:8]
-    await A.say(update, "📈 Ticker yozing yoki tanlang:",
+    await A.say(update, "📈 Ticker yoki kompaniya nomini yozing, yoki tanlang:",
                 reply_markup=Kb([[Btn(t, callback_data=f"m:t:{t}") for t in ts[i:i + 4]] for i in range(0, len(ts), 4)]))
 
 
@@ -135,7 +149,7 @@ async def last_scan(update: Update, ctx: A.Ctx) -> None:
         await A.skaner(update, ctx)
         return
     top = near(s)[:10]
-    L = [f"🔍 <b>Oxirgi skaner: {dt.datetime.fromtimestamp(at, A.TASHKENT):%d.%m %H:%M}</b>", ""]
+    L = [f"🔍 <b>Oxirgi skaner: {dt.datetime.fromtimestamp(at, A.TASHKENT):%d.%m %H:%M}</b>", Q.market_line(dt.datetime.now(A.NEW_YORK)), ""]
     L += [f"<b>{r['t']}</b> {usd(r['p'])} · kirish {usd(r['plan']['entry'])} · stop {usd(r['plan']['stop'])} · {r['green']}/7 yashil" for r in top if r["plan"]]
     if not top:
         L.append("Hozir mos kirish yo'q. Kutish ham qaror.")
@@ -271,4 +285,4 @@ async def demo_reset(update: Update, ctx: A.Ctx, x: str) -> None:
 
 
 ACTIONS = dict(zip((b for row in MENU for b in row),
-                   (ask_ai, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, A.dars, A.yangiliklar, A.yordam, A.ilova)))
+                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, A.dars, A.yangiliklar, A.yordam, A.ilova)))

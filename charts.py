@@ -119,6 +119,46 @@ def render(a: Analysis) -> bytes:
     return buf.getvalue()
 
 
+def entry(ticker: str, h, plan: dict | None) -> bytes:
+    """Kunlik shamlar, EMA 20/50/200, kirish zonasi, stop va maqsadlar. Reja bo'lmasa, faqat grafik."""
+    full, h = h["Close"], h.tail(110)
+    fig, (ax, vol) = plt.subplots(2, 1, figsize=(9, 6), dpi=130, facecolor=BG, sharex=True, height_ratios=(5, 1))
+    x, up = range(len(h)), (h["Close"] >= h["Open"]).to_numpy()
+    colors = ["#00906f" if u else "#d6453d" for u in up]
+    low, high = h[["Open", "Close"]].min(axis=1).to_numpy(), h[["Open", "Close"]].max(axis=1).to_numpy()
+    lo, hi = float(h["Low"].min()), float(h["High"].max())
+    ax.vlines(x, h["Low"], low, color=colors, lw=1)
+    ax.vlines(x, high, h["High"], color=colors, lw=1)
+    ax.bar(x, (high - low).clip((hi - lo) / 600), 0.65, low, color=[BG if u else c for u, c in zip(up, colors)], edgecolor=colors, lw=1, zorder=3)
+    for n, col in ((20, "#8a63d2"), (50, S2), (200, S1)):
+        if len(full) >= n:
+            ax.plot(x, full.ewm(span=n, adjust=False).mean().tail(len(h)), color=col, lw=1.6, label=f"EMA {n}")
+    style(ax, f"{ticker}, kunlik grafik, $")
+    if plan:
+        rows = [(plan["tp2"], "TP2"), (plan["tp1"], "TP1"), (plan["entry"], tr("Kirish")), (plan["stop"], "Stop")]
+        lo, hi = min(lo, plan["stop"]), max(hi, plan["tp2"] if plan["tp2"] < hi * 1.25 else plan["tp1"])
+        rows = [r for r in rows if r[0] <= hi * 1.001]
+        ax.axhspan(plan.get("low", plan["entry"]), plan["entry"], color=S3, alpha=0.22, lw=0, label=tr("Kirish zonasi"))
+        for (y, name), ty in zip(rows, spread([r[0] for r in rows], 0.06 * (hi - lo))):
+            ax.axhline(y, color=INK if name != "Stop" else "#d6453d", lw=1, ls=(0, (4, 3)), zorder=2)
+            ax.annotate(f"{name} {y:,.2f}", (1.01, ty), xycoords=("axes fraction", "data"), va="center", fontsize=10)
+    ax.set_ylim(lo - 0.03 * (hi - lo), hi + 0.04 * (hi - lo))
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4, frameon=False, fontsize=10, borderaxespad=0.1)
+    vol.bar(x, h["Volume"], 0.65, color=colors, alpha=0.55)
+    vol.set_yticks([])
+    vol.set_ylabel(tr("Hajm"), fontsize=9)
+    for side in ("top", "right", "left"):
+        vol.spines[side].set_visible(False)
+    vol.tick_params(length=0)
+    ticks = list(range(0, len(h), max(len(h) // 6, 1)))
+    vol.set_xticks(ticks, [f"{h.index[i]:%d.%m}" for i in ticks])
+    fig.tight_layout(h_pad=0.6)
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png")
+    plt.close(fig)
+    return buf.getvalue()
+
+
 def card(market: list[tuple[str, float, float]], day) -> bytes:
     """Kanal posti uchun rasm: bozor bir qarashda, kanal ranglarida (qora va oltin)."""
     gold, up, down, bg, tile = "#d9b35b", "#4cc38a", "#ff7a70", "#0e0f12", "#1a1c21"

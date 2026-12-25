@@ -13,6 +13,151 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+/texnik TEVA: 4 taymfreymli texnik tahlil | /texnik TEVA: технический анализ на 4 таймфреймах | /texnik TEVA: technical analysis on 4 timeframes
+4 taymfreymli texnik tahlil | Технический анализ на 4 таймфреймах | Technical analysis on 4 timeframes
+Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Grafik skrinshotini yuborsangiz, AI o'qib beradi. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz. | Можно просто написать тикер или название компании. Пришлите скриншот графика, и ИИ его прочитает. Бот не выставляет заявки, сделки вы делаете сами в IBKR. | You can also just type a ticker or a company name. Send a chart screenshot and the AI will read it. The bot places no orders; you trade in IBKR yourself.
+Umumiy texnik ball: | Общий технический балл: | Overall technical score:
+🗓 Haftalik | 🗓 Недельный | 🗓 Weekly
+📅 Kunlik | 📅 Дневной | 📅 Daily
+🕓 4 soatlik | 🕓 4-часовой | 🕓 4-hour
+🕐 Soatlik | 🕐 Часовой | 🕐 Hourly
+<b>Xulosa</b> | <b>Итог</b> | <b>Summary</b>
+Narxi kelmadi: | Нет цен: | No prices for:
+ko'tariluvchi, ball {}/100 | восходящий, балл {}/100 | uptrend, score {}/100
+yon tomonga, ball {}/100 | боковой, балл {}/100 | sideways, score {}/100
+tushuvchi, ball {}/100 | нисходящий, балл {}/100 | downtrend, score {}/100
+Hajm (oxirgi 5 sham): o'rtachaning {} qismi | Объём (5 последних свечей): {} от среднего | Volume (last 5 candles): {} of average
+Bollinger siqilgan: keskin harakat yaqin bo'lishi mumkin | Полосы Боллинджера сжаты: возможно резкое движение | Bollinger squeeze: a sharp move may be near
+Shakl: | Фигура: | Pattern:
+Sham: | Свеча: | Candle:
+yutuvchi yashil sham (bullish engulfing) | бычье поглощение | bullish engulfing
+yutuvchi qizil sham (bearish engulfing) | медвежье поглощение | bearish engulfing
+to'la yashil sham (marubozu) | зелёный марубозу | green marubozu
+to'la qizil sham (marubozu) | красный марубозу | red marubozu
+bolg'a (hammer) | молот | hammer
+osilgan odam (hanging man) | повешенный | hanging man
+yashil harami | зелёная харами | green harami
+qizil harami | красная харами | red harami
+doji: xaridor va sotuvchi teng | доджи: покупатели и продавцы равны | doji: buyers and sellers are even
+teskari bosh va yelka ( | перевёрнутая голова и плечи ( | inverse head and shoulders (
+bosh va yelka ( | голова и плечи ( | head and shoulders (
+ikki tub ( | двойное дно ( | double bottom (
+ikki cho'qqi ( | двойная вершина ( | double top (
+tasdiqlangan, {} yorib o'tilgan) | подтверждена, уровень {} пробит) | confirmed, {} broken)
+tasdiqlanmagan, hal qiluvchi daraja {}) | не подтверждена, решающий уровень {}) | not confirmed, key level {})
+tushuvchi pona, falling wedge (yuqori chizig'i {}) | падающий клин (верхняя линия {}) | falling wedge (upper line {})
+ko'tariluvchi pona, rising wedge (pastki chizig'i {}) | восходящий клин (нижняя линия {}) | rising wedge (lower line {})
+Hamma taymfreym ko'tariluvchi: trend kuchli, lekin narx tepada bo'lishi mumkin | Все таймфреймы восходящие: тренд сильный, но цена может быть на вершине | All timeframes are up: a strong trend, but the price may be near a top
+Hamma taymfreym tushuvchi: xaridga shoshilmang | Все таймфреймы нисходящие: не спешите покупать | All timeframes are down: do not rush to buy
+Katta trend yuqoriga, kichigi pastga: bu odatda tuzatish, qo'llab-quvvatlashda kirish izlanadi | Большой тренд вверх, малый вниз: обычно это коррекция, вход ищут у поддержки | Big trend up, small trend down: usually a pullback, look for an entry at support
+Katta trend pastga, kichigi yuqoriga: bu vaqtincha qaytish bo'lishi mumkin | Большой тренд вниз, малый вверх: это может быть временный отскок | Big trend down, small trend up: this may be a temporary bounce
+Taymfreymlar bir tomonni ko'rsatmayapti: aniq trend yo'q | Таймфреймы расходятся: ясного тренда нет | The timeframes disagree: no clear trend
+Kunlik RSI 70 dan yuqori: narx qizigan, tuzatish ehtimoli oshadi | Дневной RSI выше 70: цена перегрета, вероятность коррекции растёт | Daily RSI above 70: overheated, a pullback is more likely
+Kunlik RSI 30 dan past: haddan ortiq sotilgan, lekin o'zi kirish signali emas | Дневной RSI ниже 30: перепроданность, но сама по себе это не сигнал входа | Daily RSI below 30: oversold, but not an entry signal by itself
+Hajm xaridorlar tomonida: OBV va CMF musbat | Объём на стороне покупателей: OBV и CMF положительны | Volume favours buyers: OBV and CMF are positive
+Hajm sotuvchilar tomonida: OBV va CMF manfiy | Объём на стороне продавцов: OBV и CMF отрицательны | Volume favours sellers: OBV and CMF are negative
+▲ yaxshi, ▼ yomon tomonda. (3x): narx shu zonadan 3 marta qaytgan. Shakl va shamlarni bot o'zi topadi, xato qilishi mumkin. | ▲ хорошая, ▼ плохая сторона. (3x): цена разворачивалась у зоны 3 раза. Фигуры и свечи бот находит сам и может ошибаться. | ▲ good side, ▼ bad side. (3x): the price turned at this zone 3 times. The bot finds patterns and candles itself and can be wrong.
+Yashil qaytish shami | Зелёная свеча разворота | Green reversal candle
+RSI pastdan yuqoriga burildi | RSI развернулся вверх | RSI turned up from a low
+Xarid hajmi o'rtachadan 20% ko'p | Объём покупок на 20% выше среднего | Buying volume 20% above average
+Narx 200 kunlik EMA dan yuqori | Цена выше 200-дневной EMA | Price above the 200-day EMA
+Cho'qqi va tublar ko'tarilyapti | Вершины и впадины растут | Highs and lows are rising
+Narx qo'llab-quvvatlash yonida (1 ATR ichida) | Цена у поддержки (в пределах 1 ATR) | Price at support (within 1 ATR)
+RSI 35-55: sokin tuzatish | RSI 35-55: спокойная коррекция | RSI 35-55: a calm pullback
+RSI yaqinda 35 dan past bo'lgan | RSI недавно был ниже 35 | RSI was recently below 35
+Narx yangi tub qildi, RSI qilmadi (divergensiya) | Цена обновила минимум, RSI нет (дивергенция) | Price made a new low, RSI did not (divergence)
+MACD gistogrammasi o'syapti | Гистограмма MACD растёт | MACD histogram is rising
+🟢 Kirish zonasida, tasdiq bor | 🟢 В зоне, подтверждено | 🟢 In the zone, confirmed
+🔵 Zonada, tasdiq kutilmoqda | 🔵 В зоне, ждём подтверждения | 🔵 In the zone, awaiting confirmation
+🔵 <b>TASDIQ KUTING</b> | 🔵 <b>ЖДИТЕ ПОДТВЕРЖДЕНИЯ</b> | 🔵 <b>WAIT FOR CONFIRMATION</b>
+Narx kirish zonasida, lekin qaytish belgisi hali yetarli emas. Kerak: 3 belgidan 2 tasi. | Цена в зоне входа, но признаков разворота пока мало. Нужно 2 из 3. | The price is in the entry zone, but there are too few signs of a turn. Needed: 2 of 3.
+(zona {}) | (зона {}) | (zone {})
+⚠️ AAOIFI bo'yicha dastlab mos deb topilmagan kompaniya bor: {}. Shuning uchun kanalga o'zi chiqmadi. | ⚠️ Есть компания, не прошедшая предварительную проверку AAOIFI: {}. Поэтому пост не вышел в канал сам. | ⚠️ It names a company that did not pass the preliminary AAOIFI screen: {}. So it did not go to the channel by itself.
+Bugungi xabarlarda kanal qoidasiga mos (AAOIFI bo'yicha dastlab mos kompaniyalar yoki umumiy bozor) mavzu topilmadi | В новостях дня нет темы, подходящей под правило канала (компании, прошедшие AAOIFI, или рынок в целом) | Today's news has no topic that fits the channel rule (companies passing the AAOIFI screen, or the market in general)
+✅ {} ulandi. Birinchi post 5-10 daqiqada o'zi chiqadi. | ✅ {} подключён. Первый пост выйдет сам через 5-10 минут. | ✅ {} is connected. The first post goes out by itself in 5-10 minutes.
+✅ {} ulandi. Keyingi post {} da o'zi chiqadi. | ✅ {} подключён. Следующий пост выйдет сам в {}. | ✅ {} is connected. The next post goes out by itself at {}.
+🎯 Strategiya: <b>{}</b>, shartlar {}/{} | 🎯 Стратегия: <b>{}</b>, условия {}/{} | 🎯 Strategy: <b>{}</b>, conditions {}/{}
+🎯 Strategiya aniq emas ({} shartlari {}) | 🎯 Стратегия неясна (условия {}: {}) | 🎯 No clear strategy ({} conditions {})
+Fundamental {}/100 · Texnik {}/100 · Xavf: past | Фундаментал {}/100 · Техника {}/100 · Риск: низкий | Fundamental {}/100 · Technical {}/100 · Risk: low
+Fundamental {}/100 · Texnik {}/100 · Xavf: o'rta | Фундаментал {}/100 · Техника {}/100 · Риск: средний | Fundamental {}/100 · Technical {}/100 · Risk: medium
+Fundamental {}/100 · Texnik {}/100 · Xavf: yuqori | Фундаментал {}/100 · Техника {}/100 · Риск: высокий | Fundamental {}/100 · Technical {}/100 · Risk: high
+Fundamental {}/100 · Texnik {}/100 · Xavf: noma'lum | Фундаментал {}/100 · Техника {}/100 · Риск: неизвестен | Fundamental {}/100 · Technical {}/100 · Risk: unknown
+🌤 Bozor xotirjam (VIX {}): odatdagi hajmda ishlash mumkin. | 🌤 Рынок спокоен (VIX {}): можно работать обычным объёмом. | 🌤 The market is calm (VIX {}): normal position sizes are fine.
+⛅️ Bozor odatiy holatda (VIX {}). | ⛅️ Рынок в обычном состоянии (VIX {}). | ⛅️ The market is in its usual state (VIX {}).
+🌧 Bozor xavotirda (VIX {}): yangi pozitsiyani kichikroq oling. | 🌧 Рынок нервничает (VIX {}): новые позиции берите меньше. | 🌧 The market is nervous (VIX {}): take smaller new positions.
+⛈ Bozorda vahima (VIX {}): stoplar tez ishlaydi, shoshilmang. | ⛈ На рынке паника (VIX {}): стопы срабатывают быстро, не спешите. | ⛈ The market is in panic (VIX {}): stops trigger fast, do not rush.
+Holat: zonada, tasdiq bor | Статус: в зоне, подтверждено | Status: in the zone, confirmed
+Holat: zonada, tasdiq kutilmoqda | Статус: в зоне, ждём подтверждения | Status: in the zone, awaiting confirmation
+Holat: kirishga yaqin | Статус: близко ко входу | Status: near entry
+Holat: kutish | Статус: ожидание | Status: waiting
+🟢 <b>Narx kirish zonasiga tushdi</b> | 🟢 <b>Цена вошла в зону входа</b> | 🟢 <b>The price reached the entry zone</b>
+✅ Tasdiq bor: | ✅ Подтверждение есть: | ✅ Confirmed:
+⏳ Tasdiq hali yo'q ({}). Kelsa, alohida xabar beraman | ⏳ Подтверждения пока нет ({}). Когда появится, сообщу отдельно | ⏳ Not confirmed yet ({}). I will message you when it is
+✅ <b>Kirish tasdiqlandi</b> | ✅ <b>Вход подтверждён</b> | ✅ <b>Entry confirmed</b>
+Bugungi sham yopilguncha o'zgarishi mumkin. Sababi: | До закрытия сегодняшней свечи может измениться. Почему: | It can change before today's candle closes. Why:
+Qaysi kompaniya? | Какая компания? | Which company?
+📐 4 taymfreym | 📐 4 таймфрейма | 📐 4 timeframes
+🧠 Nega shunday? | 🧠 Почему так? | 🧠 Why?
+🧾 Savdodan keyingi qadamlar | 🧾 Шаги после сделки | 🧾 After the trade
+📡 Signal | 📡 Сигнал | 📡 Signal
+📡 Bot hisobi | 📡 Расчёт бота | 📡 Bot's numbers
+: nega shunday?</b> | : почему так?</b> | : why?</b>
+<b>{} strategiyasi shartlari: {}</b> | <b>Условия стратегии {}: {}</b> | <b>{} strategy conditions: {}</b>
+<b>Qaytish tasdig'i</b> (3 tadan 2 tasi kerak) | <b>Подтверждение разворота</b> (нужно 2 из 3) | <b>Reversal confirmation</b> (2 of 3 needed)
+: savdodan keyingi qadamlar</b> | : шаги после сделки</b> | : after the trade</b>
+<b>1. Hisob-kitob (T+1)</b> | <b>1. Расчёты (T+1)</b> | <b>1. Settlement (T+1)</b>
+{} kuni qilingan bitim {} kuni yakunlanadi. | Сделка от {} завершится {}. | A trade made on {} settles on {}.
+Naqd hisobda sotuvdan tushgan pul ham shu kuni bo'shaydi. Aksiya to'liq o'tmasdan qayta sotish bo'yicha ulamolar fikri bir xil emas, ehtiyot yo'li: kutish. | На кассовом счёте деньги от продажи освобождаются в тот же день. О перепродаже до завершения расчётов мнения учёных расходятся, осторожнее подождать. | In a cash account, sale proceeds also become free that day. Scholars differ on reselling before settlement; the cautious way is to wait.
+<b>2. Himoya</b> | <b>2. Защита</b> | <b>2. Protection</b>
+IBKR'da stop va TP buyurtmasini qo'ying, botga ham yozing: | Поставьте стоп и TP в IBKR и запишите их в бота: | Place your stop and TP orders in IBKR and tell the bot too:
+stop TP</code> | стоп TP</code> | stop TP</code>
+<b>3. Poklash</b> | <b>3. Очищение дохода</b> | <b>3. Purification</b>
+Fond hisoboti botda yo'q, poklash foizini fondning o'zidan oling. | Отчёта фонда в боте нет, процент очищения берите у самого фонда. | The bot has no fund reports; get the purification rate from the fund itself.
+Holati: | Статус: | Status:
+Foiz daromadi bitta aksiyaga yiliga $0.01 dan kam: shu qismini aksiyani ushlagan muddatingizga qarab sadaqa qiling. | Процентный доход на акцию меньше $0.01 в год: отдайте эту часть на благотворительность по сроку владения. | Interest income is under $0.01 per share a year: give that part to charity for the time you held it.
+Foiz daromadi bitta aksiyaga yiliga {}: shu qismini aksiyani ushlagan muddatingizga qarab sadaqa qiling. | Процентный доход на акцию в год {}: отдайте эту часть на благотворительность по сроку владения. | Interest income per share a year is {}: give that part to charity for the time you held it.
+Foiz daromadi hisobotda alohida ko'rsatilmagan, poklash summasini hisoblab bo'lmadi. | Процентный доход в отчёте отдельно не указан, сумму очищения посчитать нельзя. | The report does not show interest income separately, so the purification amount cannot be calculated.
+<b>4. Zakot</b> | <b>4. Закят</b> | <b>4. Zakat</b>
+Qayta sotish niyatida olingan aksiya: bozor qiymatining 2.5% i | Акция куплена для перепродажи: 2.5% рыночной стоимости | Shares bought to resell: 2.5% of market value
+(bitta aksiyaga {}). | (на акцию {}). | ({} per share).
+Uzoq muddatga, dividend uchun olingan: faqat pul, debitorlik va tovar zaxirasidan, taxminan bitta aksiyaga {}. | Куплена надолго, ради дивидендов: только с денег, дебиторки и запасов, примерно {} на акцию. | Held long term for dividends: only on cash, receivables and inventory, about {} per share.
+Shart: jami mol nisobga yetgan va bir qamariy yil o'tgan bo'lsin. | Условие: всё имущество достигло нисаба и прошёл лунный год. | Condition: total wealth has reached the nisab and a lunar year has passed.
+Hisob taxminiy, fatvo emas. Zakot va poklashni ulamodan aniqlang. | Расчёт приблизительный, это не фетва. Закят и очищение уточните у учёного. | An estimate, not a fatwa. Confirm zakat and purification with a scholar.
+🖼 <b>Grafik tahlili (AI)</b> | 🖼 <b>Анализ графика (ИИ)</b> | 🖼 <b>Chart reading (AI)</b>
+🖼 <b>Rasm</b> | 🖼 <b>Картинка</b> | 🖼 <b>Picture</b>
+AI rasmdan taxminan o'qiydi, darajalarni o'zingiz tekshiring. | ИИ читает картинку приблизительно, уровни проверьте сами. | The AI reads the picture approximately; check the levels yourself.
+🟢 AQSH birjasi ochiq, {} da yopiladi. | 🟢 Биржа США открыта, закроется в {}. | 🟢 The US market is open and closes at {}.
+🔴 AQSH birjasi yopiq, {} da ochiladi. | 🔴 Биржа США закрыта, откроется {}. | 🔴 The US market is closed and opens {}.
+Birinchi post 5-10 daqiqada o'zi chiqadi. | Первый пост выйдет сам через 5-10 минут. | The first post goes out by itself in 5-10 minutes.
+Keyingi post {} da o'zi chiqadi. | Следующий пост выйдет сам в {}. | The next post goes out by itself at {}.
+Rejim: avtomatik. Kunlik post har kuni {} da kanalga o'zi chiqadi, Fed qarorlari va iqtisodiy ma'lumotlar chiqishi bilan. Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq | Режим: автоматический. Пост дня выходит в канал сам каждый день в {}, решения ФРС и экономические данные сразу после публикации. Если в посте есть цифра не из источника, жду вашего подтверждения. Вернуть подтверждение: /kanal tasdiq | Mode: automatic. The daily post goes to the channel by itself at {}, Fed decisions and economic data as soon as they are out. If a number is not in the source, I wait for your approval. Back to approval mode: /kanal tasdiq
+Signallar: birja kunlari 18:00 da eng kuchli 3 tasi va narx kirish zonasiga tushganda, kuniga ko'pi bilan 5 ta. Kanalga faqat AAOIFI bo'yicha dastlab mos aksiyalar chiqadi, botda esa hammasi keladi. Pozitsiya va summalaringiz kanalga chiqmaydi. | Сигналы: в торговые дни в 18:00 три сильнейших и когда цена входит в зону, не больше 5 в день. В канал идут только акции, предварительно соответствующие AAOIFI, в боте приходят все. Ваши позиции и суммы в канал не попадают. | Signals: the 3 strongest at 18:00 on trading days, and when a price reaches its entry zone, at most 5 a day. Only stocks that pass the preliminary AAOIFI screen go to the channel; the bot itself sends all. Your positions and amounts never go to the channel.
+Signallar kanalga chiqmaydi. | Сигналы в канал не выходят. | Signals do not go to the channel.
+📡 Signallarni kanalga chiqarmaslik | 📡 Не публиковать сигналы в канал | 📡 Stop posting signals to the channel
+📡 Signallarni kanalga chiqarish | 📡 Публиковать сигналы в канал | 📡 Post signals to the channel
+Kanal posti hali tayyor emas: {}. Har 30 daqiqada qayta urinaman. | Пост для канала пока не готов: {}. Пробую снова каждые 30 минут. | The channel post is not ready yet: {}. I will retry every 30 minutes.
+🗓 Haftalik va oylik xulosa: yoqish/o'chirish | 🗓 Итоги недели и месяца: вкл/выкл | 🗓 Weekly and monthly review: on/off
+Haftalik (shanba 10:00) va oylik (har oyning 1-kuni 08:00) xulosa yoqildi. | Итоги недели (суббота 10:00) и месяца (1-го числа в 08:00) включены. | Weekly (Saturday 10:00) and monthly (the 1st at 08:00) reviews are on.
+Haftalik va oylik xulosa o'chirildi. | Итоги недели и месяца выключены. | Weekly and monthly reviews are off.
+🗓 <b>Oylik xulosa</b> | 🗓 <b>Итоги месяца</b> | 🗓 <b>Monthly review</b>
+🗓 <b>Haftalik xulosa</b> | 🗓 <b>Итоги недели</b> | 🗓 <b>Weekly review</b>
+Yopilgan bitimlar: {} ta, foydali {}. | Закрытые сделки: {}, прибыльных {}. | Closed trades: {}, winners {}.
+Yopilgan bitim yo'q. | Закрытых сделок нет. | No closed trades.
+, ulushi {}% | , доля {}% | , weight {}%
+⚠️ Sifat filtridan o'tmayapti, qayta ko'ring: | ⚠️ Не проходят фильтр качества, пересмотрите: | ⚠️ Fail the quality filter, review:
+⚠️ Portfelning 25% idan ko'pi bitta aksiyada: | ⚠️ Более 25% портфеля в одной акции: | ⚠️ Over 25% of the portfolio in one stock:
+📅 Yaqin hisobotlar: | 📅 Ближайшие отчёты: | 📅 Upcoming reports:
+<b>O'zingizga savol</b> | <b>Вопросы себе</b> | <b>Ask yourself</b>
+1. Har bir aksiyani bugun ham sotib olarmidim? | 1. Купил бы я каждую акцию сегодня? | 1. Would I buy each stock again today?
+2. Qaysi bitimda rejadan chiqdim va nega? | 2. В какой сделке я отошёл от плана и почему? | 2. In which trade did I leave the plan, and why?
+3. Kelasi oyga bitta qoida: nimani yaxshilayman? | 3. Одно правило на следующий месяц: что улучшу? | 3. One rule for next month: what will I improve?
+1. Bu hafta hamma bitim reja bo'yicha bo'ldimi? | 1. Все ли сделки недели были по плану? | 1. Did every trade this week follow the plan?
+2. Stoplar joyidami, narx yaqinlashganmi? | 2. Стопы на месте, близко ли к ним цена? | 2. Are the stops in place, and is the price near them?
+3. Kelasi hafta qaysi hisobot va ma'lumotlar kutilyapti? /yangiliklar | 3. Какие отчёты и данные ждём на следующей неделе? /yangiliklar | 3. Which reports and data are due next week? /yangiliklar
+📈 Ticker yoki kompaniya nomini yozing, yoki tanlang: | 📈 Напишите тикер или название компании либо выберите: | 📈 Type a ticker or company name, or choose:
+{}, kunlik grafik, $ | {}, дневной график, $ | {}, daily chart, $
+Kirish zonasi | Зона входа | Entry zone
+Hajm | Объём | Volume
 <b>Tahlil</b> | <b>Анализ</b> | <b>Analysis</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP | /tahlil TEVA: 7 критериев, балл, оценка, вход/стоп/TP | /tahlil TEVA: 7 gates, score, value, entry/stop/TP
 /qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy) | /qiymat TEVA 8 9 2200: рост 8%, WACC 9%, FCF $2200 млн (последние два по желанию) | /qiymat TEVA 8 9 2200: growth 8%, WACC 9%, FCF $2200M (last two optional)
@@ -36,13 +181,13 @@ MATN = r"""
 /yangiliklar: hozirgi xabarnoma (har kuni 08:30 da o'zi keladi) | /yangiliklar: сводка сейчас (сама приходит каждый день в 08:30) | /yangiliklar: digest now (arrives by itself daily at 08:30)
 /yangiliklar 9:00: vaqtini o'zgartirish · /yangiliklar ochir | /yangiliklar 9:00: изменить время · /yangiliklar ochir: выключить | /yangiliklar 9:00: change the time · /yangiliklar ochir: turn off
 /post: kanal uchun tayyor post, siz tasdiqlagach chiqadi | /post: готовый пост для канала, выходит после вашего подтверждения | /post: a ready channel post, published after you approve it
-/kanal @kanalingiz: kanalni ulash | /kanal @kanalingiz: подключить канал | /kanal @kanalingiz: connect your channel
+/kanal @kanalingiz: kanalni ulash · /kanal avto: kunlik post o'zi chiqadi | /kanal @kanalingiz: подключить канал · /kanal avto: публиковать пост дня автоматически | /kanal @kanalingiz: connect your channel · /kanal avto: publish the daily post automatically
+/ilova: portfel, ro'yxat, tahlil va yangiliklar bitta oynada | /ilova: портфель, списки, анализ и новости в одном окне | /ilova: portfolio, watchlists, analysis and news in one window
 Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman. | О решениях ФРС и важных данных сообщаю сразу. | I message you at once on Fed decisions and key economic data.
 <b>Boshqa</b> | <b>Другое</b> | <b>Other</b>
 /ruxsat: boshqa akkauntingizga ruxsat berish | /ruxsat: доступ для другого вашего аккаунта | /ruxsat: give your other account access
 /til: tilni almashtirish | /til: сменить язык | /til: change language
 Ticker yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi, bitimni IBKR'da o'zingiz qilasiz. | Можно просто написать тикер. Бот не выставляет заявки, сделки вы делаете сами в IBKR. | You can also just type a ticker. The bot places no orders; you trade in IBKR yourself.
-Salom! Men aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | Здравствуйте! Я проверяю акции по 7 критериям из уроков курса. | Hello! I check stocks against the 7 gates from the course.
 Aksiyaning to'liq tahlili | Полный анализ акции | Full stock analysis
 O'z farazingiz bilan DCF | DCF с вашими допущениями | DCF with your own assumptions
 AI: 3000+ so'zli hisobot | ИИ: отчёт на 3000+ слов | AI: 3000+ word report
@@ -60,11 +205,35 @@ Bitimlar statistikasi | Статистика сделок | Trade statistics
 Kapital va riskni sozlash | Настроить капитал и риск | Set capital and risk
 Nechta aksiya olish | Сколько акций купить | How many shares to buy
 Zakot hisobi (2.5%) | Расчёт закята (2.5%) | Zakat calculation (2.5%)
-1 daqiqalik dars | Урок на 1 минуту | One-minute lesson
+Darslik: 9 ta dars | Учебник: 9 уроков | Course: 9 lessons
+Dars matnlari o'zbek tilida. | Тексты уроков на узбекском языке. | The lesson texts are in Uzbek.
+📚 <b>Darslik</b> | 📚 <b>Учебник</b> | 📚 <b>Course</b>
+Darsni tanlang. | Выберите урок. | Choose a lesson.
+💡 Qisqa maslahat | 💡 Короткий совет | 💡 Quick tip
+◀️ Oldingi | ◀️ Назад | ◀️ Previous
+Keyingi ▶️ | Далее ▶️ | Next ▶️
+📄 Slaydlar | 📄 Слайды | 📄 Slides
+📚 Ro'yxat | 📚 Список | 📚 List
+Bu darsning slaydlari hali yuklanmagan. darslar.zip faylini shu yerga yuboring. | Слайды этого урока ещё не загружены. Отправьте сюда файл darslar.zip. | The slides for this lesson are not loaded yet. Send the file darslar.zip here.
+Fayl 20 MB dan katta, Telegram uni botga bermaydi. Darslarni bittalab yuboring. | Файл больше 20 МБ, Telegram не передаёт его боту. Отправьте уроки по одному. | The file is over 20 MB, so Telegram will not pass it to the bot. Send the lessons one by one.
+✅ Slaydlar saqlandi. Darslar: {}. Ochish: /dars | ✅ Слайды сохранены. Уроки: {}. Открыть: /dars | ✅ Slides saved. Lessons: {}. Open: /dars
+Bu fayl darslardan biriga o'xshamadi. darslar.zip yoki dars nomi yozilgan PDF, PPTX yuboring. | Этот файл не похож ни на один урок. Отправьте darslar.zip либо PDF, PPTX с названием урока. | This file does not look like any lesson. Send darslar.zip, or a PDF or PPTX named after the lesson.
 Kunlik skanerni yoqish yoki o'chirish | Включить или выключить дневной сканер | Turn the daily scanner on or off
 Kunlik yangilik va hisobotlar taqvimi | Новости дня и календарь отчётов | Daily news and calendar
 Kanal uchun post tayyorlash | Подготовить пост для канала | Prepare a channel post
 Kanalni ulash | Подключить канал | Connect the channel
+Ilovani ochish | Открыть приложение | Open the app
+📱 Ilovani ochish | 📱 Открыть приложение | 📱 Open the app
+Ilova | Приложение | App
+Ilovani yopib, botdan qayta oching. | Закройте приложение и откройте его снова из бота. | Close the app and open it again from the bot.
+Bu shaxsiy ilova. Kirish uchun botga /start yuborib, ruxsat so'rang. | Это личное приложение. Для доступа отправьте боту /start и запросите разрешение. | This is a private app. Send the bot /start to ask for access.
+Kiritilgan qiymat noto'g'ri, tekshirib qayta yozing. | Значение введено неверно, проверьте и введите снова. | That value is not valid. Check it and try again.
+{} hali botga ulanmagan. Manzil to'g'riligini tekshiring va 2-3 daqiqadan keyin qayta yuboring. | {} ещё не подключён к боту. Проверьте адрес и отправьте снова через 2-3 минуты. | {} is not connected to the bot yet. Check the address and send it again in 2-3 minutes.
+Ilova uchun bir marta internet manzili ochish kerak: | Для приложения нужно один раз открыть адрес в интернете: | The app needs a public address, set up once:
+1. Railway'da bot xizmatini oching: Settings > Networking > Public Networking. | 1. Откройте сервис бота в Railway: Settings > Networking > Public Networking. | 1. Open the bot service in Railway: Settings > Networking > Public Networking.
+2. Generate Domain tugmasini bosing. Port so'ralsa, taklif qilinganini qoldiring. | 2. Нажмите Generate Domain. Если спросит порт, оставьте предложенный. | 2. Press Generate Domain. If it asks for a port, keep the suggested one.
+3. Chiqqan manzilni nusxalab, shu yerga yuboring. | 3. Скопируйте полученный адрес и отправьте сюда. | 3. Copy the address you get and send it here.
+Portfel, ro'yxat, tahlil, yangiliklar va AI bitta oynada. Tugma yozish joyi yonida ham turadi. | Портфель, списки, анализ, новости и ИИ в одном окне. Кнопка есть и рядом с полем ввода. | Portfolio, lists, analysis, news and AI in one window. The button is also next to the message field.
 Boshqa akkauntimga ruxsat berish | Доступ для другого моего аккаунта | Give my other account access
 Tilni almashtirish | Сменить язык | Change language
 Joriy sozlamalar | Текущие настройки | Current settings
@@ -139,7 +308,58 @@ Havola 1 soat ishlaydi va bitta akkauntga yaraydi. Uni ochgan odam ro'yxat va po
 : o'chirish <code> | : удалить <code> | : remove <code>
 endi botdan foydalana olmaydi. | больше не имеет доступа к боту. | no longer has access.
 Bunday akkaunt yo'q. Ro'yxat: /ruxsat | Такого аккаунта нет. Список: /ruxsat | No such account. List: /ruxsat
-Ticker yozing (masalan TEVA) yoki savolni /ai bilan bering. Buyruqlar: /yordam | Напишите тикер (например TEVA) или задайте вопрос через /ai. Команды: /yordam | Type a ticker (e.g. TEVA) or ask with /ai. Commands: /yordam
+🤖 TrendIQ AI: savol bering | 🤖 TrendIQ AI: задать вопрос | 🤖 TrendIQ AI: ask a question
+📈 Tahlil | 📈 Анализ | 📈 Analysis
+🔍 Skaner | 🔍 Сканер | 🔍 Scanner
+⭐ Kuzatuv | ⭐ Списки | ⭐ Watchlist
+📓 Jurnal | 📓 Журнал | 📓 Journal
+💼 Pozitsiyalar | 💼 Позиции | 💼 Positions
+⚙️ Sozlama | ⚙️ Настройки | ⚙️ Settings
+📊 Demo savdo | 📊 Демо-торговля | 📊 Demo trading
+📊 Demo xarid | 📊 Демо-покупка | 📊 Demo buy
+📊 <b>Demo savdo</b> | 📊 <b>Демо-торговля</b> | 📊 <b>Demo trading</b>
+📅 Taqvim | 📅 Календарь | 📅 Calendar
+📅 <b>Taqvim (Toshkent vaqti)</b> | 📅 <b>Календарь (время Ташкента)</b> | 📅 <b>Calendar (Tashkent time)</b>
+📚 Darslik | 📚 Учебник | 📚 Course
+📰 Yangiliklar | 📰 Новости | 📰 News
+❓ Yordam | ❓ Помощь | ❓ Help
+📱 Ilova | 📱 Приложение | 📱 App
+👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | 👋 Здравствуйте! Я TrendIQ, проверяю акции по 7 критериям из уроков курса. | 👋 Hello! I'm TrendIQ. I check stocks against the 7 gates from the course.
+Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: | Нажмите одну из кнопок внизу или напишите тикер, например: | Press a button below or type a ticker, for example:
+Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring. | Бот только помогает. Каждое решение проверяйте сами. | The bot is only a helper. Check every decision yourself.
+🎯 <b>Portfelingiz hajmi</b> | 🎯 <b>Размер вашего портфеля</b> | 🎯 <b>Your portfolio size</b>
+Nechta aksiya olish va risk shu raqamga qarab hisoblanadi (bitta bitimda risk {}%). | По этой сумме считаются количество акций и риск (риск на сделку {}%). | Share counts and risk are worked out from this number (risk per trade {}%).
+Taxminiy summani tanlang, keyin Sozlama orqali o'zgartirasiz. | Выберите примерную сумму, потом её можно изменить в настройках. | Pick a rough amount. You can change it later in Settings.
+✏️ Boshqa summa | ✏️ Другая сумма | ✏️ Other amount
+Portfelingiz hajmini dollarda yozing, masalan: 5000 | Напишите размер портфеля в долларах, например: 5000 | Type your portfolio size in dollars, for example: 5000
+🤖 Savolingizni yozing. Masalan: P/E nima va qachon aldaydi? | 🤖 Напишите вопрос. Например: что такое P/E и когда он обманывает? | 🤖 Type your question. For example: what is P/E and when does it mislead?
+📈 Ticker yozing yoki tanlang: | 📈 Напишите тикер или выберите: | 📈 Type a ticker or choose one:
+🔍 <b>Oxirgi skaner: {}</b> | 🔍 <b>Последний сканер: {}</b> | 🔍 <b>Last scan: {}</b>
+ · kirish {} · stop {} · {}/7 yashil |  · вход {} · стоп {} · {}/7 зелёных |  · entry {} · stop {} · {}/7 green
+Hozir mos kirish yo'q. Kutish ham qaror. | Сейчас подходящих входов нет. Ждать тоже решение. | No good entries right now. Waiting is a decision too.
+🔄 Hozir tekshirish | 🔄 Проверить сейчас | 🔄 Scan now
+💰 Portfel hajmi | 💰 Размер портфеля | 💰 Portfolio size
+🌐 Til | 🌐 Язык | 🌐 Language
+🔔 Kunlik skaner: yoqish/o'chirish | 🔔 Ежедневный сканер: вкл/выкл | 🔔 Daily scan: on/off
+Iqtisodiy taqvim hozir olinmadi, birozdan keyin qayta bosing. | Экономический календарь сейчас недоступен, нажмите ещё раз чуть позже. | The economic calendar is unavailable right now, press again a little later.
+<b>Kuzatuvdagi hisobotlar, 14 kun</b> | <b>Отчёты компаний из списков, 14 дней</b> | <b>Earnings on your watchlists, 14 days</b>
+Birja yopiq kunlar: | Биржа закрыта: | Market closed on:
+O'yin puli bilan mashq, haqiqiy buyurtma berilmaydi. | Тренировка на виртуальные деньги, реальные заявки не отправляются. | Practice with play money. No real orders are placed.
+Hisob: | Счёт: | Account:
+Bo'sh pul: | Свободно: | Cash:
+Yopilgan: {} ta, foydali {}, natija {} $ | Закрыто: {}, прибыльных {}, результат {} $ | Closed: {}, winners {}, result {} $
+➕ Sotib olish | ➕ Купить | ➕ Buy
+Sotish: | Продать: | Sell:
+🔄 Qaytadan boshlash | 🔄 Начать заново | 🔄 Start over
+Qaysi aksiyani olamiz? Ticker yozing, masalan: AAPL | Какую акцию покупаем? Напишите тикер, например: AAPL | Which stock do we buy? Type a ticker, for example: AAPL
+Qancha olamiz? Dars qoidasi: bitta aksiya 10% dan oshmasin. | На сколько покупаем? Правило курса: одна акция не больше 10%. | How much? Course rule: one stock stays under 10%.
+Demo hisobda bo'sh pul yetmaydi: {}. Avval biror aksiyani soting. | На демо-счёте не хватает денег: {}. Сначала продайте что-нибудь. | Not enough cash in the demo account: {}. Sell something first.
+✅ Demo: {} {} ta, {} dan olindi. | ✅ Демо: куплено {}, {} шт по {}. | ✅ Demo: bought {}, {} shares at {}.
+✅ Demo: {} {} dan sotildi. Natija | ✅ Демо: {} продано по {}. Результат | ✅ Demo: sold {} at {}. Result
+Demo hisobdagi hamma bitim o'chadi. Haqiqiy pozitsiyalaringizga tegilmaydi. | Все сделки демо-счёта удалятся. Реальные позиции не затрагиваются. | All demo trades will be deleted. Your real positions are not touched.
+Ha, qaytadan | Да, заново | Yes, start over
+Yo'q | Нет | No
+✅ Bot yangilandi. Tugmalar endi yozish joyi ostida turadi. | ✅ Бот обновлён. Кнопки теперь под полем ввода. | ✅ The bot is updated. The buttons now sit below the message box.
 DCF qo'llab bo'lmaydi (FCF manfiy yoki moliya kompaniyasi). | DCF неприменим (FCF отрицательный или финансовая компания). | DCF does not apply (negative FCF or a financial company).
 {}-ro'yxat ({}) | Список {} ({}) | List {} ({})
 bo'sh, qo'shish: | пусто, добавить: | empty, add with:
@@ -158,7 +378,13 @@ Matnni o'zgartirish uchun postga javob (reply) qilib yangi matnni yuboring. | Ч
 Kanal uzildi, endi post chiqarib bo'lmaydi. | Канал отключён, публиковать больше нельзя. | Channel disconnected; posts can no longer go out.
 Bot bu kanalga yoza olmaydi. Unga "Xabar joylash" huquqini bering: | Бот не может писать в этот канал. Дайте ему право «Публикация сообщений»: | The bot cannot post to this channel. Give it the "Post messages" right:
 topilmadi yoki bot u yerda administrator emas. Qo'shish: | не найден или бот там не администратор. Добавить: | not found, or the bot is not an administrator there. Add it:
-ulandi. Post faqat siz tugmani bosganda chiqadi. Sinash: /post | подключён. Пост выходит, только когда вы нажмёте кнопку. Проверить: /post | connected. Posts go out only when you press the button. Try: /post
+ulandi. Sinash: /post | подключён. Проверить: /post | connected. Try it: /post
+Avtomatik rejimni o'chirish: /kanal tasdiq | Выключить автоматический режим: /kanal tasdiq | Turn automatic mode off: /kanal tasdiq
+Kanal hali ulanmagan: /kanal | Канал ещё не подключён: /kanal | No channel connected yet: /kanal
+Rejim: avtomatik. Kunlik post har kuni {} da kanalga o'zi chiqadi. | Режим: автоматический. Пост дня сам выходит в канале каждый день в {}. | Mode: automatic. The daily post goes to the channel by itself every day at {}.
+Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq | Если в посте есть число, которого нет в источнике, он ждёт вашего подтверждения. Вернуть подтверждение: /kanal tasdiq | If the post has a number missing from the sources, it waits for your approval. Back to approval: /kanal tasdiq
+Rejim: tasdiqli. | Режим: с подтверждением. | Mode: approval.
+O'zi chiqishi uchun: /kanal avto | Чтобы выходил сам: /kanal avto | To publish automatically: /kanal avto
 Post faqat siz tugmani bosganda chiqadi. | Пост выходит, только когда вы нажмёте кнопку. | Posts go out only when you press the button.
 Telegram javob bermadi. Kanalni tekshiring: post chiqqan bo'lishi mumkin. | Telegram не ответил. Проверьте канал: пост мог выйти. | Telegram did not answer. Check the channel: the post may be out.
 Kanalga chiqmadi. Bot kanalda administrator ekanini va "Xabar joylash" huquqi borligini tekshiring: /kanal | Не опубликовано. Проверьте, что бот администратор канала с правом «Публикация сообщений»: /kanal | Not published. Check that the bot is a channel administrator with the "Post messages" right: /kanal
@@ -362,9 +588,157 @@ qarz yiliga | долг в год | debt per year
 qiymat yaratmoqda | создаёт стоимость | creating value
 zarar | убыток | loss
 {} ta | {} шт. | {}
-halol: dastlab mos | халяль: предварительно подходит | halal: passes pre-screen
-halol: tekshirish kerak | халяль: нужно проверить | halal: needs checking
-halol: mos emas | халяль: не подходит | halal: does not pass
+☪️ AAOIFI: dastlab mos | ☪️ AAOIFI: предварительно подходит | ☪️ AAOIFI: passes first check
+☪️ AAOIFI: tekshirish kerak | ☪️ AAOIFI: нужно проверить | ☪️ AAOIFI: needs checking
+☪️ AAOIFI: mos emas | ☪️ AAOIFI: не подходит | ☪️ AAOIFI: does not pass
+/signal TEVA: kirish, stop, TP1 va nima uchun · /signal: hamma kompaniyalar | /signal TEVA: вход, стоп, TP1 и почему · /signal: все компании | /signal TEVA: entry, stop, TP1 and why · /signal: all companies
+Signallar: kirish, TP1 va sababi | Сигналы: вход, TP1 и причина | Signals: entry, TP1 and the reason
+📡 Signallar | 📡 Сигналы | 📡 Signals
+<b>Signallar: {} ta kompaniya</b> | <b>Сигналы: компаний {}</b> | <b>Signals: {} companies</b>
+Hisoblangan vaqti: {}. Har birja kuni 18:00 da yangilanadi. | Рассчитано: {}. Обновляется каждый торговый день в 18:00. | Calculated: {}. Updated every trading day at 18:00.
+Bo'limni tanlang yoki kompaniyani so'rang: | Выберите раздел или спросите о компании: | Pick a section or ask about a company:
+Hozir bu bo'limda aksiya yo'q. | Сейчас в этом разделе акций нет. | No stocks in this section right now.
+Kuchlisi oldinda. Sababini ko'rish uchun tickerni bosing. | Сильные первыми. Нажмите тикер, чтобы увидеть причину. | Strongest first. Tap a ticker to see the reason.
+📡 Bo'limlar | 📡 Разделы | 📡 Sections
+📈 To'liq tahlil | 📈 Полный анализ | 📈 Full analysis
+Signallar hisoblanyapti, tayyor bo'lgach xabar beraman. | Сигналы рассчитываются, сообщу, когда будет готово. | Signals are being calculated, I will message you when ready.
+🟢 Kirish zonasida | 🟢 В зоне входа | 🟢 In the entry zone
+🟡 Kirishga yaqin | 🟡 Близко ко входу | 🟡 Close to entry
+⏳ Narx tushishini kutish | ⏳ Ждать снижения цены | ⏳ Waiting for a lower price
+⚪️ Hozir signal yo'q | ⚪️ Сейчас нет сигнала | ⚪️ No signal now
+🔴 Chetlang | 🔴 Избегать | 🔴 Avoid
+🔴 <b>KIRMANG</b> | 🔴 <b>НЕ ВХОДИТЬ</b> | 🔴 <b>DO NOT ENTER</b>
+🟢 <b>KIRISH MUMKIN</b> | 🟢 <b>МОЖНО ВХОДИТЬ</b> | 🟢 <b>ENTRY POSSIBLE</b>
+🟡 <b>YAQIN, KUTING</b> | 🟡 <b>БЛИЗКО, ЖДИТЕ</b> | 🟡 <b>CLOSE, WAIT</b>
+⏳ <b>KUTING</b> | ⏳ <b>ЖДИТЕ</b> | ⏳ <b>WAIT</b>
+⚪️ <b>REJA BEKOR</b> | ⚪️ <b>ПЛАН ОТМЕНЁН</b> | ⚪️ <b>PLAN CANCELLED</b>
+⚪️ <b>HOZIR SIGNAL YO'Q</b> | ⚪️ <b>СЕЙЧАС НЕТ СИГНАЛА</b> | ⚪️ <b>NO SIGNAL NOW</b>
+Narx kirish zonasida: {} dan yuqori, {} gacha. | Цена в зоне входа: выше {}, до {}. | The price is in the entry zone: above {}, up to {}.
+Narx {} gacha tushsa kiring. Hozir undan {} yuqori. | Входите, если цена опустится до {}. Сейчас она выше на {}. | Enter if the price drops to {}. It is {} above that now.
+Narx stop darajasidan pastga tushgan, keyingi skanerni kuting. | Цена ниже стопа, дождитесь следующего сканера. | The price fell below the stop, wait for the next scan.
+Kirish shartlari to'liq bajarilmagan, sababi pastda. | Условия входа выполнены не полностью, причина ниже. | Entry conditions are not fully met, the reason is below.
+({} yopilishi) | (закрытие {}) | (close of {})
+<b>Reja</b> | <b>План</b> | <b>Plan</b>
+<b>Texnik darajalar (signal emas)</b> | <b>Технические уровни (не сигнал)</b> | <b>Technical levels (not a signal)</b>
+Kirish: <b>{}</b> | Вход: <b>{}</b> | Entry: <b>{}</b>
+Stop: <b>{}</b> | Стоп: <b>{}</b> | Stop: <b>{}</b>
+<b>Nima uchun kirish mumkin</b> | <b>Почему можно входить</b> | <b>Why enter</b>
+<b>Yaxshi tomoni</b> | <b>Плюсы</b> | <b>Positives</b>
+<b>Nima qarshi</b> | <b>Что против</b> | <b>What speaks against</b>
+Fond yoki obligatsiya: hisoboti yo'q, signal faqat narx bo'yicha. | Фонд или облигация: отчётности нет, сигнал только по цене. | Fund or note: no financial reports, the signal uses price only.
+{}/7 darvoza yashil, ball {}/100 | {}/7 критериев зелёные, балл {}/100 | {}/7 gates green, score {}/100
+<i>Avtomatik hisob, moliyaviy maslahat emas.</i> | <i>Автоматический расчёт, не финансовый совет.</i> | <i>Automatic calculation, not financial advice.</i>
+Moliyaviy sog'lom: qarz, likvidlik va pul oqimida qizil mezon yo'q | Финансово здорова: по долгу, ликвидности и денежному потоку нет красных показателей | Financially healthy: no red flags in debt, liquidity or cash flow
+Moliyaviy sog'liqda qizil mezon bor: | Есть красные показатели финансового здоровья: | Red flags in financial health:
+Moliyaviy sog'liqni baholashga ma'lumot yetarli emas | Недостаточно данных для оценки финансового здоровья | Not enough data to judge financial health
+Rentabelligi yaxshi | Хорошая рентабельность | Good profitability
+Rentabelligi past | Низкая рентабельность | Low profitability
+Kompaniya o'syapti | Компания растёт | The company is growing
+O'sishi sust | Слабый рост | Weak growth
+(tushum yiliga {}) | (выручка {} в год) | (revenue {} a year)
+Sog'lik darvozasidan o'tmadi | Не пройден критерий здоровья | Failed the health gate
+Rentabellik darvozasidan o'tmadi | Не пройден критерий рентабельности | Failed the profitability gate
+Sog'lik va rentabellik darvozasidan o'tmadi | Не пройдены критерии здоровья и рентабельности | Failed the health and profitability gates
+Modellar bo'yicha arzon: adolatli qiymat {} | По моделям дёшево: справедливая стоимость {} | Cheap by the models: fair value {}
+Modellar bo'yicha qimmat | По моделям дорого | Expensive by the models
+: adolatli qiymat {} | : справедливая стоимость {} | : fair value {}
+. GAAP foyda bir martalik xarajat tufayli past bo'lishi mumkin | . Прибыль GAAP может быть занижена разовыми расходами | . GAAP profit may be low because of one-off costs
+Analitiklar o'rtacha maqsadi {} | Средняя цель аналитиков {} | Average analyst target {}
+Narx analitiklar maqsadidan yuqori ({}) | Цена выше цели аналитиков ({}) | The price is above the analyst target ({})
+Trend ko'tariluvchi: narx 200 kunlik o'rtachadan yuqori | Восходящий тренд: цена выше средней за 200 дней | Uptrend: the price is above its 200-day average
+Trend tushuvchi: narx 50 va 200 kunlik o'rtachadan past | Нисходящий тренд: цена ниже средних за 50 и 200 дней | Downtrend: the price is below its 50- and 200-day averages
+Haddan ortiq sotilgan (RSI {}): qaytish ehtimoli bor | Перепродана (RSI {}): возможен отскок | Oversold (RSI {}): a rebound is possible
+Haddan ortiq sotib olingan (RSI {}) | Перекуплена (RSI {}) | Overbought (RSI {})
+Yaqin qo'llab-quvvatlash darajasi yo'q, stop qo'yish qiyin | Нет близкого уровня поддержки, стоп поставить трудно | No support level nearby, so a stop is hard to place
+Kirish qo'llab-quvvatlash darajasi {} yonida: foyda/risk {} | Вход рядом с уровнем поддержки {}: прибыль/риск {} | The entry is next to support at {}: reward/risk {}
+Foyda/risk {}: 1.5 dan past, TP1 juda yaqin | Прибыль/риск {}: ниже 1.5, TP1 слишком близко | Reward/risk {}: below 1.5, TP1 is too close
+Hisobot {} kundan keyin: narx keskin o'zgarishi mumkin | Отчёт через {} дн.: цена может резко измениться | Earnings in {} days: the price may move sharply
+Batafsil sababi: | Подробная причина: | Full reason:
+Narx kirish darajasiga tushsa, birja vaqtida alohida xabar beraman. Hamma kompaniya bo'yicha kirish, TP1 va sababi: | Если цена дойдёт до входа, сообщу отдельно в часы торгов. Вход, TP1 и причина по всем компаниям: | If the price reaches the entry, I will message you during market hours. Entry, TP1 and reasons for all companies:
+/stop TEVA 37.8 41.1: stop va TP qo'yish | /stop TEVA 37.8 41.1: поставить стоп и TP | /stop TEVA 37.8 41.1: set stop and TP
+/ibkr: IBKR'dagi pozitsiya va savdolarni o'zi olib keladi | /ibkr: сам загружает позиции и сделки из IBKR | /ibkr: loads positions and trades from IBKR by itself
+Pozitsiyaga stop va TP qo'yish | Стоп и TP для позиции | Set stop and TP for a position
+IBKR pozitsiya va savdolari | Позиции и сделки IBKR | IBKR positions and trades
+Stop qo'yish: | Поставить стоп: | Set a stop:
+2. Kanal nomini shu yerga yuboring, masalan: | 2. Пришлите сюда имя канала, например: | 2. Send the channel name here, for example:
+👆 Tasdiqlab chiqaraman | 👆 Публиковать после подтверждения | 👆 Publish after I approve
+🤖 O'zi chiqsin | 🤖 Публиковать автоматически | 🤖 Publish automatically
+📝 Hozir post tayyorlash | 📝 Подготовить пост сейчас | 📝 Prepare a post now
+📢 Kanal | 📢 Канал | 📢 Channel
+{} IBKR hisobingizdan keladi: sotib olsangiz yoki sotsangiz, bot o'zi yangilaydi. Stop va TP qo'yish: | {} приходит из вашего счёта IBKR: после покупки или продажи бот обновит сам. Поставить стоп и TP: | {} comes from your IBKR account: the bot updates it after you buy or sell. Set a stop and TP:
+⚠️ Bu maxfiy token yoki kalitga o'xshaydi, uni saqlamadim. | ⚠️ Похоже на секретный токен или ключ, я его не сохранил. | ⚠️ This looks like a secret token or key. I did not save it.
+Xabarni chatdan o'chirdim. | Сообщение из чата удалил. | I deleted the message from the chat.
+Xabarni chatdan o'zingiz o'chiring. | Удалите сообщение из чата сами. | Please delete the message from the chat yourself.
+Token faqat Railway > Variables bo'limiga yoziladi, chatga emas. | Токен вводится только в Railway > Variables, не в чат. | Tokens go only into Railway > Variables, not into the chat.
+Ishonch uchun uni yangisiga almashtiring. | Для надёжности замените его на новый. | To be safe, replace it with a new one.
+{} bo'yicha ochiq pozitsiya yo'q. | По {} нет открытой позиции. | No open position in {}.
+{} short pozitsiya, bot uning stop darajasini kuzatmaydi. | {}: короткая позиция, за её стопом бот не следит. | {} is a short position, the bot does not watch its stop.
+Stop TP dan past bo'lishi kerak. | Стоп должен быть ниже TP. | The stop must be below the TP.
+✅ {}: stop {}, TP {}. Narx yetganda xabar beraman. | ✅ {}: стоп {}, TP {}. Сообщу, когда цена дойдёт. | ✅ {}: stop {}, TP {}. I will message you when the price gets there.
+Bu faqat botdagi ogohlantirish, IBKR'ga buyurtma qo'yilmadi. | Это только оповещение бота, ордер в IBKR не выставлен. | This is only a bot alert, no order was placed at IBKR.
+🏦 IBKR savdolari | 🏦 Сделки IBKR | 🏦 IBKR trades
+🏦 IBKR'ni ulash | 🏦 Подключить IBKR | 🏦 Connect IBKR
+(faqat o'qish, bot buyurtma bera olmaydi) | (только чтение, бот не может выставлять ордера) | (read-only, the bot cannot place orders)
+<b>{}-hisob</b>: {} ta pozitsiya, holat {} | <b>Счёт {}</b>: позиций {}, на {} | <b>Account {}</b>: {} positions, as of {}
+Bot kuzatmaydi (opsion, valyuta yoki dollardan boshqa): | Бот не отслеживает (опционы, валюта или не в долларах): | Not tracked by the bot (options, currency or non-dollar):
+<b>Oxirgi savdolar</b> | <b>Последние сделки</b> | <b>Latest trades</b>
+Savdo topilmadi. | Сделок не найдено. | No trades found.
+IBKR bu hisobotni kuniga bir marta, savdo kuni yopilgach yangilaydi. Bugungi savdo ertaga ko'rinadi. | IBKR обновляет этот отчёт раз в день, после закрытия торгов. Сегодняшние сделки появятся завтра. | IBKR updates this report once a day after the close. Today's trades appear tomorrow.
+🟢 olindi {} ta, | 🟢 куплено {} шт., | 🟢 bought {} shares,
+🔴 sotildi {} ta, | 🔴 продано {} шт., | 🔴 sold {} shares,
+, natija {} $ | , результат {} $ | , result {} $
+IBKR hisoboti hozir olinyapti, biroz kuting. | Отчёт IBKR уже загружается, подождите немного. | The IBKR report is loading, please wait.
+IBKR hisoboti olinyapti, 1-2 daqiqagacha kuting. | Загружаю отчёт IBKR, подождите 1-2 минуты. | Loading the IBKR report, this takes up to 1-2 minutes.
+💼 Pozitsiyalar | 💼 Позиции | 💼 Positions
+✅ IBKR ulandi. | ✅ IBKR подключён. | ✅ IBKR connected.
+<b>IBKR: yangi savdolar</b> | <b>IBKR: новые сделки</b> | <b>IBKR: new trades</b>
+va yana {} ta | и ещё {} | and {} more
+IBKR tokenining muddati tugagan. IBKR'da yangi token yarating va Railway'dagi IBKR_TOKEN qiymatini almashtiring. | Срок токена IBKR истёк. Создайте новый токен в IBKR и замените значение IBKR_TOKEN в Railway. | The IBKR token has expired. Create a new token at IBKR and replace IBKR_TOKEN in Railway.
+IBKR tokeniga IP cheklovi qo'yilgan. IBKR'da tokenni IP maydonini bo'sh qoldirib qayta yarating. | На токен IBKR стоит ограничение по IP. Создайте его заново, оставив поле IP пустым. | The IBKR token has an IP restriction. Create it again with the IP field empty.
+IBKR_QUERY raqami noto'g'ri. IBKR'da Flex Queries sahifasidagi Query ID ni tekshiring. | Неверный номер IBKR_QUERY. Проверьте Query ID на странице Flex Queries в IBKR. | IBKR_QUERY is wrong. Check the Query ID on the Flex Queries page at IBKR.
+IBKR_TOKEN noto'g'ri. Railway'dagi qiymat to'liq va bo'sh joysiz ko'chirilganini tekshiring. | Неверный IBKR_TOKEN. Проверьте, что значение в Railway скопировано полностью и без пробелов. | IBKR_TOKEN is wrong. Check that the value in Railway was copied in full and without spaces.
+IBKR hisoboti XML emas. So'rov sozlamasida Format maydonini XML qiling. | Отчёт IBKR не в XML. Выберите в настройках запроса Format: XML. | The IBKR report is not XML. Set Format to XML in the query settings.
+IBKR hisobotida hisob ma'lumoti yo'q. So'rovda hisob tanlanganini tekshiring. | В отчёте IBKR нет данных счёта. Проверьте, выбран ли счёт в запросе. | The IBKR report has no account data. Check that an account is selected in the query.
+IBKR hisobotida tannarx yo'q. Open Positions bo'limida Select All ni belgilang. | В отчёте IBKR нет цены покупки. Отметьте Select All в разделе Open Positions. | The IBKR report has no cost price. Tick Select All in the Open Positions section.
+IBKR serveri javob bermadi, keyinroq o'zim qayta urinaman. | Сервер IBKR не ответил, позже попробую сам. | The IBKR server did not answer, I will try again later.
+IBKR hisobot bermadi (kod {}), keyinroq o'zim qayta urinaman. | IBKR не выдал отчёт (код {}), позже попробую сам. | IBKR returned no report (code {}), I will try again later.
+IBKR so'rovida {} bo'limi yo'q. So'rovni tahrirlab, uni qo'shing. | В запросе IBKR нет раздела {}. Отредактируйте запрос и добавьте его. | The IBKR query has no {} section. Edit the query and add it.
+🏦 <b>IBKR'ni ulash</b> (faqat o'qish, bir marta, 5 daqiqa) | 🏦 <b>Подключение IBKR</b> (только чтение, один раз, 5 минут) | 🏦 <b>Connect IBKR</b> (read-only, once, 5 minutes)
+<b>1. Hisobot yaratish</b> | <b>1. Создать отчёт</b> | <b>1. Create the report</b>
+interactivebrokers.com saytiga kiring: Performance &amp; Reports > Flex Queries. Activity Flex Query yonidagi + ni bosing. | Войдите на interactivebrokers.com: Performance &amp; Reports > Flex Queries. Нажмите + рядом с Activity Flex Query. | Log in to interactivebrokers.com: Performance &amp; Reports > Flex Queries. Press + next to Activity Flex Query.
+Sections: Open Positions (Summary, Select All) va Trades (Execution, Select All) | Sections: Open Positions (Summary, Select All) и Trades (Execution, Select All) | Sections: Open Positions (Summary, Select All) and Trades (Execution, Select All)
+Accounts: ikkala hisobni tanlang | Accounts: выберите оба счёта | Accounts: select both accounts
+Continue, keyin Create. Ro'yxatda so'rov yonidagi (i) belgisini bosib, Query ID raqamini yozib oling. | Continue, затем Create. В списке нажмите (i) рядом с запросом и запишите Query ID. | Continue, then Create. In the list press (i) next to the query and note the Query ID.
+<b>2. Token</b> | <b>2. Токен</b> | <b>2. Token</b>
+Shu sahifadagi Flex Web Service Configuration bo'limida xizmatni yoqing va token yarating. Muddat: 1 year. IP maydonini bo'sh qoldiring. | На той же странице в разделе Flex Web Service Configuration включите сервис и создайте токен. Срок: 1 year. Поле IP оставьте пустым. | On the same page, in Flex Web Service Configuration, turn the service on and create a token. Expiry: 1 year. Leave the IP field empty.
+Bot xizmati > Variables bo'limiga ikkita o'zgaruvchi qo'shing: | Сервис бота > Variables, добавьте две переменные: | Bot service > Variables, add two variables:
+IBKR_TOKEN: token | IBKR_TOKEN: токен | IBKR_TOKEN: the token
+Keyin Deploy ni bosing. | Затем нажмите Deploy. | Then press Deploy.
+⚠️ Tokenni hech qayerga, shu chatga ham yubormang. U faqat Railway'ga yoziladi. | ⚠️ Никуда не отправляйте токен, даже в этот чат. Он вводится только в Railway. | ⚠️ Do not send the token anywhere, not even to this chat. It goes only into Railway.
+Ikkinchi hisobingiz alohida login bilan ochilsa, xuddi shu ishni o'sha loginda qiling va IBKR_QUERY2, IBKR_TOKEN2 nomi bilan qo'shing. | Если второй счёт под отдельным логином, сделайте то же самое там и добавьте как IBKR_QUERY2, IBKR_TOKEN2. | If your second account has its own login, do the same there and add them as IBKR_QUERY2 and IBKR_TOKEN2.
+☪️ Halollik (AAOIFI): | ☪️ Халяль (AAOIFI): | ☪️ Halal (AAOIFI):
+<b>dastlab mos</b> | <b>предварительно подходит</b> | <b>passes first check</b>
+<b>tekshirish kerak</b> | <b>нужно проверить</b> | <b>needs checking</b>
+<b>mos emas</b> | <b>не подходит</b> | <b>does not pass</b>
+Foizli qarz: kapitalizatsiyaning {} qismi, chegara 30% | Процентный долг: {} капитализации, предел 30% | Interest-bearing debt: {} of market cap, limit 30%
+. O'rtacha kapitalizatsiya bo'yicha {}, ya'ni chegara atrofida | . По средней капитализации {}, то есть около предела | . On average market cap it is {}, so close to the limit
+. Ijara majburiyatisiz chegaradan past | . Без арендных обязательств ниже предела | . Below the limit without lease obligations
+Foizli qarz: ma'lumot yo'q | Процентный долг: нет данных | Interest-bearing debt: no data
+Foizli omonat: ma'lumot yo'q | Процентные вклады: нет данных | Interest-bearing deposits: no data
+Foizli omonat: pul va qog'ozlar jami {}, chegara 30% | Процентные вклады: деньги и бумаги всего {}, предел 30% | Interest-bearing deposits: cash and securities total {}, limit 30%
+. Qancha qismi foizli ekani ko'rsatilmagan | . Какая часть под процент, не раскрыто | . How much of it earns interest is not disclosed
+Foiz daromadi: tushum yo'q, ulushini hisoblab bo'lmaydi | Процентный доход: выручки нет, долю не посчитать | Interest income: no revenue, so no share can be worked out
+Foiz daromadi: tushumning {} qismi, chegara 5% | Процентный доход: {} выручки, предел 5% | Interest income: {} of revenue, limit 5%
+Foiz daromadi: ma'lumot yo'q | Процентный доход: нет данных | Interest income: no data
+Foiz daromadi: hisobotda alohida yo'q, taxminan ko'pi bilan {}, chegara 5% | Процентный доход: отдельно не указан, примерно не больше {}, предел 5% | Interest income: not reported separately, roughly {} at most, limit 5%
+Soha: {}. Asosiy faoliyati foiz, sug'urta, alkogol, tamaki yoki qimor bilan bog'liq | Отрасль: {}. Основной бизнес связан с процентами, страхованием, алкоголем, табаком или азартными играми | Industry: {}. Core business is tied to interest, insurance, alcohol, tobacco or gambling
+Soha: {}. Daromadida taqiqlangan qism bo'lishi mumkin, hisobotini tekshiring | Отрасль: {}. В доходах может быть запретная часть, проверьте отчёт | Industry: {}. Part of its income may be prohibited, check the report
+Soha: {}. Taqiqlangan sohalar ro'yxatida emas | Отрасль: {}. Не входит в список запретных | Industry: {}. Not on the prohibited list
+Soha: ma'lumot yo'q | Отрасль: нет данных | Industry: no data
+Soha va moliyaviy nisbatlar chegarada | Отрасль и финансовые показатели в пределах нормы | Industry and financial ratios are within limits
+Poklash: 1 aksiyaga yiliga {} (faqat foiz daromadi bo'yicha) | Очищение: {} на акцию в год (только по процентному доходу) | Purification: {} per share a year (interest income only)
+Foizdan boshqa harom daromad ulushi ochiq ma'lumotda yo'q, Musaffa yoki ulamo orqali tasdiqlang. | Доля иного запретного дохода в открытых данных не раскрыта, подтвердите в Musaffa или у учёного. | The share of other impure income is not in public data. Confirm with Musaffa or a scholar.
+☪️ Musaffa'da tekshirish | ☪️ Проверить в Musaffa | ☪️ Check on Musaffa
 fond yoki boshqa qog'oz: faqat texnik signal | фонд или другая бумага: только технический сигнал | fund or other security: technical signal only
 {}/7 darvoza yashil | {}/7 критериев зелёные | {}/7 gates green
 Kunlik skaner, | Дневной сканер, | Daily scan,

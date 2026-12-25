@@ -72,8 +72,12 @@ def key() -> str:
 
 
 async def call(model: str, prompt: str, effort: str, search: bool, schema: dict | None = None,
-               lang: str = "") -> dict:
-    body = {"systemInstruction": {"parts": [{"text": STYLE.replace("{til}", YOZUV[lang or LANG.get()])}]}, "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+               lang: str = "", image: tuple[str, str] | None = None) -> dict:
+    """image: (turi, base64), masalan grafik skrinshoti."""
+    parts: list[dict] = [{"text": prompt}]
+    if image:
+        parts.insert(0, {"inline_data": {"mime_type": image[0], "data": image[1]}})
+    body = {"systemInstruction": {"parts": [{"text": STYLE.replace("{til}", YOZUV[lang or LANG.get()])}]}, "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"maxOutputTokens": 32000, "thinkingConfig": {"thinkingLevel": effort.upper()}}}
     if search:
         body["tools"] = [{"google_search": {}}]
@@ -90,7 +94,8 @@ async def call(model: str, prompt: str, effort: str, search: bool, schema: dict 
     return r.json()
 
 
-async def generate(prompts: dict[bool, str], effort: str, schema: dict | None = None, lang: str = "") -> tuple[dict, bool]:
+async def generate(prompts: dict[bool, str], effort: str, schema: dict | None = None, lang: str = "",
+                   image: tuple[str, str] | None = None) -> tuple[dict, bool]:
     """Qidiruv bilan urinadi, bo'lmasa qidiruvsiz, limit tugasa yengilroq model bilan. Qaytaradi: (javob, qidiruv bo'ldimi)."""
     global _search_off_until
     if not key():
@@ -101,7 +106,7 @@ async def generate(prompts: dict[bool, str], effort: str, schema: dict | None = 
     last: Refused | None = None
     for model, search in tries:
         try:
-            return await call(model, prompts[search], effort, search, schema, lang), search
+            return await call(model, prompts[search], effort, search, schema, lang, image), search
         except httpx.HTTPError as e:
             raise AIError("Gemini'ga ulanib bo'lmadi yoki javob juda kechikdi, birozdan keyin urinib ko'ring") from e
         except Refused as e:
@@ -158,9 +163,9 @@ async def ask(question: str) -> str:
     return read(r) + ("" if searched else tr("\n\n(Internet qidiruvisiz javob, yangi raqamlarni tekshiring.)"))
 
 
-async def write(prompt: str, schema: dict, lang: str = "uz") -> dict:
-    """Berilgan manbalardan aniq maydonli matn: yangiliklar va kanal postlari uchun."""
-    r, _ = await generate({False: prompt}, "medium", schema, lang)
+async def write(prompt: str, schema: dict, lang: str = "uz", image: tuple[str, str] | None = None) -> dict:
+    """Berilgan manbalardan aniq maydonli matn: yangiliklar, kanal postlari va grafik skrinshoti uchun."""
+    r, _ = await generate({False: prompt}, "medium", schema, lang, image)
     try:
         t = json.loads("".join(p.get("text", "") for p in r["candidates"][0]["content"]["parts"] if not p.get("thought")))
         if all(k in t for k in schema["required"]):

@@ -160,7 +160,7 @@ async def stock(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     t, p, cap, size = x["t"], x["plan"], float(s.get("capital", "0")), None
     if cap and p and p["stop"] < p["entry"]:
         size = position_size(cap, float(s.get("risk", "1")), p["entry"], p["stop"], a.max_position)
-    return x | {"why": tr(x["why"]), "halal": x["halal"] | {"why": tr(x["halal"]["why"]), "checks": [[st, tr(w)] for st, w in x["halal"]["checks"]]}, "size": size, "cap": tr(report.big(a.company.market_cap)),
+    return x | {"why": tr(x["why"]), "halal": x["halal"] | {"why": tr(x["halal"]["why"]), "checks": [[st, tr(w)] for st, w in x["halal"]["checks"]]}, "pro": [tr(w) for w in x["pro"]], "con": [tr(w) for w in x["con"]], "size": size, "cap": tr(report.big(a.company.market_cap)),
                 "verdict": a.verdict, "gate_text": [tr(report.gate_text(a, g)) for g in a.gates], "notes": [tr(w) for w in report.warnings(a)],
                 "lists": [n for n in scan.LISTS if t in s.watchlist(n)]}
 

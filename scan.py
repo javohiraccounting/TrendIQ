@@ -6,7 +6,7 @@ from dataclasses import replace
 from html import escape as esc
 
 from pandas.tseries.holiday import (AbstractHolidayCalendar, GoodFriday, Holiday, USLaborDay, USMartinLutherKingJr,
-                                    USMemorialDay, USPresidentsDay, USThanksgivingDay, nearest_workday, sunday_to_monday)
+                                    USMemorialDay, USPresidentsDay, USThanksgivingDay, USFederalHolidayCalendar, nearest_workday, sunday_to_monday)
 
 from . import data, gates, halal
 from .model import Company
@@ -42,16 +42,21 @@ def complete(c: Company) -> bool:
     return c.source == FUND or bool(c.years and c.ttm and c.sector)
 
 
+def rejected(a: gates.Analysis) -> bool:
+    """Sifat filtridan o'tmagan. Fondda hisobot bo'lmagani uchun bu filtr qo'llanmaydi."""
+    return a.verdict == "CHETLANG" and a.company.source != FUND
+
+
 def armed(a: gates.Analysis) -> bool:
     """Kirish xabari beriladigan reja: sifati tekshirilgan va o'tgan, trend qizil emas, foyda/risk yetarli."""
     p, c = a.tech and a.tech["plan"], a.company
     known = a.gate("health").status != gates.NA or c.is_financial or c.source == FUND
-    return bool(p and known and a.verdict != "CHETLANG" and a.gate("tech").status != gates.BAD and p["rr"] >= MIN_RR)
+    return bool(p and known and not rejected(a) and a.gate("tech").status != gates.BAD and p["rr"] >= MIN_RR)
 
 
 def entry_state(a: gates.Analysis) -> str:
     """buy: 7 darvoza yashil; near: narx kirishga 3% yaqin va reja yaroqli; aks holda wait yoki avoid."""
-    if a.verdict == "CHETLANG":
+    if rejected(a):
         return "avoid"
     if a.verdict == "SOTIB OLSA BO'LADI":
         return "buy"
@@ -69,6 +74,34 @@ def note(a: gates.Analysis, today: dt.date) -> str:
     if 0 <= days <= 7:
         out.append(f"⚠️ hisobot {days} kundan keyin")
     return ", ".join(out)
+
+
+def close_time(d: dt.date) -> dt.time:
+    """Bayram oldidan birja 13:00 da yopiladi: Shukronalikdan keyingi juma, 24-dekabr, 3-iyul."""
+    early = (d.month, d.day) == (12, 24) or (d.month, d.day) == (7, 3) or d.month == 11 and d.weekday() == 4 and 23 <= d.day <= 29
+    return dt.time(13) if early else dt.time(16)
+
+
+def settle(d: dt.date) -> dt.date:
+    """T+1: bitim kunidan keyingi hisob-kitob kuni. Banklar yopiq Kolumb va Veteranlar kunida birja ishlaydi, hisob-kitob esa yo'q."""
+    banks = USFederalHolidayCalendar()
+    while True:
+        d += dt.timedelta(days=1)
+        if trading_day(d) and len(banks.holidays(d, d)) == 0:
+            return d
+
+
+def mood(vix: float | None) -> str:
+    """VIX bo'yicha bozor kayfiyati. Chegaralar umumiy qabul qilingan taxminiy darajalar."""
+    if vix is None:
+        return ""
+    if vix < 15:
+        return f"🌤 Bozor xotirjam (VIX {vix:.1f}): odatdagi hajmda ishlash mumkin."
+    if vix < 20:
+        return f"⛅️ Bozor odatiy holatda (VIX {vix:.1f})."
+    if vix < 30:
+        return f"🌧 Bozor xavotirda (VIX {vix:.1f}): yangi pozitsiyani kichikroq oling."
+    return f"⛈ Bozorda vahima (VIX {vix:.1f}): stoplar tez ishlaydi, shoshilmang."
 
 
 def in_zone(price: float, entry: float, stop: float) -> bool:
@@ -109,8 +142,16 @@ def rank(a: gates.Analysis) -> tuple:
     return (-green(a), -(a.composite or 0))
 
 
-def digest(found: list[tuple[gates.Analysis, str | None]], failed: list[str], day: dt.date, least: int) -> str:
-    """Kunlik xabar: eng kuchli yaqin kirishlar, qolgani tickerlar bilan. found: (tahlil, avvalgi holat)."""
+def state_line(x: dict) -> str:
+    """Kartaning bir qatorlik holati: zona, tasdiq, strategiya."""
+    where = {"zona": "zonada, tasdiq bor", "tasdiq": "zonada, tasdiq kutilmoqda", "yaqin": "kirishga yaqin"}.get(x["st"], "kutish")
+    y = x.get("strat")
+    return f"Holat: {where}" + (f" · {y['name']} {y['met']}/{y['of']}" if y and y["clear"] else "") + (f" · {esc(x['s'])}" if x.get("s") else "")
+
+
+def digest(found: list[tuple[gates.Analysis, str | None]], failed: list[str], day: dt.date, least: int, vix: float | None = None,
+           cards: dict[str, dict] | None = None) -> str:
+    """Kunlik xabar: eng kuchli yaqin kirishlar, qolgani tickerlar bilan. found: (tahlil, avvalgi holat), cards: signal kartalari."""
     hot = sorted((x for x in found if entry_state(x[0]) in ("buy", "near")), key=lambda x: rank(x[0]))
     strong = [x for x in hot if green(x[0]) >= least]
     weak = [x[0].company.ticker for x in hot if green(x[0]) < least]
@@ -118,12 +159,18 @@ def digest(found: list[tuple[gates.Analysis, str | None]], failed: list[str], da
     L = [f"<b>Kunlik skaner, {day:%d.%m.%Y}</b>",
          f"{len(found)} ta tekshirildi: kirishga yaqin va kuchli {len(strong)}, yaqin lekin kuchsiz {len(weak)}, "
          f"kuting {count('wait')}, chetlang {count('avoid')}."]
-    for a, old in strong[:TOP]:
+    if vix is not None:
+        L.insert(1, mood(vix))
+    for i, (a, old) in enumerate(strong[:TOP]):
         c, p = a.company, a.tech and a.tech["plan"]
         new = " 🆕" if old in ("wait", "avoid") else ""
-        L += ["", f"{'🟢' if entry_state(a) == 'buy' else '🟡'} <b>{c.ticker}</b> {usd(c.price)}{new}"]
+        medal = ("🥇", "🥈", "🥉")[i] if i < 3 else "🟢" if entry_state(a) == "buy" else "🟡"
+        L += ["", f"{medal} <b>{c.ticker}</b> {usd(c.price)}{new}"]
         if p:
             L.append(levels(p))
+        x = (cards or {}).get(c.ticker)
+        if x:
+            L.append(state_line(x))
         L.append(esc(note(a, day)))
     if strong[TOP:]:
         L += ["", "<b>Yana kuchli va yaqin:</b> " + ", ".join(a.company.ticker for a, _ in strong[TOP:])]
@@ -134,7 +181,7 @@ def digest(found: list[tuple[gates.Analysis, str | None]], failed: list[str], da
         L += ["", "⚠️ Bugun chetlanganlarga o'tdi: " + ", ".join(worse)]
     if failed:
         L += ["", "Ma'lumot yo'q yoki savdosi to'xtagan: " + ", ".join(failed)]
-    L += ["", "Narx kirish darajasiga tushsa, birja vaqtida alohida xabar beraman. Batafsil: ticker yozing."]
+    L += ["", "Narx kirish darajasiga tushsa, birja vaqtida alohida xabar beraman. Hamma kompaniya bo'yicha kirish, TP1 va sababi: /signal"]
     return "\n".join(L)
 
 
@@ -144,14 +191,22 @@ def due(rows: list, seen: dict[str, tuple[float, float]], now: float) -> list[st
             or seen[r["ticker"]][1] <= r["entry"] * NEAR]
 
 
-def alert(hits: list[tuple[dict, float]]) -> str:
-    """Bir vaqtda tushgan signallar bitta xabarda, kuchlisi oldinda."""
+def sign(conf: dict) -> str:
+    """Tasdiq holati bir qatorda."""
+    seen = [n for n, ok in conf["items"] if ok]
+    if conf["ok"]:
+        return "✅ Tasdiq bor: " + ", ".join(seen)
+    return f"⏳ Tasdiq hali yo'q ({len(seen)}/3). Kelsa, alohida xabar beraman"
+
+
+def alert(hits: list[tuple[dict, float]], why: dict[str, list[str]] | None = None, conf: dict[str, dict] | None = None) -> str:
+    """Bir vaqtda tushgan signallar bitta xabarda, kuchlisi oldinda. conf: taymfreym.confirm natijalari."""
     hits.sort(key=lambda x: (-x[0]["green"], -x[0]["rr"]))
-    L = ["🟢 <b>Kirish vaqti keldi</b>"]
+    L = ["🟢 <b>Narx kirish zonasiga tushdi</b>"]
     for r, p in hits[:TOP]:
-        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}", levels(r), esc(r["note"])]
+        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}", levels(r), *([sign(conf[r["ticker"]])] if conf and r["ticker"] in conf else []), esc(r["note"])] + [f"✅ {esc(x)}" for x in (why or {}).get(r["ticker"], [])[:3]]
     if hits[TOP:]:
         L += ["", "<b>Yana:</b>"] + [f"{r['ticker']} kirish {usd(r['entry'])}, stop {usd(r['stop'])}, TP1 {usd(r['tp1'])}" for r, _ in hits[TOP:]]
     r = hits[0][0]
-    L += ["", f"Nechta olish: <code>/hajm {r['ticker']} {r['entry']:.2f} {r['stop']:.2f}</code>"]
+    L += ["", f"Batafsil sababi: /signal {r['ticker']}", f"Nechta olish: <code>/hajm {r['ticker']} {r['entry']:.2f} {r['stop']:.2f}</code>"]
     return "\n".join(L)

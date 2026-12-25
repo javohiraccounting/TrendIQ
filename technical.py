@@ -76,6 +76,6 @@ def analyse(h: pd.DataFrame | None) -> dict | None:
         risk = entry - stop
         goals = [x for x in res if x - entry >= risk] or [entry + 2 * risk]
         tp2 = next((x for x in goals if x > goals[0] * 1.02), max(entry + 3 * risk, goals[0] + risk))
-        out["plan"] = {"entry": entry, "stop": stop, "tp1": goals[0], "tp2": tp2,
+        out["plan"] = {"low": s, "entry": entry, "stop": stop, "tp1": goals[0], "tp2": tp2,
                        "rr": (goals[0] - entry) / risk, "wait": p > entry + 0.5 * a}
     return out
