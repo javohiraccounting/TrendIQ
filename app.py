@@ -2163,6 +2163,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
             app.bot_data["store"].seed(folder)
         app.bot_data["store"].add_once("royxat524", royxat524.TICKERS)
         app.bot_data["store"].add_once("royxat665", royxat524.HALOL)
+        app.bot_data["store"].add_once("royxat679", royxat524.YUBORGAN)
         app.bot_data["store"].recheck("qayta19")
     if app.bot_data["store"].get("cards_v") != CARDS:
         signallar.expire(app.bot_data["store"])

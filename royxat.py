@@ -1,4 +1,4 @@
-"""1-ro'yxatga bir marta qo'shiladigan kompaniyalar: foydalanuvchi yuborgan 524 ta va HALOL."""
+"""1-ro'yxatga bir marta qo'shiladigan kompaniyalar: foydalanuvchi yuborgan 524 ta, HALOL va YUBORGAN."""
 TICKERS = """
 A AAPL ABBV ABEV ABNB ABT ACGL ACI ACN ADBE ADI ADM ADP ADSK ADYEY AEE AEHR AEM AEP AFL AIG AJG AKAM ALC ALL ALNY AMAT AMD AME
 AMGN AMKR AMRZ AMX AMZN ANET AON APD APH APO APP ARGX ARM ASML ASTS ASX ATO AU AVEX AVGO AVTR AXIA AXP AZN AZO B BABA BAC BAP BAX
@@ -28,3 +28,6 @@ JBHT JHX JLL LECO LII LOGI LSCC MAIR MANH MAS MDB MDGL MEDP MLI MOD MTSI NBIX ND
 PHM PKG PNR PR PSO PTC Q QGEN RBA RBC RBRK RDY RGLD RL RMBS RPM RRC RS S SAIL SITM SN SNN SOLS STE STN SWKS TEAM TEM TOL TRMB TSEM
 TWLO TYL U ULS UMC UTHR VLTO VNOM VRSN WAT WIT WSM WSO WST WTS XPO ZBRA ZS ZTO
 """.split()
+# 2026-12-26: foydalanuvchi yuborgan 778 qog'ozli fayldan AAOIFI bo'yicha "dastlab mos" chiqqan va botda yo'q 14 ta kompaniya.
+# Bu ro'yxatda bozor qiymati va kunlik savdo chegarasi qo'yilmagan (SPOK va DMLP savdosi kam).
+YUBORGAN = "AG ARLP BB BSM BTE BTG DHT DMLP HL INSW KRP PATH SPOK TTD".split()
