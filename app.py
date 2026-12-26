@@ -45,6 +45,15 @@ from .report import usd
 from .storage import Guest, Store, position_size
 from .til import LANG, LANGS, tr
 
+try:        # kripto rejasi alohida fayl: app.py yonida yoki bitta papka yuqorida turishi mumkin
+    from . import crypto_signal
+except ImportError:
+    try:
+        sys.path.append(str(Path(__file__).resolve().parent.parent))
+        import crypto_signal
+    except ImportError:
+        crypto_signal = None
+
 log = logging.getLogger("bot")
 HERE = Path(__file__).resolve().parent
 ROOT = HERE if (HERE / "requirements.txt").exists() else HERE.parent
@@ -59,15 +68,16 @@ COMMANDS = [
     ("texnik", "4 taymfreymli texnik tahlil"), ("tahlil", "Aksiyaning to'liq tahlili"), ("qiymat", "O'z farazingiz bilan DCF"),
     ("hisobot", "AI: 3000+ so'zli hisobot"), ("ai", "AI ga savol"),
     ("royxat", "Kuzatuv ro'yxati"), ("qosh", "Ro'yxatga qo'shish"), ("ochir", "Ro'yxatdan o'chirish"),
-    ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("ogoh", "Narx ogohlantirishlari"),
+    ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("haftalik", "Haftalik reja va saralash"), ("ogoh", "Narx ogohlantirishlari"),
     ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("stop", "Pozitsiyaga stop va TP qo'yish"), ("yop", "Pozitsiyani yopish"), ("ibkr", "IBKR pozitsiya va savdolari"),
+    ("kripto", "Kripto rejasi: narxlar va kirishlar"), ("olindi", "Kripto xaridini yozish"), ("bekor", "Oxirgi kripto xaridini o'chirish"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
     ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
     ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
 ]
 
-VERSION = 12
+VERSION = 14
 CARDS = "4"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -83,6 +93,7 @@ HELP = """<b>Tahlil</b>
 /qosh 2 NVDA LLY: ikkinchi ro'yxatga
 /ochir 2 NVDA · /royxat
 /skaner: hozir tekshirish (har ish kuni 18:00 da o'zi ishlaydi)
+/haftalik: haftalik reja va saralash (shanba 10:00 da o'zi keladi)
 /kuch 5: faqat kamida 5 ta darvozasi yashillar bo'yicha kirish xabari
 
 <b>Ogohlantirish</b>
@@ -94,6 +105,11 @@ HELP = """<b>Tahlil</b>
 /pozitsiyalar · /yop TEVA 41 5 (narx, soni) · /jurnal
 /stop TEVA 37.8 41.1: stop va TP qo'yish
 /ibkr: IBKR'dagi pozitsiya va savdolarni o'zi olib keladi
+
+<b>Kripto</b>
+/kripto: narxlar va keyingi kirishlar · /kripto BTC: 5 ta kirish
+/olindi BTC 45000: xaridni yozish · /bekor BTC: oxirgi yozuvni o'chirish
+/kripto kapital 2000: kripto uchun ajratilgan summa
 
 <b>Risk</b>
 /portfel 5000 1: kapital $5000, bitta bitimda 1% risk
@@ -144,9 +160,9 @@ GUEST_HELP = """<b>Tahlil</b>
 Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi va moliyaviy maslahat emas."""
 
 # Mehmon: egasi ruxsat bermagan, lekin bot ochiq bo'lgani uchun foydalanayotgan akkaunt. Ro'yxatda yo'q narsa unga yopiq
-GUEST_COMMANDS = ("ilova", "signal", "texnik", "tahlil", "qiymat", "hisobot", "ai", "royxat", "qosh", "ochir", "skaner", "ogoh", "pozitsiyalar", "pozitsiya",
+GUEST_COMMANDS = ("ilova", "haftalik", "signal", "texnik", "tahlil", "qiymat", "hisobot", "ai", "royxat", "qosh", "ochir", "skaner", "ogoh", "pozitsiyalar", "pozitsiya",
                   "stop", "yop", "jurnal", "portfel", "hajm", "zakot", "dars", "yangiliklar", "til", "sozlama", "yordam", "xato")
-GUEST_PRESS = ("t", "k", "kapital", "til", "poz", "tf", "nega", "keyin", "demo", "buy", "xarid", "sot", "yangi", "forget")
+GUEST_PRESS = ("hafta", "sig", "taqvim", "t", "k", "kapital", "til", "poz", "tf", "nega", "keyin", "demo", "buy", "xarid", "sot", "yangi", "forget")
 GUESTS_MAX, GUEST_MINUTE, APP_MINUTE, GUEST_DAY = 200, 20, 60, 500      # nechta mehmon; bittasiga daqiqasiga va kuniga nechta so'rov
 AI_USER, AI_ALL, FAULTS = 5, 60, 10     # kuniga: bir mehmonga AI, hamma mehmonga AI, bir mehmondan xato xabari
 SLOW = "Juda tez yozyapsiz yoki bugungi chegara tugadi. Bir ozdan keyin urinib ko'ring."
@@ -224,6 +240,10 @@ def split(text: str, n: int = 4000) -> list[str]:
         else:
             cur = f"{cur}\n{line}" if cur else line
     return out + [cur] if cur else out
+
+
+async def haftalik(update: Update, ctx: Ctx) -> None:
+    await qoshimcha.weekly_now(update, ctx)
 
 
 async def analyse(ticker: str) -> gates.Analysis:
@@ -503,14 +523,15 @@ async def forget(update: Update, ctx: Ctx, x: str) -> None:
     await say(update, "✅ Hamma ma'lumotingiz o'chirildi. Qaytadan boshlash: /start")
 
 
-async def tell(bot: Bot, s: Store, text: str | Callable[[str], str], skip: str = "") -> None:
+async def tell(bot: Bot, s: Store, text: str | Callable[[str], str], skip: str = "", kb: Callable[[str], Kb] | None = None) -> None:
     """Xabarni hamma ruxsatli akkauntlarga o'z tilida yuboradi (text funksiya bo'lsa, u tayyor tarjimani beradi). Biri botni bloklagan bo'lsa, qolganlariga baribir boradi."""
     sent, last = 0, None
     for uid in [u for u in (s.get("owner"), *members(s)) if u != skip]:
         try:
             lang = lang_of(s, uid)
-            for part in split(text(lang) if callable(text) else tr(text, lang)):
-                await bot.send_message(uid, part, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+            parts = split(text(lang) if callable(text) else tr(text, lang))
+            for i, part in enumerate(parts, 1):
+                await bot.send_message(uid, part, parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=kb(lang) if kb and i == len(parts) else None)
             sent += 1
         except TelegramError as e:
             log.warning("xabar bormadi: %s", e)
@@ -709,6 +730,8 @@ async def on_button(update: Update, ctx: Ctx) -> None:
         await lesson_button(update, ctx, rest)
     elif kind == "m":
         await tugma.on_press(update, ctx, rest)
+    elif kind == "c":
+        await crypto_say(update, ctx, f"/kripto {rest}")
     elif kind == "l":
         await set_lang(update, ctx, rest)
     elif kind == "p":
@@ -1004,6 +1027,65 @@ async def first_cards(ctx: Ctx) -> None:
     waited = time.monotonic() - bd.get("fill_at", -3600) >= 3600
     if s.get("cards_v") != CARDS and waited or len(s.missing()) >= 10 and waited:
         await run_scan(ctx.bot, bd)
+
+
+# ---------- kripto (faqat egasi va u ruxsat bergan akkauntlar) ----------
+async def crypto(bd: dict, work: Callable, send: Callable | None = None) -> object:
+    """crypto_signal.Signal bilan alohida oqimda ishlaydi: undagi tarmoq so'rovi botni to'xtatib qo'ymaydi, baza ham shu oqimda ochiladi."""
+    def run() -> object:
+        db = crypto_signal.open_db(bd["db"].parent / "crypto.db")
+        try:
+            return work(crypto_signal.Signal(db, send, capital=bd["store"].get("crypto_capital") or None))
+        finally:
+            db.close()
+    async with bd["crypto_lock"]:       # bitta xarid ikki marta yozilmasin
+        return await asyncio.to_thread(run)
+
+
+async def crypto_say(update: Update, ctx: Ctx, text: str) -> None:
+    if guest():
+        return
+    if not crypto_signal:
+        await say(update, "crypto_signal.py fayli topilmadi. Uni GitHub'da app.py turgan papkaga yuklang.")
+        return
+    await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
+    ans = await crypto(ctx.bot_data, lambda c: c.handle(text))
+    coins = [Btn(c, callback_data=f"c:{c}") for c in crypto_signal.PLAN]
+    await say(update, esc(ans or crypto_signal.HELP, quote=False), reply_markup=Kb([coins[i:i + 6] for i in range(0, len(coins), 6)]))
+
+
+async def kripto(update: Update, ctx: Ctx) -> None:
+    if ctx.args and ctx.args[0].lower() == "kapital":
+        x = number("".join(ctx.args[1:])) if ctx.args[1:] else 0
+        if not 0 < x < 1e9:
+            await say(update, "Bunday yozing: <code>/kripto kapital 2000</code>")
+            return
+        store(ctx).set("crypto_capital", x)
+        await say(update, f"✅ Kripto kapitali: {usd(x)}. Har kirishdagi summa shundan hisoblanadi.")
+        return
+    await crypto_say(update, ctx, " ".join(["/kripto", *ctx.args[:1]]))
+
+
+async def olindi(update: Update, ctx: Ctx) -> None:
+    await crypto_say(update, ctx, " ".join(["/olindi", *ctx.args]))
+
+
+async def bekor(update: Update, ctx: Ctx) -> None:
+    await crypto_say(update, ctx, " ".join(["/bekor", *ctx.args]))
+
+
+async def crypto_job(ctx: Ctx) -> None:
+    """Har daqiqada: narx kirish darajasiga tushsa, egasiga xabar. Xabar ketmasa, daraja belgilanmaydi va keyingi safar qayta yuboriladi."""
+    bd, loop = ctx.bot_data, asyncio.get_running_loop()
+    if not crypto_signal or not bd["store"].get("owner"):
+        return
+
+    def send(text: str) -> None:
+        asyncio.run_coroutine_threadsafe(tell(ctx.bot, bd["store"], esc(text, quote=False)), loop).result(60)
+    try:
+        await crypto(bd, lambda c: c.tick(), send)
+    except (TelegramError, TimeoutError) as e:
+        log.warning("kripto xabari bormadi: %s", e)
 
 
 # ---------- ogohlantirish ----------
@@ -1381,7 +1463,7 @@ async def autopost(ctx: Ctx) -> None:
 async def newsroom(ctx: Ctx) -> None:
     if not store(ctx).get("owner"):
         return
-    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.review, qoshimcha.follow_job, qoshimcha.channel_week):
+    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.weekly, qoshimcha.review, qoshimcha.follow_job, qoshimcha.channel_week):
         try:
             await job(ctx)
         except Exception:       # bittasi ishlamasa, qolganlari to'xtamasin
@@ -1803,11 +1885,11 @@ async def setup(app: Application) -> None:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
-        if uid and not s.get(f"menu6:{uid}"):
+        if uid and not s.get(f"menu8:{uid}"):
             try:
                 lang = lang_of(s, uid)
                 await app.bot.send_message(uid, tr(f"✅ Bot yangilandi ({VERSION}-versiya). Signallar bir necha daqiqada tayyor bo'ladi.", lang), reply_markup=tugma.keyboard(lang))
-                s.set(f"menu6:{uid}", 1)
+                s.set(f"menu8:{uid}", 1)
             except TelegramError as e:
                 log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
@@ -1819,7 +1901,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
         b = b.request(request).get_updates_request(request)
     app = b.build()
     app.bot_data.update(store=Store(db), db=db, guests=OrderedDict(), code=new_code(), wrong=0, files=db.parent / "darslar",
-                        scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), ibkr_lock=asyncio.Lock(), pause=1.0, seen={})
+                        scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), ibkr_lock=asyncio.Lock(), crypto_lock=asyncio.Lock(), week_lock=asyncio.Lock(), pause=1.0, seen={})
     if seed:
         for folder in dict.fromkeys((seed, ROOT / "seed", ROOT, HERE)):      # fayllar papkali ham, papkasiz ham yuklangan bo'lishi mumkin
             app.bot_data["store"].seed(folder)
@@ -1837,6 +1919,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     app.add_handler(MessageHandler(filters.Document.ALL & filters.ChatType.PRIVATE, lesson_file))
     app.add_error_handler(errors)
     app.job_queue.run_repeating(watch_prices, interval=180, first=15)
+    app.job_queue.run_repeating(crypto_job, interval=60, first=40)
     app.job_queue.run_repeating(newsroom, interval=300, first=30)
     app.job_queue.run_repeating(ibkr_job, interval=900, first=45)
     app.job_queue.run_repeating(first_cards, interval=600, first=20)

@@ -17,6 +17,7 @@ from .til import LANGS, tr
 
 MENU = [["🤖 TrendIQ AI: savol bering"], ["📡 Signallar"], ["📈 Tahlil", "🔍 Skaner"], ["⭐ Kuzatuv", "📓 Jurnal"], ["💼 Pozitsiyalar", "⚙️ Sozlama"],
         ["📊 Demo savdo", "📅 Taqvim"], ["📚 Darslik", "📰 Yangiliklar"], ["❓ Yordam", "📱 Ilova"]]
+APP, CRYPTO = "📱 Ilova", "🪙 Kripto"      # egasida Ilova o'rnida Kripto turadi, mehmonda Ilova
 REPORT = "🐞 Xato haqida yozish"        # faqat mehmonda
 SIZES = (1_000, 10_000, 100_000)
 SHARES = (3, 5, 10)
@@ -25,12 +26,13 @@ WAIT = 900              # so'ralgan javobni kutish vaqti, soniya
 
 
 def keyboard(lang: str | None = None) -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup([[KeyboardButton(tr(b, lang)) for b in row] for row in [*MENU, *([[REPORT]] if A.guest() else [])]], resize_keyboard=True, is_persistent=True)
+    rows = [*MENU, [REPORT]] if A.guest() else [[CRYPTO if b == APP else b for b in row] for row in MENU]
+    return ReplyKeyboardMarkup([[KeyboardButton(tr(b, lang)) for b in row] for row in rows], resize_keyboard=True, is_persistent=True)
 
 
 def pressed(text: str) -> str | None:
     """Tugma yozuvi (istalgan tilda) -> o'zbekcha nomi."""
-    return next((b for row in [*MENU, [REPORT]] for b in row for lang in LANGS if tr(b, lang) == text), None)
+    return next((b for row in [*MENU, [REPORT, CRYPTO]] for b in row for lang in LANGS if tr(b, lang) == text), None)
 
 
 def expect(ctx: A.Ctx, what: str) -> None:
@@ -41,6 +43,9 @@ async def on_text(update: Update, ctx: A.Ctx, text: str) -> bool:
     """Menyu tugmasi yoki bot so'ragan javob bo'lsa bajaradi."""
     b = pressed(text)
     what, at = ctx.user_data.pop("wait", None) or ("", 0.0)
+    if b == CRYPTO and A.guest():
+        await A.say(update, "Bu bo'lim faqat bot egasiga ochiq.")
+        return True
     if b:
         ctx.args = []
         await ACTIONS[b](update, ctx)
@@ -96,6 +101,13 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await {"tf": Q.frames, "nega": Q.why, "keyin": Q.after}[act](update, ctx, x)
     elif act in ("kansig", "xulosa", "kannat"):
         await {"kansig": Q.channel_signals, "xulosa": Q.review_switch, "kannat": Q.channel_results}[act](update, ctx)
+    elif act == "hafta":
+        await Q.weekly_now(update, ctx)
+    elif act == "sig":
+        ctx.args = []
+        await A.signal(update, ctx)
+    elif act == "taqvim":
+        await calendar(update, ctx)
     elif act == "ruxsat":
         ctx.args = []
         await A.ruxsat(update, ctx)
@@ -166,6 +178,7 @@ async def last_scan(update: Update, ctx: A.Ctx) -> None:
         L.append("Hozir mos kirish yo'q. Kutish ham qaror.")
     await A.say(update, "\n".join(L), reply_markup=Kb([
         *[[Btn(r["t"], callback_data=f"m:t:{r['t']}") for r in top[i:i + 5]] for i in range(0, len(top), 5)],
+        [Btn(tr("🗓 Haftalik saralash"), callback_data="m:hafta:")],
         *([] if A.guest() else [[Btn(tr("🔄 Hozir tekshirish"), callback_data="m:skan:")]])]))
 
 
@@ -296,4 +309,4 @@ async def demo_reset(update: Update, ctx: A.Ctx, x: str) -> None:
 
 
 ACTIONS = dict(zip((b for row in MENU for b in row),
-                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, A.dars, A.yangiliklar, A.yordam, A.ilova))) | {REPORT: A.xato}
+                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, A.dars, A.yangiliklar, A.yordam, A.ilova))) | {REPORT: A.xato, CRYPTO: A.kripto}

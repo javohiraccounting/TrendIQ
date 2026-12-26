@@ -6,6 +6,7 @@ import asyncio
 import base64
 import datetime as dt
 import html
+import json
 import re
 import time
 from html import escape as esc
@@ -17,7 +18,7 @@ from telegram.error import TelegramError
 
 from . import ai, app as A, charts, data, halal, news, report, scan, signallar, taymfreym, technical
 from .model import Company
-from .report import usd
+from .report import HICON, usd
 from .storage import Store
 from .til import LANG, tr
 
@@ -513,7 +514,7 @@ async def review_switch(update: Update, ctx: A.Ctx) -> None:
     s = A.store(ctx)
     on = s.get("review", "1") != "1"
     s.set("review", int(on))
-    await A.say(update, "Haftalik (shanba 10:00) va oylik (har oyning 1-kuni 08:00) xulosa yoqildi." if on else "Haftalik va oylik xulosa o'chirildi.")
+    await A.say(update, "Haftalik reja, saralash va xulosa (shanba 10:00) hamda oylik (har oyning 1-kuni 08:00) xulosa yoqildi." if on else "Haftalik va oylik xulosa o'chirildi.")
 
 
 async def review_text(s: Store, day: dt.date, month: bool) -> str:
@@ -552,6 +553,134 @@ async def review_text(s: Store, day: dt.date, month: bool) -> str:
         ["1. Har bir aksiyani bugun ham sotib olarmidim?", "2. Qaysi bitimda rejadan chiqdim va nega?", "3. Kelasi oyga bitta qoida: nimani yaxshilayman?"] if month else
         ["1. Bu hafta hamma bitim reja bo'yicha bo'ldimi?", "2. Stoplar joyidami, narx yaqinlashganmi?", "3. Kelasi hafta qaysi hisobot va ma'lumotlar kutilyapti? /yangiliklar"])
     return "\n".join(L)
+
+
+async def week_data(bd: dict) -> dict:
+    async with bd["week_lock"]:         # bir vaqtda so'ralsa, narxlar bir marta yuklanadi
+        return await week_load(bd)
+
+
+async def week_load(bd: dict) -> dict:
+    """Haftalik xabar uchun umumiy ma'lumot, 1 soat saqlanadi: rejasi bor aksiyalarning oxirgi yopilish narxi bo'yicha holati, bozor va taqvim.
+    Kunlik skaner birja ochilishidan oldin ishlaydi, shuning uchun juma narxi shu yerda alohida olinadi."""
+    at, d = bd.get("week") or (0.0, None)
+    if d and time.monotonic() - at < 3600:
+        return d
+    s, day = bd["store"], dt.datetime.now(A.TASHKENT).date()
+    cards = [json.loads(r["body"]) for r in s.run("SELECT body FROM cards WHERE st<>''")]
+    cards = [x for x in cards if x["armed"] and x["plan"] and not x["avoid"]]
+    try:
+        hist = await asyncio.to_thread(data.histories, [x["t"] for x in cards]) if cards else {}
+    except Exception as e:
+        log.warning("haftalik narxlar olinmadi: %s", e)
+        hist = {}
+    for x in cards:
+        h = hist.get(x["t"])
+        if h is not None and len(h) >= 40:
+            x["p"], x["conf"], x["day"] = float(h["Close"].iloc[-1]), taymfreym.confirm(h), h.index[-1].date().isoformat()
+        x["st"] = signallar.place(x["p"], x["plan"], x["armed"], x["avoid"], x["conf"])
+    try:
+        index = await asyncio.to_thread(data.histories, ["SPY", "QQQ", "^VIX"], "1mo")
+    except Exception as e:
+        log.warning("haftalik bozor holati olinmadi: %s", e)
+        index = {}
+    d = {"cards": cards, "at": max((x["day"] for x in cards), default=""), "stale": len(hist) < len(cards) / 2, "index": index,
+         "events": await asyncio.to_thread(news.calendar, day, day + dt.timedelta(days=14))}
+    bd["week"] = (time.monotonic() - (3000 if d["stale"] else 0), d)        # to'liq bo'lmasa, 10 daqiqadan keyin qayta olinadi
+    return d
+
+
+def mood(index: dict) -> str:
+    """Bozor kayfiyati: indekslarning haftalik o'zgarishi va VIX."""
+    out = []
+    for t, name in (("SPY", "S&P 500"), ("QQQ", "Nasdaq 100")):
+        h = index.get(t)
+        if h is not None and len(h) > 5:
+            c = h["Close"].dropna()
+            before = c[c.index <= c.index[-1] - pd.Timedelta(days=7)]
+            if len(before):
+                out.append(f"{name} haftada {c.iloc[-1] / before.iloc[-1] - 1:+.1%}")
+    h = index.get("^VIX")
+    if h is not None and len(h):
+        v = float(h["Close"].dropna().iloc[-1])
+        out.append(f"VIX {v:.0f}, " + ("bozor xotirjam" if v < 16 else "odatdagi holat" if v < 22 else "xavotir yuqori" if v < 30 else "qo'rquv kuchli"))
+    return " · ".join(out)
+
+
+def week_plan(s: Store, d: dict, now: dt.datetime) -> str:
+    """Haftalik tahlil rejasi: bot bajara oladigan qismi to'ldirilgan holda."""
+    day, end = now.date(), (now.date() + dt.timedelta(days=14)).isoformat()
+    own = {p["ticker"] for p in s.positions()}
+    watched = own | set(s.watchlist())
+    rep = sorted((c.earnings_date, t not in own, t) for t, (_, c) in s.companies().items() if t in watched and c.earnings_date and day.isoformat() <= c.earnings_date <= end)
+    L = ["🗓 <b>Haftalik tahlil rejasi</b>", "Raqamlarni oldindan yig'ib qo'ydim, sizga ko'rib chiqish qoldi.", "", "<b>1. Kelgusi 2 hafta</b>"]
+    ev = [e for e in d["events"] or [] if e.at > now]
+    L += [news.event_line(e, day=True) for e in ev[:5]] or ["Iqtisodiy taqvim hozir olinmadi." if d["events"] is None else "Muhim iqtisodiy ma'lumot yo'q."]
+    fomc = next((x for x in news.FOMC if x >= day), None)
+    if fomc and fomc.isoformat() <= end:
+        L.append(f"Keyingi Fed qarori: {fomc:%d.%m.%Y}, kechasi")
+    if rep:
+        L.append(f"Hisobot beradigan aksiyalar: {len(rep)} ta. " + ", ".join(f"{t} {x[8:]}.{x[5:7]}" for x, _, t in rep[:6]))
+    shut = [x for x in (day + dt.timedelta(days=i) for i in range(14)) if x.weekday() < 5 and not scan.trading_day(x)]
+    if shut:
+        L.append("Birja yopiq kunlar: " + ", ".join(f"{x:%d.%m}" for x in shut))
+    return "\n".join(L + ["", "<b>2. Bozor kayfiyati</b>", mood(d["index"]) or "Indekslar hozir olinmadi.",
+                          "", "<b>3. Nomzodlar</b>", "Saralangan ro'yxat keyingi xabarda.",
+                          "", "<b>4. Chuqurroq ko'rish</b>", "Ro'yxatdagi tickerni bosing: kirish, stop, TP1 va sababi chiqadi.",
+                          "", "<b>5. Kuzatish</b>", "Narx kirish zonasiga tushsa, o'zim xabar beraman. O'z darajangiz uchun: <code>/ogoh TEVA 39.4</code>" if not A.guest() else
+                          "O'z darajangizga ogohlantirish qo'ying: <code>/ogoh TEVA 39.4</code>",
+                          "", "<b>6. O'tgan hafta</b>", "Bitimlaringizni va xatolarni ko'rib chiqing: /jurnal"])
+
+
+def week_screen(s: Store, d: dict, now: dt.datetime) -> tuple[str, list[str]]:
+    """Haftalik saralash matni va undagi tickerlar."""
+    seen = {r["ticker"] for r in s.run(s.scope)}
+    rows = sorted((x for x in d["cards"] if x["t"] in seen), key=lambda x: (-x["green"], -(x["score"] or 0), x["t"]))
+    go, wait, near = ([x for x in rows if x["st"] == st] for st in (signallar.ZONE, signallar.CONF, signallar.NEAR))
+    ball = lambda x: f"<b>{x['t']}</b>" + (f" ({x['score']:.0f})" if x["score"] else "") + (f" ☪️{HICON[x['halal']]}" if x["halal"] in HICON else "")
+    L = ["🔍 <b>Haftalik saralash</b>", f"{now:%d.%m.%Y %H:%M}" + (f" · narxlar {d['at'][8:]}.{d['at'][5:7]} yopilishi" if d["at"] else "")]
+    if d["stale"]:
+        L.append("⚠️ Yangi narxlar to'liq olinmadi, oxirgi skaner raqamlari ishlatildi.")
+    L += ["", f"🟢 <b>Nomzodlar: {len(go)} ta</b>"]
+    L += [f"{ball(x)}: narx {usd(x['p'])}, kirish {usd(x['plan']['entry'])} gacha, stop {usd(x['plan']['stop'])}, TP1 {usd(x['plan']['tp1'])}" for x in go[:10]] or [
+        "Hozir hamma sharti bajarilgan aksiya yo'q. Kutish ham qaror."]
+    L += ["", f"🔵 <b>Zonada, tasdiq kutilmoqda: {len(wait)} ta</b>"] + [f"{ball(x)}: narx {usd(x['p'])}, stop {usd(x['plan']['stop'])}" for x in wait[:8]] if wait else []
+    L += ["", f"🟡 <b>Kuzatuvda, kirishga yaqin: {len(near)} ta</b>"] + [
+        f"{ball(x)}: narx {usd(x['p'])}, kirish {usd(x['plan']['entry'])}" for x in near[:10]] if near else []
+    if len(go) > 10 or len(wait) > 8 or len(near) > 10:
+        L.append("Hammasi: /signal")
+    L += ["", "Qavsdagi son: kompaniyaning 100 ballik bahosi. Yashil bo'lsa ham darhol olmang: birja ochilganda narx hali zonada bo'lsagina kiring.",
+          "<i>Avtomatik hisob, moliyaviy maslahat emas.</i>"]
+    return "\n".join(L), [x["t"] for x in (*go[:10], *wait[:8], *near[:10])][:16]
+
+
+def week_buttons(ts: list[str], lang: str | None = None) -> Kb:
+    return Kb([*[[Btn(t, callback_data=f"s:t:{t}") for t in ts[i:i + 4]] for i in range(0, len(ts), 4)],
+               [Btn(tr("📅 Taqvim", lang), callback_data="m:taqvim:"), Btn(tr("📡 Signallar", lang), callback_data="m:sig:")]])
+
+
+async def weekly_now(update: Update, ctx: A.Ctx) -> None:
+    s, now = A.store(ctx), dt.datetime.now(A.TASHKENT)
+    await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
+    d = await week_data(ctx.bot_data)
+    text, ts = week_screen(s, d, now)
+    await A.say(update, week_plan(s, d, now))
+    await A.say(update, text, reply_markup=week_buttons(ts))
+
+
+async def weekly(ctx: A.Ctx) -> None:
+    """Shanba 10:00 da reja va saralash. Skaner hali biror marta tugamagan bo'lsa, u tugagach yuboriladi."""
+    s, now = A.store(ctx), dt.datetime.now(A.TASHKENT)
+    if (s.get("review", "1") != "1" or now.weekday() != 5 or now.hour < 10 or s.get("week_plan") == str(now.date())
+            or not signallar.counts(s) or ctx.bot_data["scan_lock"].locked()):
+        return
+    d = await week_data(ctx.bot_data)
+    if d["stale"] and now.hour < 12:        # Yahoo cheklagan bo'lsa, keyingi safar qayta uriniladi
+        return
+    s.set("week_plan", now.date())
+    text, ts = week_screen(s, d, now)
+    await A.tell(ctx.bot, s, week_plan(s, d, now))
+    await A.tell(ctx.bot, s, text, kb=lambda lang: week_buttons(ts, lang))
 
 
 async def review(ctx: A.Ctx) -> None:

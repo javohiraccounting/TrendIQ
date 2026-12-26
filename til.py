@@ -13,6 +13,88 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+Haftalik reja va saralash | План недели и отбор | Weekly plan and screening
+🗓 Haftalik saralash | 🗓 Отбор недели | 🗓 Weekly screening
+/haftalik: haftalik reja va saralash (shanba 10:00 da o'zi keladi) | /haftalik: план недели и отбор (приходит сам в субботу в 10:00) | /haftalik: weekly plan and screening (comes by itself on Saturday at 10:00)
+Haftalik reja, saralash va xulosa (shanba 10:00) hamda oylik (har oyning 1-kuni 08:00) xulosa yoqildi. | План недели, отбор и итоги (суббота 10:00), а также итоги месяца (1-го числа в 08:00) включены. | The weekly plan, screening and review (Saturday 10:00) and the monthly review (the 1st at 08:00) are on.
+🗓 <b>Haftalik tahlil rejasi</b> | 🗓 <b>План анализа на неделю</b> | 🗓 <b>Weekly analysis plan</b>
+Raqamlarni oldindan yig'ib qo'ydim, sizga ko'rib chiqish qoldi. | Цифры я уже собрал, вам осталось просмотреть. | I have already gathered the numbers, you only need to look through them.
+<b>1. Kelgusi 2 hafta</b> | <b>1. Ближайшие 2 недели</b> | <b>1. The next 2 weeks</b>
+Iqtisodiy taqvim hozir olinmadi. | Экономический календарь сейчас недоступен. | The economic calendar is not available now.
+Hisobot beradigan aksiyalar: {} ta. | Акций с отчётами: {}. | Stocks reporting: {}.
+<b>2. Bozor kayfiyati</b> | <b>2. Настроение рынка</b> | <b>2. Market mood</b>
+Indekslar hozir olinmadi. | Индексы сейчас недоступны. | The indexes are not available now.
+S&P 500 haftada {} | S&P 500 за неделю {} | S&P 500 this week {}
+Nasdaq 100 haftada {} | Nasdaq 100 за неделю {} | Nasdaq 100 this week {}
+, bozor xotirjam | , рынок спокоен | , the market is calm
+, odatdagi holat | , обычное состояние | , a normal level
+, xavotir yuqori | , тревога повышена | , worry is high
+, qo'rquv kuchli | , сильный страх | , strong fear
+<b>3. Nomzodlar</b> | <b>3. Кандидаты</b> | <b>3. Candidates</b>
+Saralangan ro'yxat keyingi xabarda. | Отобранный список в следующем сообщении. | The screened list is in the next message.
+<b>4. Chuqurroq ko'rish</b> | <b>4. Посмотреть глубже</b> | <b>4. Look deeper</b>
+Ro'yxatdagi tickerni bosing: kirish, stop, TP1 va sababi chiqadi. | Нажмите тикер в списке: появятся вход, стоп, TP1 и причина. | Press a ticker in the list to see entry, stop, TP1 and the reason.
+<b>5. Kuzatish</b> | <b>5. Наблюдение</b> | <b>5. Watching</b>
+Narx kirish zonasiga tushsa, o'zim xabar beraman. O'z darajangiz uchun: | Если цена войдёт в зону входа, я сообщу сам. Для своего уровня: | If the price falls into the entry zone, I will tell you. For your own level:
+O'z darajangizga ogohlantirish qo'ying: | Поставьте оповещение на свой уровень: | Set an alert at your own level:
+<b>6. O'tgan hafta</b> | <b>6. Прошедшая неделя</b> | <b>6. The past week</b>
+Bitimlaringizni va xatolarni ko'rib chiqing: /jurnal | Просмотрите свои сделки и ошибки: /jurnal | Review your trades and mistakes: /jurnal
+🔍 <b>Haftalik saralash</b> | 🔍 <b>Отбор недели</b> | 🔍 <b>Weekly screening</b>
+ · narxlar {} yopilishi |  · цены закрытия {} |  · closing prices of {}
+⚠️ Yangi narxlar to'liq olinmadi, oxirgi skaner raqamlari ishlatildi. | ⚠️ Новые цены получены не полностью, использованы данные последнего сканера. | ⚠️ Not all new prices were received, the last scan's numbers were used.
+🟢 <b>Nomzodlar: {} ta</b> | 🟢 <b>Кандидаты: {}</b> | 🟢 <b>Candidates: {}</b>
+Hozir hamma sharti bajarilgan aksiya yo'q. Kutish ham qaror. | Сейчас нет акций, где выполнены все условия. Ждать тоже решение. | No stock meets every condition now. Waiting is a decision too.
+🔵 <b>Zonada, tasdiq kutilmoqda: {} ta</b> | 🔵 <b>В зоне, ждём подтверждения: {}</b> | 🔵 <b>In the zone, waiting for confirmation: {}</b>
+🟡 <b>Kuzatuvda, kirishga yaqin: {} ta</b> | 🟡 <b>Под наблюдением, близко ко входу: {}</b> | 🟡 <b>Watching, close to entry: {}</b>
+: narx {}, kirish {} gacha, stop {}, TP1 {} | : цена {}, вход до {}, стоп {}, TP1 {} | : price {}, entry up to {}, stop {}, TP1 {}
+: narx {}, stop {} | : цена {}, стоп {} | : price {}, stop {}
+: narx {}, kirish {} | : цена {}, вход {} | : price {}, entry {}
+Hammasi: /signal | Все: /signal | All: /signal
+Qavsdagi son: kompaniyaning 100 ballik bahosi. Yashil bo'lsa ham darhol olmang: birja ochilganda narx hali zonada bo'lsagina kiring. | Число в скобках: оценка компании из 100. Даже зелёную не покупайте сразу: входите, только если при открытии биржи цена ещё в зоне. | The number in brackets is the company's score out of 100. Even if it is green, do not buy at once: enter only if the price is still in the zone when the market opens.
+🪙 Kripto | 🪙 Крипто | 🪙 Crypto
+<b>Kripto</b> | <b>Крипто</b> | <b>Crypto</b>
+Kripto rejasi: narxlar va kirishlar | Крипто-план: цены и входы | Crypto plan: prices and entries
+Kripto xaridini yozish | Записать покупку крипто | Record a crypto purchase
+Oxirgi kripto xaridini o'chirish | Удалить последнюю покупку крипто | Delete the last crypto purchase
+/kripto: narxlar va keyingi kirishlar · /kripto BTC: 5 ta kirish | /kripto: цены и следующие входы · /kripto BTC: 5 входов | /kripto: prices and next entries · /kripto BTC: 5 entries
+/olindi BTC 45000: xaridni yozish · /bekor BTC: oxirgi yozuvni o'chirish | /olindi BTC 45000: записать покупку · /bekor BTC: удалить последнюю запись | /olindi BTC 45000: record a purchase · /bekor BTC: delete the last record
+/kripto kapital 2000: kripto uchun ajratilgan summa | /kripto kapital 2000: сумма, выделенная на крипто | /kripto kapital 2000: amount set aside for crypto
+crypto_signal.py fayli topilmadi. Uni GitHub'da app.py turgan papkaga yuklang. | Файл crypto_signal.py не найден. Загрузите его на GitHub в папку, где лежит app.py. | The file crypto_signal.py was not found. Upload it on GitHub to the folder with app.py.
+✅ Kripto kapitali: {}. Har kirishdagi summa shundan hisoblanadi. | ✅ Капитал для крипто: {}. Сумма каждого входа считается от него. | ✅ Crypto capital: {}. The amount of each entry is based on it.
+Kripto buyruqlari: | Команды крипто: | Crypto commands:
+/kripto - hozirgi narxlar va keyingi kirishlar | /kripto - текущие цены и следующие входы | /kripto - current prices and next entries
+/kripto BTC - bitta aktivning 5 ta kirishi | /kripto BTC - 5 входов одного актива | /kripto BTC - the 5 entries of one asset
+/olindi BTC 45000 - shu narxda sotib oldim | /olindi BTC 45000 - купил по этой цене | /olindi BTC 45000 - I bought at this price
+/bekor BTC - oxirgi /olindi yozuvini o'chirish | /bekor BTC - удалить последнюю запись /olindi | /bekor BTC - delete the last /olindi record
+Binance narxlari hozir olinmadi, birozdan keyin qayta urinib ko'ring. | Сейчас не удалось получить цены Binance, попробуйте чуть позже. | Binance prices are not available now, try again a little later.
+Hozirgi narx va keyingi kirish: | Текущая цена и следующий вход: | Current price and next entry:
+: narx yo'q | : нет цены | : no price
+{} $, 5 ta kirish ham olingan | {} $, все 5 входов сделаны | {} $, all 5 entries taken
+ $, {}-kirish {} $ ({}) |  $, вход {}: {} $ ({}) |  $, entry {}: {} $ ({})
+yetib keldi | достигнут | reached
+, hozir narx olinmadi | , цена сейчас недоступна | , price not available now
+, hozir {} $ | , сейчас {} $ | , now {} $
+✅ olingan | ✅ куплено | ✅ bought
+Har kirishga: | На каждый вход: | Per entry:
+{} rejada yo'q. Rejadagilar: {} | {} нет в плане. В плане: {} | {} is not in the plan. In the plan: {}
+Aktiv va narxni yozing. Masalan: /olindi BTC 45000 | Напишите актив и цену. Например: /olindi BTC 45000 | Write the asset and the price. Example: /olindi BTC 45000
+{} bo'yicha 5 ta kirish ham yozilgan. Xato bo'lsa: /bekor {} | По {} записаны все 5 входов. Если это ошибка: /bekor {} | All 5 entries for {} are recorded. If that is a mistake: /bekor {}
+{} hozir {} $. Siz yozgan narx ({} $) juda farq qiladi, tekshirib qayta yozing. | {} сейчас {} $. Ваша цена ({} $) сильно отличается, проверьте и напишите снова. | {} is now {} $. Your price ({} $) is very different, check it and write again.
+Bugungi ATR olinmadi, qadam 22-dekabrdagi ATR bilan hisoblandi. | Сегодняшний ATR недоступен, шаг рассчитан по ATR от 22 декабря. | Today's ATR is not available, the step uses the ATR of 22 December.
+{} uchun qadam hisoblanmadi, narxni tekshirib qayta yozing. | Шаг для {} не рассчитан, проверьте цену и напишите снова. | The step for {} could not be calculated, check the price and write again.
+Yozib qo'ydim: {}, {}-xarid, {} $. | Записал: {}, покупка {}, {} $. | Recorded: {}, purchase {}, {} $.
+Keyingi darajalar shu narxdan hisoblandi. | Следующие уровни рассчитаны от этой цены. | The next levels are based on this price.
+{} bo'yicha yozilgan xarid yo'q. | По {} нет записанных покупок. | There are no recorded purchases for {}.
+Oxirgi yozuv o'chirildi. | Последняя запись удалена. | The last record was deleted.
+🔔 Kripto signal | 🔔 Крипто-сигнал | 🔔 Crypto signal
+{}: {}-kirish darajasiga tushdi | {}: цена дошла до уровня входа {} | {}: reached entry level {}
+Hozir {} $, daraja {} $ | Сейчас {} $, уровень {} $ | Now {} $, level {} $
+Rejadagi summa: | Сумма по плану: | Planned amount:
+Narx tez tushdi: {}-kirishlar ham o'tib ketdi | Цена упала быстро: входы {} тоже пройдены | The price fell fast: entries {} were passed too
+Diqqat: summa {} USDT dan kichik, Binance orderni qabul qilmasligi mumkin | Внимание: сумма меньше {} USDT, Binance может не принять заявку | Note: the amount is below {} USDT, Binance may not accept the order
+Diqqat: juda xavfli token, savdosi kam | Внимание: очень рискованный токен, торгов мало | Note: very risky token, low trading volume
+Bu reja bo'yicha eslatma, sotib olish qarori sizniki. Olsangiz, yozib qo'ying. Masalan: /olindi | Это напоминание по плану, решение о покупке за вами. Если купите, запишите. Например: /olindi | This is a reminder from the plan, the decision to buy is yours. If you buy, record it. Example: /olindi
+{}-kirish: {} $ | вход {}: {} $ | entry {}: {} $
 Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi va moliyaviy maslahat emas. | Можно просто написать тикер или название компании, сделаю анализ. Бот не выставляет заявки и не даёт финансовых советов. | You can also just type a ticker or company name. The bot places no orders and gives no financial advice.
 Xato haqida xabar berish | Сообщить об ошибке | Report a problem
 🐞 Xato haqida yozish | 🐞 Сообщить об ошибке | 🐞 Report a problem
