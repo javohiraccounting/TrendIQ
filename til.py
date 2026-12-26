@@ -13,6 +13,141 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+Demo savdo | Демо-торговля | Demo trading
+{} so'm | {} сум | {} UZS
+Haftalik reja | План недели | Weekly plan
+Jurnal | Журнал | Journal
+Pozitsiyalar | Позиции | Positions
+Signallar | Сигналы | Signals
+Skaner | Сканер | Scanner
+Taqvim | Календарь | Calendar
+Yangiliklar | Новости | News
+Zakot | Закят | Zakat
+Maqsad: oyiga qancha qo'yish kerak | Цель: сколько откладывать в месяц | Goal: how much to save a month
+Diversifikatsiya: sohalar bo'yicha ulushlar | Диверсификация: доли по секторам | Diversification: shares by sector
+Kanalda so'rovnoma va viktorina | Опрос и викторина в канале | Channel poll and quiz
+Zaxira nusxa olish va tiklash | Резервная копия и восстановление | Backup and restore
+/soha: portfel qaysi sohalarga yig'ilgani | /soha: в каких секторах сосредоточен портфель | /soha: which sectors the portfolio is concentrated in
+/sorov: kanalda haftalik so'rovnoma va viktorina | /sorov: еженедельный опрос и викторина в канале | /sorov: weekly poll and quiz in the channel
+/maqsad 50000 10: 10 yilda $50 000 uchun oyiga qancha kerak | /maqsad 50000 10: сколько откладывать в месяц ради $50 000 за 10 лет | /maqsad 50000 10: monthly saving needed for $50 000 in 10 years
+/mehmonlar: botga kim qancha kirgani | /mehmonlar: кто и как часто пользуется ботом | /mehmonlar: how many people use the bot
+/zaxira: ma'lumotlaringiz nusxasi, tiklash uchun o'sha faylni botga yuboring | /zaxira: копия ваших данных, для восстановления отправьте этот файл боту | /zaxira: a copy of your data; to restore, send that file to the bot
+🎯 Maqsad | 🎯 Цель | 🎯 Goal
+🧩 Diversifikatsiya | 🧩 Диверсификация | 🧩 Diversification
+📈 Mehmonlar | 📈 Гости | 📈 Guests
+💾 Zaxira nusxa | 💾 Резервная копия | 💾 Backup
+🗳 So'rovnoma va viktorina | 🗳 Опрос и викторина | 🗳 Poll and quiz
+🗳 Har yakshanba 17:00 da so'rovnoma yoki viktorina chiqadi. | 🗳 Каждое воскресенье в 17:00 выходит опрос или викторина. | 🗳 A poll or quiz goes out every Sunday at 17:00.
+💾 <b>Haftalik zaxira nusxa</b> | 💾 <b>Еженедельная резервная копия</b> | 💾 <b>Weekly backup</b>
+💾 <b>Zaxira nusxa</b> | 💾 <b>Резервная копия</b> | 💾 <b>Backup</b>
+💾 <b>Tiklashdan oldingi holat</b> | 💾 <b>Состояние до восстановления</b> | 💾 <b>State before the restore</b>
+Ro'yxatlar: {} va {} ta aksiya | Списки: {} и {} акций | Lists: {} and {} stocks
+Pozitsiyalar: {} · Jurnal: | Позиции: {} · Журнал: | Positions: {} · Journal:
+Ogohlantirishlar: {} · Kanal signallari: | Оповещения: {} · Сигналы канала: | Alerts: {} · Channel signals:
+Kripto xaridlar: | Покупки крипты: | Crypto buys:
+Ruxsatli akkauntlar: | Аккаунты с доступом: | Allowed accounts:
+Tiklash uchun shu faylni botga qaytarib yuboring. Unda shaxsiy ma'lumotlaringiz bor, boshqaga bermang. Token va kalitlar faylga kirmaydi. | Для восстановления отправьте этот файл обратно боту. В нём ваши личные данные, не передавайте его другим. Токены и ключи в файл не входят. | To restore, send this file back to the bot. It holds your private data, do not share it. Tokens and keys are not in the file.
+Nusxa har yakshanba 10:00 da o'zi keladi. | Копия приходит сама каждое воскресенье в 10:00. | The copy arrives by itself every Sunday at 10:00.
+Haftalik nusxa o'chirilgan, faqat /zaxira yozganingizda keladi. | Еженедельная копия выключена, приходит только по команде /zaxira. | The weekly copy is off; it comes only when you send /zaxira.
+💾 Haftalik nusxa: o'chirish | 💾 Еженедельная копия: выключить | 💾 Weekly copy: turn off
+💾 Haftalik nusxa: yoqish | 💾 Еженедельная копия: включить | 💾 Weekly copy: turn on
+💾 Haftalik nusxa yoqildi: har yakshanba 10:00 da keladi. | 💾 Еженедельная копия включена: приходит каждое воскресенье в 10:00. | 💾 Weekly copy is on: it arrives every Sunday at 10:00.
+💾 Haftalik nusxa o'chirildi. Qo'lda olish: /zaxira | 💾 Еженедельная копия выключена. Получить вручную: /zaxira | 💾 Weekly copy is off. Get one by hand: /zaxira
+Bu fayl botning zaxira nusxasi emas yoki buzilgan. | Это не резервная копия бота, или файл повреждён. | This is not a backup of the bot, or the file is damaged.
+♻️ <b>Zaxira nusxadan tiklash</b> | ♻️ <b>Восстановление из копии</b> | ♻️ <b>Restore from backup</b>
+Nusxa vaqti: | Время копии: | Copy made at:
+Hozirgi ro'yxat, pozitsiya, jurnal, ogohlantirish va sozlamalar shu nusxadagisiga almashadi. | Текущие списки, позиции, журнал, оповещения и настройки заменятся на данные из копии. | Your current lists, positions, journal, alerts and settings will be replaced with those in the copy.
+Avval hozirgi holatning nusxasini yuboraman, fikringizdan qaytsangiz, o'shani tiklaysiz. | Сначала пришлю копию текущего состояния: если передумаете, восстановите её. | I will first send a copy of the current state, so you can go back to it.
+♻️ Ha, tiklash | ♻️ Да, восстановить | ♻️ Yes, restore
+Tiklanmadi, hammasi avvalgidek. | Не восстановлено, всё как прежде. | Nothing was restored, all is as before.
+Fayl topilmadi. Zaxira faylini qayta yuboring. | Файл не найден. Отправьте резервную копию ещё раз. | File not found. Send the backup file again.
+Hozirgi holat nusxasini yubora olmadim, shuning uchun tiklamadim. Faylni qayta yuborib ko'ring. | Не удалось отправить копию текущего состояния, поэтому восстановления не было. Отправьте файл ещё раз. | I could not send a copy of the current state, so nothing was restored. Try sending the file again.
+❌ Fayl buzilgan, tiklanmadi. Ma'lumotlaringiz o'zgarmadi. | ❌ Файл повреждён, восстановления не было. Ваши данные не изменились. | ❌ The file is damaged, nothing was restored. Your data did not change.
+✅ Tiklandi. | ✅ Восстановлено. | ✅ Restored.
+Signallar keyingi skanerda yangilanadi yoki hozir: /skaner | Сигналы обновятся при следующем сканировании или сейчас: /skaner | Signals update at the next scan, or now: /skaner
+🧩 <b>Diversifikatsiya: sohalar bo'yicha</b> | 🧩 <b>Диверсификация по секторам</b> | 🧩 <b>Diversification by sector</b>
+Texnologiya | Технологии | Technology
+Sog'liqni saqlash | Здравоохранение | Healthcare
+Moliya | Финансы | Financials
+Nozarur iste'mol | Товары не первой необходимости | Consumer discretionary
+Kundalik iste'mol | Товары первой необходимости | Consumer staples
+Aloqa va media | Связь и медиа | Communication and media
+Sanoat | Промышленность | Industrials
+Energetika | Энергетика | Energy
+Xomashyo | Сырьё | Materials
+Ko'chmas mulk | Недвижимость | Real estate
+Kommunal xizmatlar | Коммунальные услуги | Utilities
+Fondlar | Фонды | Funds
+Sohasi noma'lum | Сектор неизвестен | Sector unknown
+Pozitsiyalar kam, shuning uchun ulushlar katta ko'rinadi. | Позиций мало, поэтому доли выглядят большими. | There are few positions, so the shares look large.
+⚠️ Portfelning {} qismi bitta sohada: | ⚠️ В одном секторе {} портфеля: | ⚠️ {} of the portfolio is in one sector:
+Batafsil: /soha | Подробнее: /soha | Details: /soha
+Bu soha tushsa, portfelning katta qismi birga tushadi. Keyingi xaridni boshqa sohadan tanlash ulushni kamaytiradi. | Если сектор упадёт, большая часть портфеля упадёт вместе с ним. Следующая покупка в другом секторе снизит долю. | If this sector falls, a large part of the portfolio falls with it. Choosing the next purchase from another sector lowers the share.
+✅ Hech bir soha {} dan oshmagan. | ✅ Ни один сектор не превышает {}. | ✅ No sector is above {}.
+Narxi olinmadi, tannarxda hisoblandi: | Цена не получена, посчитано по цене покупки: | No price, counted at cost:
+Ulushlar faqat ochiq pozitsiyalardan, naqd pul va kriptosiz. {} chegara qat'iy qoida emas, ehtiyot chorasi. | Доли только по открытым позициям, без наличных и крипты. Порог {} не строгое правило, а мера осторожности. | Shares cover open positions only, without cash or crypto. The {} limit is a precaution, not a strict rule.
+📈 <b>Mehmonlar statistikasi</b> | 📈 <b>Статистика гостей</b> | 📈 <b>Guest statistics</b>
+Mehmonlar statistikasi | Статистика гостей | Guest statistics
+Hisob {} dan beri. Siz va ruxsatli akkauntlar kirmaydi. | Учёт с {}. Вы и аккаунты с доступом не считаются. | Counted since {}. You and allowed accounts are not included.
+Jami mehmonlar: | Всего гостей: | Guests in total:
+Bugun: {} · 7 kunda: {} · 30 kunda: | Сегодня: {} · за 7 дней: {} · за 30 дней: | Today: {} · 7 days: {} · 30 days:
+7 kunda birinchi marta kelganlar: | Впервые за 7 дней: | First visit in the last 7 days:
+30 kunda bir necha kun qaytganlar: | Возвращались в разные дни за 30 дней: | Came back on several days in 30 days:
+30 kunda kanaldagi havoladan kelganlar: | Пришли по ссылке из канала за 30 дней: | Came from a channel link in 30 days:
+<b>Bo'limlar, 30 kun</b> | <b>Разделы, 30 дней</b> | <b>Sections, 30 days</b>
+: {} kishi, {} marta | : {} чел., {} раз | : {} people, {} times
+Hali mehmon kirmagan. | Гостей ещё не было. | No guests yet.
+Hech kim ochmagan: | Никто не открывал: | Opened by no one:
+Tartib odam soni bo'yicha. Mehmon nima yozgani saqlanmaydi. | Порядок по числу людей. То, что гость писал, не сохраняется. | Ordered by number of people. What a guest writes is not stored.
+Aksiya tahlili | Анализ акции | Stock analysis
+Texnik tahlil | Технический анализ | Technical analysis
+Solishtirish | Сравнение | Comparison
+AI hisobot | ИИ-отчёт | AI report
+AI savol-javob | Вопросы к ИИ | AI questions
+Narx ogohlantirishi | Оповещение о цене | Price alert
+Diversifikatsiya | Диверсификация | Diversification
+Kapital va hajm | Капитал и объём | Capital and size
+Darslik va testlar | Уроки и тесты | Lessons and quizzes
+Signallar natijasi | Результаты сигналов | Signal results
+Maqsad hisoblagichi | Калькулятор цели | Goal calculator
+Grafik skrinshoti | Скриншот графика | Chart screenshot
+🗳 <b>Kanal so'rovnomasi yakunlandi</b> | 🗳 <b>Опрос в канале завершён</b> | 🗳 <b>The channel poll has ended</b>
+Ovozlar: | Голосов: | Votes:
+🧠 <b>Navbatdagi viktorina</b> | 🧠 <b>Следующая викторина</b> | 🧠 <b>Next quiz</b>
+🗳 <b>Navbatdagi so'rovnoma</b> | 🗳 <b>Следующий опрос</b> | 🗳 <b>Next poll</b>
+Har yakshanba 17:00 da navbat bilan so'rovnoma yoki viktorina chiqadi. 6 kundan keyin yopiladi, natijasi sizga keladi. | Каждое воскресенье в 17:00 по очереди выходит опрос или викторина. Через 6 дней закрывается, результат придёт вам. | Every Sunday at 17:00 a poll or a quiz goes out in turn. It closes after 6 days and the result comes to you.
+Haftalik so'rovnoma o'chirilgan. | Еженедельный опрос выключен. | The weekly poll is off.
+<b>Oxirgi natijalar</b> | <b>Последние результаты</b> | <b>Latest results</b>
+🗳 So'rovnoma chiqarish | 🗳 Выпустить опрос | 🗳 Post a poll
+🧠 Viktorina chiqarish | 🧠 Выпустить викторину | 🧠 Post a quiz
+🗳 Haftalik so'rovnoma: o'chirish | 🗳 Еженедельный опрос: выключить | 🗳 Weekly poll: turn off
+🗳 Haftalik so'rovnoma: yoqish | 🗳 Еженедельный опрос: включить | 🗳 Weekly poll: turn on
+🗳 Haftalik so'rovnoma yoqildi: har yakshanba 17:00 da kanalga chiqadi. | 🗳 Еженедельный опрос включён: каждое воскресенье в 17:00 в канале. | 🗳 Weekly poll is on: every Sunday at 17:00 in the channel.
+🗳 Haftalik so'rovnoma o'chirildi. | 🗳 Еженедельный опрос выключен. | 🗳 Weekly poll is off.
+Bu savol allaqachon chiqqan. Navbatdagisi: /sorov | Этот вопрос уже вышел. Следующий: /sorov | This question is already out. Next one: /sorov
+Bugun kanalga so'rovnoma chiqqan. Yana chiqaraymi? Avvalgisi yopiladi. | Сегодня в канале уже был опрос. Выпустить ещё один? Предыдущий закроется. | A poll already went out today. Post another? The previous one will close.
+✅ Viktorina kanalga chiqdi. | ✅ Викторина опубликована в канале. | ✅ The quiz was posted to the channel.
+✅ So'rovnoma kanalga chiqdi. | ✅ Опрос опубликован в канале. | ✅ The poll was posted to the channel.
+Telegram vaqtida javob bermadi, kanalni tekshiring | Telegram не ответил вовремя, проверьте канал | Telegram did not answer in time, check the channel
+🎯 <b>Maqsad hisoblagichi</b> | 🎯 <b>Калькулятор цели</b> | 🎯 <b>Goal calculator</b>
+Qancha va necha yilda yig'moqchisiz? Masalan: | Сколько и за сколько лет хотите накопить? Например: | How much do you want to save, and in how many years? For example:
+yoki "10 yilda 50 000$, hozir 5000 bor". | или «50000$ за 10 лет». | or "save 50000$ in 10 years".
+🎯 <b>Maqsad: {}</b> | 🎯 <b>Цель: {}</b> | 🎯 <b>Goal: {}</b>
+Muddat: {} yil {} oy | Срок: {} г. {} мес. | Term: {} years {} months
+Muddat: {} yil | Срок: {} г. | Term: {} years
+Muddat: {} oy | Срок: {} мес. | Term: {} months
+{} yil | {} лет | {} years
+Hozir bor: | Уже есть: | You have now:
+<b>Oyiga qancha qo'yish kerak</b> | <b>Сколько откладывать в месяц</b> | <b>How much to put in each month</b>
+Pulingiz maqsadga yetarli ekan. | Ваших денег уже хватает на цель. | You already have enough for the goal.
+Yiliga {} o'ssa | При росте {} в год | If it grows {} a year
+O'sishsiz, faqat yig'ib borsangiz | Без роста, просто откладывая | With no growth, saving only
+Foizlar misol, va'da emas: bozor ayrim yillari tushadi, zarar ham bo'lishi mumkin. Rejani o'sishsiz raqamga yaqin tutsangiz, ishonchliroq. | Проценты для примера, это не обещание: в некоторые годы рынок падает, возможен и убыток. Надёжнее держать план ближе к цифре без роста. | The rates are examples, not a promise: markets fall in some years and losses are possible. A plan close to the no-growth figure is safer.
+⚠️ {} juda umidli: yillar davomida bunday o'sishga tayanib reja tuzmang. | ⚠️ {} слишком оптимистично: не стройте план на таком росте многие годы. | ⚠️ {} is very optimistic: do not plan on such growth for years.
+⚠️ Muddat 3 yildan qisqa: aksiya shu vaqt ichida tushib, tiklanishga ulgurmasligi mumkin. | ⚠️ Срок меньше 3 лет: акции могут упасть и не успеть восстановиться. | ⚠️ The term is under 3 years: stocks may fall and not recover in time.
+So'mda narxlar oshishini ham hisobga oling: maqsad summasini vaqti-vaqti bilan yangilang. | Учитывайте рост цен в сумах: время от времени обновляйте сумму цели. | Allow for rising prices: update the goal amount from time to time.
+Narxlar yiliga {} oshsa, {} o'sha paytda bugungi {} ga teng bo'ladi. | Если цены растут на {} в год, {} тогда будут равны сегодняшним {}. | If prices rise {} a year, {} will then be worth {} in today's money.
+<i>Bu hisob-kitob, moliyaviy maslahat emas.</i> | <i>Это расчёт, не финансовый совет.</i> | <i>This is a calculation, not financial advice.</i>
 Ikki aksiyani solishtirish | Сравнить две акции | Compare two stocks
 Kanal signallari natijasi | Результаты сигналов канала | Channel signal results
 Darslik: 9 ta dars va test | Учебник: 9 уроков и тесты | Course: 9 lessons and quizzes

@@ -268,6 +268,8 @@ async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple
     LANG.set(A.lang_of(A.view(bd), uid))
     if refused:
         return (429 if refused == A.SLOW else 403), {"error": tr(refused)}
+    if A.guest():
+        A.qulaylik.visit(s, uid, "ilova", once=True)
     if name not in API:
         return 404, {"error": "404"}
     try:

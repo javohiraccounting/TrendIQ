@@ -17,13 +17,14 @@ from .storage import Store
 from .til import LANGS, tr
 
 MENU = [["🤖 TrendIQ AI: savol bering"], ["📡 Signallar"], ["📈 Tahlil", "🔍 Skaner"], ["⭐ Kuzatuv", "📓 Jurnal"], ["💼 Pozitsiyalar", "⚙️ Sozlama"],
-        ["📊 Demo savdo", "📅 Taqvim"], ["📚 Darslik", "📰 Yangiliklar"], ["❓ Yordam", "📱 Ilova"]]
+        ["📊 Demo savdo", "📅 Taqvim", "🎯 Maqsad"], ["📚 Darslik", "📰 Yangiliklar"], ["❓ Yordam", "📱 Ilova"]]
 APP, CRYPTO = "📱 Ilova", "🪙 Kripto"      # egasida Ilova o'rnida Kripto turadi, mehmonda Ilova
 REPORT = "🐞 Xato haqida yozish"        # faqat mehmonda
 PICK = "📢 Kanalni tanlash"             # faqat kanal ulanmagan paytda
 SIZES = (1_000, 10_000, 100_000)
 SHARES = (3, 5, 10)
 START = 10_000.0        # kapital kiritilmagan bo'lsa, demo hisob shu summadan boshlanadi
+DEMO = "CREATE TABLE IF NOT EXISTS demo(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, ticker TEXT NOT NULL, qty REAL NOT NULL, entry REAL NOT NULL, exit REAL)"
 WAIT = 900              # so'ralgan javobni kutish vaqti, soniya
 
 
@@ -70,6 +71,11 @@ async def on_text(update: Update, ctx: A.Ctx, text: str) -> bool:
         await demo_pick(update, ctx, text)
     elif what == "xato":
         await A.send_fault(update, ctx, text)
+    elif what == "maqsad":
+        if not A.qulaylik.parse_goal(text, loose=True) and not re.search(r"\d", text):
+            return False
+        ctx.args = text.split()
+        await A.maqsad(update, ctx)
     elif what == "kanal":
         if len(text.split()) > 1:
             return False
@@ -112,6 +118,12 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await run(update, ctx, *x.split(":"))
     elif act == "kanbil":
         await A.xizmat.tip_switch(update, ctx)
+    elif act in ("soha", "zaxira", "mehmon", "sorsee"):
+        await {"soha": A.soha, "zaxira": A.zaxira, "mehmon": A.mehmonlar, "sorsee": A.sorov}[act](update, ctx)
+    elif act in ("zaxsw", "sorsw"):
+        await {"zaxsw": A.qulaylik.backup_switch, "sorsw": A.qulaylik.poll_switch}[act](update, ctx)
+    elif act in ("tikla", "maqsad", "sorov"):
+        await {"tikla": A.qulaylik.restore_press, "maqsad": A.qulaylik.goal_press, "sorov": A.qulaylik.poll_order}[act](update, ctx, x)
     elif act in ("kansig", "xulosa", "kannat"):
         await {"kansig": Q.channel_signals, "xulosa": Q.review_switch, "kannat": Q.channel_results}[act](update, ctx)
     elif act == "hafta":
@@ -230,8 +242,7 @@ async def calendar(update: Update, ctx: A.Ctx) -> None:
 # ---------- demo savdo: har akkauntniki alohida, haqiqiy pozitsiyalarga tegmaydi ----------
 def demo_db(update: Update, ctx: A.Ctx) -> tuple[Store, str]:
     s, uid = A.store(ctx), str(update.effective_user.id)
-    s.run("CREATE TABLE IF NOT EXISTS demo(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, ticker TEXT NOT NULL, qty REAL NOT NULL, "
-          "entry REAL NOT NULL, exit REAL)")
+    s.run(DEMO)
     if not s.run("SELECT 1 FROM demo WHERE uid=?", uid):       # bitim ochilguncha demo hisob kiritilgan kapitalga teng
         s.set(f"demo:{uid}", s.get("capital") or START)
     return s, uid
@@ -391,9 +402,13 @@ COMMANDS = {        # nomi: (nima qiladi, aksiya kerakmi). AI ham faqat shu ro'y
     "royxat": ("kuzatuv ro'yxatini ko'rsatish", False), "pozitsiyalar": ("ochiq pozitsiyalarni ko'rsatish", False), "jurnal": ("bitimlar statistikasi", False),
     "taqvim": ("hisobotlar va iqtisodiy taqvim", False), "haftalik": ("haftalik reja", False), "kripto": ("tangalar holati", False), "dars": ("darslik", False), "demo": ("demo savdo", False),
     "sozlama": ("sozlamalar", False), "til": ("tilni almashtirish", False), "ilova": ("ilovani ochish", False), "ibkr": ("IBKR bilan aloqa", False), "yordam": ("bot nima qila olishi", False),
+    "maqsad": ("pul yig'ish maqsadi: oyiga qancha qo'yish kerak", False), "soha": ("portfel qaysi sohalarga yig'ilgani, diversifikatsiya", False),
+    "sorov": ("kanaldagi so'rovnoma va viktorina", False), "mehmonlar": ("botga kirgan mehmonlar statistikasi", False), "zaxira": ("ma'lumotlar zaxira nusxasi", False),
     "natija": ("kanalga chiqqan signallar natijasi, foyda va zarar", False), "post": ("kanal uchun post qoralamasi", False), "kanal": ("kanal holati, ulash, nega post chiqmayotgani", False), "kanalga": ("aksiya tahlilini kanalga chiqarish", True), "kanalyangi": ("kanalga bugungi yangilikni chiqarish", False)}
 
 RULES = [(re.compile(p), name) for p, name in (
+    (r"diversifik|qaysi soha|soha\w* boyicha", "soha"), (r"mehmonlar|nechta odam kir|statistika\w* mehmon", "mehmonlar"), (r"zaxira nusxa|\bbackup\b|rezervn", "zaxira"),
+    (r"sorovnoma|viktorina|\bopros", "sorov"), (r"maqsad hisob|maqsadim\b", "maqsad"),
     (r"nima qila ol|buyruqlar|yordam|pomosh|chto ti umeesh|what can you|\bhelp\b", "yordam"),
     (r"post\w* (?:tayyorla|yoz)|podgotov\w* post|(?:write|prepare) (?:a )?post", "post"),
     (r"signal\w* natija|natijalar sahifa|rezultat\w* signal|signal results", "natija"),
@@ -429,6 +444,9 @@ async def run(update: Update, ctx: A.Ctx, name: str, t: str = "") -> None:
         await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now, "natija": A.xizmat.natija}.get(name) or getattr(A, name))(update, ctx)
 
 
+POLLS = re.compile(r"sorovnoma|viktorina|\bopros|\bquiz|\bpoll\b")
+
+
 async def channel_order(update: Update, ctx: A.Ctx, text: str, q: str) -> bool:
     """Gapda "kanal" bor: holati, rejimi yoki kanalga chiqarish."""
     s = A.store(ctx)
@@ -439,6 +457,15 @@ async def channel_order(update: Update, ctx: A.Ctx, text: str, q: str) -> bool:
         return True
     self_, news_ = re.search(r"\bozi\b|avto|avtomat|har kun|doim|\btur\b|kajdiy|every", q), re.search(r"yangil|novost|\bnews\b", q)
     strong = bool(STRONG.search(q))
+    if POLLS.search(q):
+        if STOP_IT.search(q):
+            s.set("chan_poll", 1)
+            await A.qulaylik.poll_switch(update, ctx)
+            return True
+        if ASK.search(q) or MEANING.search(q):
+            return False
+        await (A.qulaylik.poll_order(update, ctx, A.qulaylik.QUIZ if "viktorina" in q or "quiz" in q else A.qulaylik.POLL) if strong and not self_ and "natija" not in q else A.sorov(update, ctx))
+        return True
     if STOP_IT.search(q):
         if "signal" in q and s.get("chan_signals", "1") == "1":
             await Q.channel_signals(update, ctx)
@@ -502,6 +529,10 @@ async def understand(update: Update, ctx: A.Ctx, text: str) -> bool:
             await A.say(update, "Bu bo'lim faqat bot egasiga ochiq.")
             return True
         return await channel_order(update, ctx, text, q)
+    goal = A.qulaylik.parse_goal(text) if n <= 25 else None
+    if goal:
+        await A.qulaylik.goal_say(update, *goal)
+        return True
     if n <= 14 and A.xizmat.VERSUS.search(q) and not MEANING.search(q):
         await A.xizmat.compare(update, ctx, text)
         return True
@@ -543,7 +574,7 @@ async def understand(update: Update, ctx: A.Ctx, text: str) -> bool:
             name, t = "kripto", coin
         elif name == "kripto":
             t = ""
-        if ASK.search(q) and name not in ("signal", "yangiliklar", "taqvim", "haftalik", "yordam"):
+        if ASK.search(q) and name not in ("signal", "yangiliklar", "taqvim", "haftalik", "yordam", "soha", "mehmonlar"):
             return False
         if ASK.search(q) and name == "signal" and "signal" not in q and not t:
             return False
@@ -586,4 +617,4 @@ ORDER = re.compile(r"\b(?:qil|ber|och|kor|korsat|chiqar|yubor|top|tekshir|ayt|qo
 
 
 ACTIONS = dict(zip((b for row in MENU for b in row),
-                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, A.dars, A.yangiliklar, A.yordam, A.ilova))) | {REPORT: A.xato, CRYPTO: A.kripto}
+                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, lambda u, c: A.maqsad(u, c), A.dars, A.yangiliklar, A.yordam, A.ilova))) | {REPORT: A.xato, CRYPTO: A.kripto}
