@@ -13,6 +13,68 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+Kripto: trend chiziqlari, kirish va sabablari | Крипто: трендовые линии, вход и причины | Crypto: trend lines, entry and reasons
+/kripto: 18 ta tanga holati · /kripto BTC: grafik, kirish, stop, TP va sabablari | /kripto: состояние 18 монет · /kripto BTC: график, вход, стоп, TP и причины | /kripto: state of 18 coins · /kripto BTC: chart, entry, stop, TP and reasons
+🪙 <b>Kripto: kirishlar trend chizig'i bo'yicha</b> | 🪙 <b>Крипто: входы по трендовым линиям</b> | 🪙 <b>Crypto: entries by trend lines</b>
+, kunlik grafik | , дневной график | , daily chart
+🟡 <b>KUTING</b> | 🟡 <b>ЖДИТЕ</b> | 🟡 <b>WAIT</b>
+🔴 <b>HOZIR KIRMANG</b> | 🔴 <b>СЕЙЧАС НЕ ВХОДИТЬ</b> | 🔴 <b>DO NOT ENTER NOW</b>
+⚪️ <b>MOS KIRISH JOYI YO'Q</b> | ⚪️ <b>НЕТ ПОДХОДЯЩЕГО ВХОДА</b> | ⚪️ <b>NO SUITABLE ENTRY</b>
+ $, trend pastga |  $, тренд вниз |  $, trend down
+ $, kirish {} $ |  $, вход {} $ |  $, entry {} $
+: trend chizig'i va gorizontal daraja | : трендовая линия и горизонтальный уровень | : trend line and horizontal level
+: trend chizig'i | : трендовая линия | : trend line
+: gorizontal daraja | : горизонтальный уровень | : horizontal level
+Tangani bosing: grafik, stop, TP va sabablari chiqadi. | Нажмите монету: появятся график, стоп, TP и причины. | Press a coin to see the chart, stop, TP and the reasons.
+Xaridni yozish: <code>/olindi BTC 45000</code>, o'chirish: <code>/bekor BTC</code> | Записать покупку: <code>/olindi BTC 45000</code>, удалить: <code>/bekor BTC</code> | Record a purchase: <code>/olindi BTC 45000</code>, delete: <code>/bekor BTC</code>
+<i>Tangalar AAOIFI bo'yicha tekshirilmagan. Moliyaviy maslahat emas.</i> | <i>Монеты не проверены по AAOIFI. Не финансовый совет.</i> | <i>The coins are not screened under AAOIFI. Not financial advice.</i>
+🔄 Yangilash | 🔄 Обновить | 🔄 Refresh
+🪙 Hamma tangalar | 🪙 Все монеты | 🪙 All coins
+Trend chizig'i (tayanch) | Линия тренда (поддержка) | Trend line (support)
+Trend chizig'i (qarshilik) | Линия тренда (сопротивление) | Trend line (resistance)
+Narx kirish zonasida ({} $ gacha) va qaytish hajm bilan tasdiqlangan. | Цена в зоне входа (до {} $), разворот подтверждён объёмом. | The price is in the entry zone (up to {} $) and the turn is confirmed by volume.
+Narx kirish zonasida, lekin qaytish hali tasdiqlanmagan. Hozircha olmang. | Цена в зоне входа, но разворот ещё не подтверждён. Пока не покупайте. | The price is in the entry zone, but the turn is not confirmed yet. Do not buy for now.
+Kirish zonasi {} $ dan boshlanadi: unga yetishi uchun narx yana {}% tushishi kerak. | Зона входа начинается с {} $: до неё цене нужно упасть ещё на {}%. | The entry zone starts at {} $: the price has to fall another {}% to reach it.
+Trend pastga, tushayotgan narxni ushlash xavfli. | Тренд вниз, ловить падающую цену опасно. | The trend is down, catching a falling price is risky.
+Kunlik yopilish {} $ dan yuqori bo'lsa, qayta ko'raman. | Если дневное закрытие будет выше {} $, пересмотрю. | If a daily close is above {} $, I will look again.
+Yaqin atrofda foyda/riski yetarli tayanch topilmadi. | Рядом нет поддержки с достаточным отношением прибыль/риск. | No nearby support has a good enough reward/risk.
+Summa: {} USDT ({}-xarid, jami {} ta) | Сумма: {} USDT (покупка {} из {}) | Amount: {} USDT (purchase {} of {})
+⚠️ Summa {} USDT dan kichik, Binance orderni qabul qilmasligi mumkin | ⚠️ Сумма меньше {} USDT, Binance может не принять заявку | ⚠️ The amount is below {} USDT, Binance may not accept the order
+<b>Nega aynan shu narx</b> | <b>Почему именно эта цена</b> | <b>Why exactly this price</b>
+📐 Ko'tariluvchi trend chizig'i shu yerdan o'tadi: {} ta tub tekkan ({}) | 📐 Здесь проходит восходящая линия тренда: касаний минимумов {} ({}) | 📐 A rising trend line passes here: {} lows touched it ({})
+📐 Tushuvchi trend chizig'i shu yerdan o'tadi: {} ta tub tekkan ({}) | 📐 Здесь проходит нисходящая линия тренда: касаний минимумов {} ({}) | 📐 A falling trend line passes here: {} lows touched it ({})
+. Tushuvchi chiziq tayanchi kuchsizroq | . Поддержка нисходящей линии слабее | . Support from a falling line is weaker
+▫️ Chiziq hozircha 2 nuqtadan o'tgan, uchinchi qaytish bilan sinalmagan | ▫️ Линия пока проходит через 2 точки, третьим касанием не проверена | ▫️ The line has only 2 points so far and is not tested by a third touch
+🧱 Gorizontal daraja {} $ | 🧱 Горизонтальный уровень {} $ | 🧱 Horizontal level {} $
+: narx shu atrofdan {} marta burilgan | : цена разворачивалась здесь {} раз | : the price turned here {} times
+〰️ {} kunlik EMA ham shu yerda ({} $) | 〰️ Здесь же EMA {} дней ({} $) | 〰️ The {}-day EMA is here too ({} $)
+🔢 Fibonacci {}% darajasi ham shu yerda | 🔢 Здесь же уровень Fibonacci {}% | 🔢 The Fibonacci {}% level is here too
+Pastroqdagi tayanch: | Поддержка ниже: | Lower support:
+<b>Kirish foydasiga</b> | <b>За вход</b> | <b>For the entry</b>
+Cho'qqi va tublar ko'tarilyapti: kunlik trend yuqoriga | Максимумы и минимумы растут: дневной тренд вверх | Highs and lows are rising: the daily trend is up
+Cho'qqi va tublar pasayyapti: kunlik trend pastga | Максимумы и минимумы снижаются: дневной тренд вниз | Highs and lows are falling: the daily trend is down
+Aniq trend yo'q, narx yon tomonga yuryapti | Чёткого тренда нет, цена идёт вбок | No clear trend, the price moves sideways
+Tushuvchi trend chizig'i yorib o'tilgan (hozir {} $ da) | Нисходящая линия тренда пробита (сейчас на {} $) | The falling trend line is broken (now at {} $)
+Tushuvchi trend chizig'i hali buzilmagan: {} $ da qarshilik | Нисходящая линия тренда ещё не пробита: сопротивление на {} $ | The falling trend line is not broken yet: resistance at {} $
+Narx 200 kunlik EMA dan yuqori ({} $) | Цена выше EMA 200 дней ({} $) | The price is above the 200-day EMA ({} $)
+Narx 200 kunlik EMA dan past ({} $) | Цена ниже EMA 200 дней ({} $) | The price is below the 200-day EMA ({} $)
+RSI {}: haddan ortiq sotilgan, qaytish ehtimoli bor | RSI {}: перепродан, возможен отскок | RSI {}: oversold, a bounce is possible
+RSI {}: narx qizigan | RSI {}: цена перегрета | RSI {}: the price is overheated
+MACD yuqoriga burilgan | MACD повернул вверх | MACD has turned up
+MACD pastga qaragan | MACD смотрит вниз | MACD points down
+BTC trendi yuqoriga, bozor yordam beradi | Тренд BTC вверх, рынок помогает | The BTC trend is up, the market helps
+BTC trendi pastga, boshqa tangalarni ham tortadi | Тренд BTC вниз, он тянет и другие монеты | The BTC trend is down and pulls other coins with it
+Yaqinroq tayanch bor ({} $), lekin undan foyda/risk 1.5 ga yetmaydi | Есть поддержка ближе ({} $), но от неё прибыль/риск ниже 1.5 | There is a closer support ({} $), but reward/risk from it is below 1.5
+⚠️ Juda xavfli token, savdosi kam | ⚠️ Очень рискованный токен, торгов мало | ⚠️ Very risky token, low trading volume
+Yozilgan xaridlar: {}, o'rtacha {} $, hozir {} | Записанные покупки: {}, средняя {} $, сейчас {} | Recorded purchases: {}, average {} $, now {}
+<i>Chiziqlarni bot o'zi topadi, xato qilishi mumkin. Moliyaviy maslahat emas.</i> | <i>Линии бот находит сам и может ошибаться. Не финансовый совет.</i> | <i>The bot finds the lines itself and can be wrong. Not financial advice.</i>
+✅ Yozib qo'ydim: {}, {}-xarid, {} $. | ✅ Записал: {}, покупка {}, {} $. | ✅ Recorded: {}, purchase {}, {} $.
+✅ Oxirgi yozuv o'chirildi. | ✅ Последняя запись удалена. | ✅ The last record was deleted.
+🔔 <b>Kripto signal</b> | 🔔 <b>Крипто-сигнал</b> | 🔔 <b>Crypto signal</b>
+Zonada, qaytish tasdiqlangan. | В зоне, разворот подтверждён. | In the zone, the turn is confirmed.
+Narx kirish zonasiga tushdi, hali olmang: tasdiq kelsa, yana yozaman. | Цена вошла в зону входа, пока не покупайте: напишу, когда придёт подтверждение. | The price fell into the entry zone, do not buy yet: I will write again when it is confirmed.
+Kirish {} $ gacha · stop {} $ · TP1 {} $ · {} USDT | Вход до {} $ · стоп {} $ · TP1 {} $ · {} USDT | Entry up to {} $ · stop {} $ · TP1 {} $ · {} USDT
+Grafik va to'liq sabablari: tanga tugmasini bosing. Olsangiz, yozib qo'ying: | График и все причины: нажмите кнопку монеты. Если купите, запишите: | Chart and full reasons: press the coin's button. If you buy, record it:
 Haftalik reja va saralash | План недели и отбор | Weekly plan and screening
 🗓 Haftalik saralash | 🗓 Отбор недели | 🗓 Weekly screening
 /haftalik: haftalik reja va saralash (shanba 10:00 da o'zi keladi) | /haftalik: план недели и отбор (приходит сам в субботу в 10:00) | /haftalik: weekly plan and screening (comes by itself on Saturday at 10:00)

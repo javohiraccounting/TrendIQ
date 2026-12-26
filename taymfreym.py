@@ -291,3 +291,86 @@ def text(ticker: str, got: dict[str, dict]) -> str:
         L += ["", "Narxi kelmadi: " + ", ".join(lost)]
     return "\n".join(L + ["", "<b>Xulosa</b>"] + [f"• {x}" for x in verdict(got)]
                      + ["", "<i>▲ yaxshi, ▼ yomon tomonda. (3x): narx shu zonadan 3 marta qaytgan. Shakl va shamlarni bot o'zi topadi, xato qilishi mumkin.</i>"])
+
+
+# ---------- trend chiziqlari va kripto rejasi ----------
+LINE_DAYS = 180
+
+
+def trendline(h: pd.DataFrame, points: Points, a: float, up: bool) -> dict | None:
+    """Burilish nuqtalaridan o'tgan va shundan beri yopilish narxi buzmagan chiziq: up=True tublardan (tayanch), False cho'qqilardan (qarshilik).
+    Ko'proq nuqta tekkani, teng bo'lsa yangirog'i olinadi. points va h bitta oynadan."""
+    c, n, best = h["Close"].to_numpy(), len(h), None
+    side = 1 if up else -1
+    for i, (x1, y1) in enumerate(points):
+        for x2, y2 in points[i + 1:]:
+            if x2 - x1 < 10 or n - x2 > 90:
+                continue
+            k = (y2 - y1) / (x2 - x1)
+            line = [y1 + k * (x - x1) for x in range(x1, n)]
+            if line[-1] <= 0 or any(side * (c[x1 + j] - y) < -0.5 * a for j, y in enumerate(line)):
+                continue
+            hits = [x for x, y in points if x >= x1 and abs(y - (y1 + k * (x - x1))) <= 0.4 * a]
+            rank = (len(hits), hits[-1], x2 - x1)
+            if best is None or rank > best["rank"]:
+                best = {"rank": rank, "hits": hits, "k": k, "x": x1, "y": y1, "now": line[-1], "days": [h.index[x].date() for x in hits]}
+    return best
+
+
+def supports(h: pd.DataFrame, x: pd.DataFrame, p: float, a: float, low: dict | None, lows: Points, highs: Points, ema: dict) -> list[dict]:
+    """Narxdan pastdagi tayanchlar, kuchlisi oldin: trend chizig'i va gorizontal zonalar, yaqinidagi EMA va Fibonacci bilan."""
+    found = [{"at": low["now"], "why": [("line", len(low["hits"]), low["k"] > 0, low["days"])]}] if low and low["now"] < p else []
+    for level, n in zones(lows + highs, p, a)[0]:
+        near = next((f for f in found if abs(f["at"] - level) <= 0.6 * a), None)
+        if near:
+            near["why"].append(("zone", n, level))
+        elif n >= 2:
+            found.append({"at": level, "why": [("zone", n, level)]})
+    for f in found:
+        f["why"] += [("ema", n, v) for n, v in ema.items() if v and n != 20 and abs(v - f["at"]) <= 0.6 * a]
+        f["why"] += [("fib", k, v) for k, v in fib(h).items() if abs(v - f["at"]) <= 0.4 * a][:1]
+        # tushuvchi chiziq kuchsizroq tayanch; uzoqdagi daraja har 1 ATR uchun 0.75 ball yo'qotadi (vaznlar bizning tanlov)
+        f["power"] = sum((min(w[1], 4) if w[0] == "zone" or w[2] else 1) if w[0] in ("line", "zone") else 1 for w in f["why"]) - 0.75 * (p - f["at"]) / a
+    return sorted((f for f in found if p - f["at"] <= 6 * a), key=lambda f: -f["power"])
+
+
+def breakout(x: pd.DataFrame, highs: Points, a: float, ago: int = 10) -> dict | None:
+    """Oxirgi 10 kunda yopilish bilan yorib o'tilgan tushuvchi trend chizig'i."""
+    old = trendline(x.iloc[:-ago], [q for q in highs if q[0] < len(x) - ago - 4], a, False)
+    if not old or old["k"] >= 0:
+        return None
+    was, now = old["now"], old["now"] + old["k"] * ago
+    return old | {"now": now} if now > 0 and x["Close"].iloc[-ago - 1] < was and x["Close"].iloc[-1] > now + 0.25 * a else None
+
+
+BUY, HOLD_ON, LATER, AVOID, NOTHING = "kir", "tasdiq", "kut", "chet", "yoq"
+
+
+def coin(h: pd.DataFrame, last: float | None = None) -> dict | None:
+    """Bitta tanganing kunlik grafikdan rejasi. last: eng arzon xarid narxi, keyingi kirish undan kamida 1 ATR past bo'ladi.
+    Holat qoidasi aksiyalarniki bilan bir xil: trend tushuvchi bo'lsa kirilmaydi, zonada hajmli tasdiq kerak."""
+    if len(h) < 60:
+        return None
+    x, p, a = h.tail(LINE_DAYS), float(h["Close"].iloc[-1]), float(technical.atr(h).iloc[-1])
+    lows, highs = swings(x)
+    low, high, ema, r = trendline(x, lows, a, True), trendline(x, highs, a, False), emas(h["Close"]), technical.rsi(h["Close"])
+    t, (line, sig) = trend(lows, highs, p), technical.macd(h["Close"])
+    if high and high["now"] < p - 0.5 * a:
+        high = None
+    sup = supports(h, x, min(p, last - a) if last else p, a, low, lows, highs, ema)
+    # qarshiliklar: gorizontal zonalar, eski cho'qqilar va yuqoridagi trend chizig'i
+    res = sorted([y for y, _ in zones(lows + highs, p, a)[1]] + technical.distinct(sorted(y for _, y in highs if y > p), a / 2) + ([high["now"]] if high and high["now"] > p else []))
+    out = {"p": p, "atr": a, "trend": t, "ema": ema, "rsi": float(r.iloc[-1]), "macd": bool(line.iloc[-1] > sig.iloc[-1]), "low": low, "high": high, "conf": confirm(h),
+           "broke": high if high and high["k"] < 0 and high["now"] < p else breakout(x, highs, a), "sup": sup, "plan": None, "st": NOTHING, "flow": money_flow(h), "start": len(h) - len(x), "flip": highs[-1][1] if highs else None, "skip": None}
+    if not sup:
+        return out | {"st": AVOID if t == DOWN else NOTHING}
+    # foyda/risk 1.5 dan past bo'lgan tayanch tashlab ketiladi
+    plans = [(f, technical.scheme(p, a, f["at"], res, float(h["Low"].tail(10).min()))) for f in sup]
+    good = next(((f, q) for f, q in plans if technical.ratio(q["entry"], q) >= technical.MIN_RR - 0.01), None)
+    if not good:
+        return out | {"st": AVOID if t == DOWN else NOTHING}
+    out["skip"] = max((f["at"] for f, _ in plans if f["at"] > good[0]["at"] + 0.5 * a), default=None)
+    plan, out["sup"] = good[1], [good[0]] + [f for f in sup if f is not good[0]]
+    inside = plan["stop"] < p <= plan["entry"]
+    st = AVOID if t == DOWN else LATER if not inside else BUY if out["conf"]["ok"] else HOLD_ON
+    return out | {"plan": plan, "st": st}

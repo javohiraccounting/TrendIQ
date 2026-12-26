@@ -119,9 +119,10 @@ def render(a: Analysis) -> bytes:
     return buf.getvalue()
 
 
-def entry(ticker: str, h, plan: dict | None) -> bytes:
-    """Kunlik shamlar, EMA 20/50/200, kirish zonasi, stop va maqsadlar. Reja bo'lmasa, faqat grafik."""
-    full, h = h["Close"], h.tail(110)
+def entry(ticker: str, h, plan: dict | None, lines: list[dict] = (), days: int = 110, fmt=lambda y: f"{y:,.2f}") -> bytes:
+    """Kunlik shamlar, EMA 20/50/200, kirish zonasi, stop va maqsadlar. Reja bo'lmasa, faqat grafik.
+    lines: trend chiziqlari, {"x", "y", "k", "hits", "low"}, x to'liq tarixdagi o'rni."""
+    full, first, h = h["Close"], max(len(h) - days, 0), h.tail(days)
     fig, (ax, vol) = plt.subplots(2, 1, figsize=(9, 6), dpi=130, facecolor=BG, sharex=True, height_ratios=(5, 1))
     x, up = range(len(h)), (h["Close"] >= h["Open"]).to_numpy()
     colors = ["#00906f" if u else "#d6453d" for u in up]
@@ -141,9 +142,15 @@ def entry(ticker: str, h, plan: dict | None) -> bytes:
         ax.axhspan(plan.get("low", plan["entry"]), plan["entry"], color=S3, alpha=0.22, lw=0, label=tr("Kirish zonasi"))
         for (y, name), ty in zip(rows, spread([r[0] for r in rows], 0.06 * (hi - lo))):
             ax.axhline(y, color=INK if name != "Stop" else "#d6453d", lw=1, ls=(0, (4, 3)), zorder=2)
-            ax.annotate(f"{name} {y:,.2f}", (1.01, ty), xycoords=("axes fraction", "data"), va="center", fontsize=10)
+            ax.annotate(f"{name} {fmt(y)}", (1.01, ty), xycoords=("axes fraction", "data"), va="center", fontsize=10)
+    for ln in lines:
+        at = lambda i, ln=ln: ln["y"] + ln["k"] * (i - ln["x"])  # noqa: E731
+        a, b, col = max(ln["x"], first), first + len(h) + 3, "#00906f" if ln["low"] else "#d6453d"
+        ax.plot([a - first, b - first], [at(a), at(b)], color=col, lw=2.2, zorder=4, label=tr("Trend chizig'i (tayanch)" if ln["low"] else "Trend chizig'i (qarshilik)"))
+        dots = [i for i in ln["hits"] if i >= first]
+        ax.scatter([i - first for i in dots], [at(i) for i in dots], s=60, facecolors="none", edgecolors=col, lw=1.6, zorder=5)
     ax.set_ylim(lo - 0.03 * (hi - lo), hi + 0.04 * (hi - lo))
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4, frameon=False, fontsize=10, borderaxespad=0.1)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=6 if lines else 4, frameon=False, fontsize=8.5 if lines else 10, borderaxespad=0.1)
     vol.bar(x, h["Volume"], 0.65, color=colors, alpha=0.55)
     vol.set_yticks([])
     vol.set_ylabel(tr("Hajm"), fontsize=9)

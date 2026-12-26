@@ -70,14 +70,14 @@ COMMANDS = [
     ("royxat", "Kuzatuv ro'yxati"), ("qosh", "Ro'yxatga qo'shish"), ("ochir", "Ro'yxatdan o'chirish"),
     ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("haftalik", "Haftalik reja va saralash"), ("ogoh", "Narx ogohlantirishlari"),
     ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("stop", "Pozitsiyaga stop va TP qo'yish"), ("yop", "Pozitsiyani yopish"), ("ibkr", "IBKR pozitsiya va savdolari"),
-    ("kripto", "Kripto rejasi: narxlar va kirishlar"), ("olindi", "Kripto xaridini yozish"), ("bekor", "Oxirgi kripto xaridini o'chirish"),
+    ("kripto", "Kripto: trend chiziqlari, kirish va sabablari"), ("olindi", "Kripto xaridini yozish"), ("bekor", "Oxirgi kripto xaridini o'chirish"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
     ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
     ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
 ]
 
-VERSION = 14
+VERSION = 15
 CARDS = "4"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -107,7 +107,7 @@ HELP = """<b>Tahlil</b>
 /ibkr: IBKR'dagi pozitsiya va savdolarni o'zi olib keladi
 
 <b>Kripto</b>
-/kripto: narxlar va keyingi kirishlar · /kripto BTC: 5 ta kirish
+/kripto: 18 ta tanga holati · /kripto BTC: grafik, kirish, stop, TP va sabablari
 /olindi BTC 45000: xaridni yozish · /bekor BTC: oxirgi yozuvni o'chirish
 /kripto kapital 2000: kripto uchun ajratilgan summa
 
@@ -731,7 +731,7 @@ async def on_button(update: Update, ctx: Ctx) -> None:
     elif kind == "m":
         await tugma.on_press(update, ctx, rest)
     elif kind == "c":
-        await crypto_say(update, ctx, f"/kripto {rest}")
+        await coin_say(update, ctx, rest)
     elif kind == "l":
         await set_lang(update, ctx, rest)
     elif kind == "p":
@@ -1030,28 +1030,66 @@ async def first_cards(ctx: Ctx) -> None:
 
 
 # ---------- kripto (faqat egasi va u ruxsat bergan akkauntlar) ----------
-async def crypto(bd: dict, work: Callable, send: Callable | None = None) -> object:
+COIN_FRESH = 900        # tangalar grafigi shuncha soniyada bir qayta hisoblanadi
+
+
+async def crypto(bd: dict, work: Callable) -> object:
     """crypto_signal.Signal bilan alohida oqimda ishlaydi: undagi tarmoq so'rovi botni to'xtatib qo'ymaydi, baza ham shu oqimda ochiladi."""
     def run() -> object:
         db = crypto_signal.open_db(bd["db"].parent / "crypto.db")
         try:
-            return work(crypto_signal.Signal(db, send, capital=bd["store"].get("crypto_capital") or None))
+            return work(crypto_signal.Signal(db, None, capital=bd["store"].get("crypto_capital") or None))
         finally:
             db.close()
     async with bd["crypto_lock"]:       # bitta xarid ikki marta yozilmasin
         return await asyncio.to_thread(run)
 
 
-async def crypto_say(update: Update, ctx: Ctx, text: str) -> None:
+async def coins_load(bd: dict, names: list[str]) -> dict[str, dict]:
+    """Tangalarning yangi grafigi va rejasi. Kelmagani eski holida qoladi."""
+    def work(c: object) -> tuple[dict, dict, dict]:
+        return qoshimcha.coin_bars(names), {t: c.buys(t) for t in crypto_signal.PLAN}, {t: c.amount(t) for t in crypto_signal.PLAN}
+    bars, buys, size = await crypto(bd, work)
+    have = bd.setdefault("coins", {})
+    for t, h in bars.items():
+        d = await asyncio.to_thread(taymfreym.coin, h, min((b[0] for b in buys[t]), default=None))
+        if d:
+            have[t] = d | {"t": t, "h": h, "at": time.monotonic(), "time": dt.datetime.now(TASHKENT), "buys": [b[0] for b in buys[t]], "size": size[t]}
+    return have
+
+
+async def coins(bd: dict) -> dict[str, dict]:
+    have = bd.get("coins", {})
+    old = [t for t in crypto_signal.PLAN if t not in have or time.monotonic() - have[t]["at"] > COIN_FRESH]
+    return await coins_load(bd, old) if old else have
+
+
+async def coin_say(update: Update, ctx: Ctx, t: str = "", head: str = "") -> None:
+    """Tanga nomi berilsa grafik va sabablar, berilmasa hammasining holati."""
     if guest():
         return
     if not crypto_signal:
         await say(update, "crypto_signal.py fayli topilmadi. Uni GitHub'da app.py turgan papkaga yuklang.")
         return
+    if t and t not in crypto_signal.PLAN:
+        await say(update, f"{esc(t)} rejada yo'q. Rejadagilar: {', '.join(crypto_signal.PLAN)}")
+        return
     await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
-    ans = await crypto(ctx.bot_data, lambda c: c.handle(text))
-    coins = [Btn(c, callback_data=f"c:{c}") for c in crypto_signal.PLAN]
-    await say(update, esc(ans or crypto_signal.HELP, quote=False), reply_markup=Kb([coins[i:i + 6] for i in range(0, len(coins), 6)]))
+    bd = ctx.bot_data
+    have = await coins(bd)
+    if t:
+        have = await coins_load(bd, [t])
+    if not have or t and t not in have:
+        await say(update, head + "Binance narxlari hozir olinmadi, birozdan keyin qayta urinib ko'ring.")
+        return
+    if not t:
+        names = [Btn(c, callback_data=f"c:{c}") for c in crypto_signal.PLAN]
+        await say(update, qoshimcha.coins_text(have, crypto_signal.PLAN), reply_markup=Kb([names[i:i + 6] for i in range(0, len(names), 6)]))
+        return
+    d = have[t]
+    await update.effective_message.reply_photo(await asyncio.to_thread(qoshimcha.coin_chart, d))
+    await say(update, head + qoshimcha.coin_text(d, have.get("BTC"), crypto_signal), reply_markup=Kb([[
+        Btn(tr("🔄 Yangilash"), callback_data=f"c:{t}"), Btn(tr("🪙 Hamma tangalar"), callback_data="c:")]]))
 
 
 async def kripto(update: Update, ctx: Ctx) -> None:
@@ -1061,31 +1099,69 @@ async def kripto(update: Update, ctx: Ctx) -> None:
             await say(update, "Bunday yozing: <code>/kripto kapital 2000</code>")
             return
         store(ctx).set("crypto_capital", x)
+        ctx.bot_data.pop("coins", None)
         await say(update, f"✅ Kripto kapitali: {usd(x)}. Har kirishdagi summa shundan hisoblanadi.")
         return
-    await crypto_say(update, ctx, " ".join(["/kripto", *ctx.args[:1]]))
+    await coin_say(update, ctx, ctx.args[0].upper() if ctx.args else "")
+
+
+async def coin_record(update: Update, ctx: Ctx, cmd: str) -> None:
+    """/olindi va /bekor: yozuvni crypto_signal yuritadi, javobga yangi reja qo'shiladi."""
+    if not crypto_signal:
+        await coin_say(update, ctx)
+        return
+    t = ctx.args[0].upper() if ctx.args else ""
+
+    def work(c: object) -> tuple[int, str, list]:
+        was = len(c.buys(t))
+        return was, c.handle(" ".join([cmd, *ctx.args])), c.buys(t)
+    was, ans, buys = await crypto(ctx.bot_data, work)
+    if len(buys) == was:        # yozilmadi: sababi crypto_signal javobida
+        await say(update, "Bunday yozing: <code>/bekor BTC</code>" if cmd == "/bekor" and not t else esc(ans, quote=False))
+        return
+    store(ctx).set(f"coin_told:{t}", "")
+    ctx.bot_data.get("coins", {}).pop(t, None)
+    head = f"✅ Yozib qo'ydim: {t}, {len(buys)}-xarid, {crypto_signal.num(buys[-1][0])} $." if len(buys) > was else "✅ Oxirgi yozuv o'chirildi."
+    await coin_say(update, ctx, t, head + "\n\n")
 
 
 async def olindi(update: Update, ctx: Ctx) -> None:
-    await crypto_say(update, ctx, " ".join(["/olindi", *ctx.args]))
+    await coin_record(update, ctx, "/olindi")
 
 
 async def bekor(update: Update, ctx: Ctx) -> None:
-    await crypto_say(update, ctx, " ".join(["/bekor", *ctx.args]))
+    await coin_record(update, ctx, "/bekor")
 
 
 async def crypto_job(ctx: Ctx) -> None:
-    """Har daqiqada: narx kirish darajasiga tushsa, egasiga xabar. Xabar ketmasa, daraja belgilanmaydi va keyingi safar qayta yuboriladi."""
-    bd, loop = ctx.bot_data, asyncio.get_running_loop()
-    if not crypto_signal or not bd["store"].get("owner"):
+    """Har daqiqada narx, har 15 daqiqada grafik. Narx zonaga tushganda va kirish tasdiqlanganda egasiga xabar, bir holat 5 kunda bir marta."""
+    bd, s = ctx.bot_data, ctx.bot_data["store"]
+    if not crypto_signal or not s.get("owner"):
         return
-
-    def send(text: str) -> None:
-        asyncio.run_coroutine_threadsafe(tell(ctx.bot, bd["store"], esc(text, quote=False)), loop).result(60)
     try:
-        await crypto(bd, lambda c: c.tick(), send)
-    except (TelegramError, TimeoutError) as e:
-        log.warning("kripto xabari bormadi: %s", e)
+        have = await coins(bd)
+        price = await crypto(bd, lambda c: c.live(list(crypto_signal.PLAN)))
+        fell = [t for t, d in have.items() if d["st"] == taymfreym.LATER and d["plan"]["stop"] < price.get(t, 0) <= d["plan"]["entry"]]
+        if fell:
+            have = await coins_load(bd, fell)
+        today, L, told = dt.datetime.now(TASHKENT).date(), [], []
+        for t in crypto_signal.PLAN:
+            d = have.get(t)
+            if not d or d["st"] not in (taymfreym.BUY, taymfreym.HOLD_ON) or len(d["buys"]) >= crypto_signal.ENTRIES:
+                continue
+            st, _, day = s.get(f"coin_told:{t}").partition(" ")
+            recent = bool(day) and (today - dt.date.fromisoformat(day)).days < 5
+            if recent and (st == d["st"] or d["st"] == taymfreym.HOLD_ON):
+                continue
+            L.append(qoshimcha.coin_alert(d))
+            told.append((t, d["st"]))
+        if L:
+            await tell(ctx.bot, s, "🔔 <b>Kripto signal</b>\n\n" + "\n\n".join(L) + "\n\nGrafik va to'liq sabablari: tanga tugmasini bosing. Olsangiz, yozib qo'ying: <code>/olindi BTC 45000</code>",
+                       kb=lambda lang: Kb([[Btn(t, callback_data=f"c:{t}") for t, _ in told[i:i + 5]] for i in range(0, len(told), 5)]))
+            for t, st in told:          # faqat yuborilgach belgilanadi
+                s.set(f"coin_told:{t}", f"{st} {today}")
+    except (TelegramError, TimeoutError, OSError, ValueError, KeyError) as e:
+        log.warning("kripto tekshiruvi: %s", e)
 
 
 # ---------- ogohlantirish ----------
@@ -1885,11 +1961,11 @@ async def setup(app: Application) -> None:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
-        if uid and not s.get(f"menu8:{uid}"):
+        if uid and not s.get(f"menu9:{uid}"):
             try:
                 lang = lang_of(s, uid)
                 await app.bot.send_message(uid, tr(f"✅ Bot yangilandi ({VERSION}-versiya). Signallar bir necha daqiqada tayyor bo'ladi.", lang), reply_markup=tugma.keyboard(lang))
-                s.set(f"menu8:{uid}", 1)
+                s.set(f"menu9:{uid}", 1)
             except TelegramError as e:
                 log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)

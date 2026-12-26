@@ -9,6 +9,7 @@ import html
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from html import escape as esc
 
 import pandas as pd
@@ -572,7 +573,7 @@ async def week_load(bd: dict) -> dict:
     try:
         hist = await asyncio.to_thread(data.histories, [x["t"] for x in cards]) if cards else {}
     except Exception as e:
-        log.warning("haftalik narxlar olinmadi: %s", e)
+        A.log.warning("haftalik narxlar olinmadi: %s", e)
         hist = {}
     for x in cards:
         h = hist.get(x["t"])
@@ -582,7 +583,7 @@ async def week_load(bd: dict) -> dict:
     try:
         index = await asyncio.to_thread(data.histories, ["SPY", "QQQ", "^VIX"], "1mo")
     except Exception as e:
-        log.warning("haftalik bozor holati olinmadi: %s", e)
+        A.log.warning("haftalik bozor holati olinmadi: %s", e)
         index = {}
     d = {"cards": cards, "at": max((x["day"] for x in cards), default=""), "stale": len(hist) < len(cards) / 2, "index": index,
          "events": await asyncio.to_thread(news.calendar, day, day + dt.timedelta(days=14))}
@@ -692,3 +693,155 @@ async def review(ctx: A.Ctx) -> None:
         if due and s.get(key) != str(now.date()):
             s.set(key, now.date())
             await A.tell(ctx.bot, s, await review_text(s, now.date(), month))
+
+
+# ---------- kripto: trend chiziqlari bo'yicha reja ----------
+COIN = {taymfreym.BUY: "🟢 <b>KIRISH MUMKIN</b>", taymfreym.HOLD_ON: "🔵 <b>TASDIQ KUTING</b>", taymfreym.LATER: "🟡 <b>KUTING</b>",
+        taymfreym.AVOID: "🔴 <b>HOZIR KIRMANG</b>", taymfreym.NOTHING: "⚪️ <b>MOS KIRISH JOYI YO'Q</b>"}
+
+
+def coin_bars(names: list[str]) -> dict[str, pd.DataFrame]:
+    """Binance kunlik shamlari, oxirgisi hali yopilmagan bugungi sham. Kelmagani natijada bo'lmaydi."""
+    def one(t: str) -> tuple[str, pd.DataFrame | None]:
+        try:
+            rows = A.crypto_signal.fetch("/api/v3/klines", symbol=t + "USDT", interval="1d", limit=500)
+            return t, pd.DataFrame([[float(x) for x in r[1:6]] for r in rows], columns=["Open", "High", "Low", "Close", "Volume"],
+                                   index=pd.to_datetime([r[0] for r in rows], unit="ms"))
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+            A.log.warning("%s shamlari olinmadi: %s", t, e)
+            return t, None
+    with ThreadPoolExecutor(6) as pool:
+        return {t: h for t, h in pool.map(one, names) if h is not None and len(h)}
+
+
+def coin_usd(x: float) -> str:
+    return A.crypto_signal.num(x) + " $"
+
+
+def coin_chart(d: dict) -> bytes:
+    p, a, lines = d["p"], d["atr"], []
+    for key, low in (("low", True), ("high", False), ("broke", False)):
+        ln = d[key]
+        # faqat gapga aloqador chiziqlar: narxga yaqin tayanch, tushuvchi qarshilik, yaqinda yorilgan chiziq
+        if ln and (low and p - ln["now"] <= 8 * a or not low and ln["k"] < 0 and ln["now"] - p <= 12 * a) and not (key == "broke" and d["high"] and d["high"]["k"] < 0):
+            lines.append({"x": ln["x"] + d["start"], "y": ln["y"], "k": ln["k"], "hits": [i + d["start"] for i in ln["hits"]], "low": low})
+    return charts.entry(d["t"], d["h"], d["plan"], lines, 150, A.crypto_signal.num)
+
+
+def coin_base(d: dict) -> list[str]:
+    """Nega aynan shu narx: tayanchning asoslari."""
+    L = []
+    for kind, n, x, *rest in d["sup"][0]["why"]:
+        if kind == "line":
+            days = ", ".join(f"{y:%d.%m}" for y in rest[0][-4:])
+            L.append(f"📐 {'Ko‘tariluvchi' if x else 'Tushuvchi'} trend chizig'i shu yerdan o'tadi: {n} ta tub tekkan ({days})" + ("" if x else ". Tushuvchi chiziq tayanchi kuchsizroq"))
+            if n == 2:
+                L.append("▫️ Chiziq hozircha 2 nuqtadan o'tgan, uchinchi qaytish bilan sinalmagan")
+        elif kind == "zone":
+            L.append(f"🧱 Gorizontal daraja {coin_usd(x)}" + (f": narx shu atrofdan {n} marta burilgan" if n > 1 else ""))
+        elif kind == "ema":
+            L.append(f"〰️ {n} kunlik EMA ham shu yerda ({coin_usd(x)})")
+        else:
+            L.append(f"🔢 Fibonacci {n:.1%} darajasi ham shu yerda")
+    return L
+
+
+def coin_reasons(d: dict, btc: dict | None) -> tuple[list[str], list[str]]:
+    """(nima uchun kirish mumkin, nima qarshi)."""
+    pro, con, p, ema = [], [], d["p"], d["ema"]
+    if d["trend"] == taymfreym.UP:
+        pro.append("Cho'qqi va tublar ko'tarilyapti: kunlik trend yuqoriga")
+    elif d["trend"] == taymfreym.DOWN:
+        con.append("Cho'qqi va tublar pasayyapti: kunlik trend pastga")
+    else:
+        con.append("Aniq trend yo'q, narx yon tomonga yuryapti")
+    if d["broke"]:
+        pro.append(f"Tushuvchi trend chizig'i yorib o'tilgan (hozir {coin_usd(d['broke']['now'])} da)")
+    if d["high"] and d["high"]["k"] < 0 and d["high"]["now"] > p:
+        con.append(f"Tushuvchi trend chizig'i hali buzilmagan: {coin_usd(d['high']['now'])} da qarshilik")
+    if ema[200]:
+        (pro if p > ema[200] else con).append(f"Narx 200 kunlik EMA dan {'yuqori' if p > ema[200] else 'past'} ({coin_usd(ema[200])})")
+    if d["rsi"] < 30:
+        pro.append(f"RSI {d['rsi']:.0f}: haddan ortiq sotilgan, qaytish ehtimoli bor")
+    elif d["rsi"] > 70:
+        con.append(f"RSI {d['rsi']:.0f}: narx qizigan")
+    (pro if d["macd"] else con).append("MACD yuqoriga burilgan" if d["macd"] else "MACD pastga qaragan")
+    obv, cmf = d["flow"]
+    if obv and cmf is not None and cmf > 0.05:
+        pro.append("Hajm xaridorlar tomonida: OBV va CMF musbat")
+    elif not obv and cmf is not None and cmf < -0.05:
+        con.append("Hajm sotuvchilar tomonida: OBV va CMF manfiy")
+    if btc and d["t"] != "BTC" and btc["trend"] != taymfreym.SIDE:
+        up = btc["trend"] == taymfreym.UP
+        (pro if up else con).append("BTC trendi yuqoriga, bozor yordam beradi" if up else "BTC trendi pastga, boshqa tangalarni ham tortadi")
+    if d["skip"] and d["plan"]:
+        con.append(f"Yaqinroq tayanch bor ({coin_usd(d['skip'])}), lekin undan foyda/risk 1.5 ga yetmaydi")
+    return pro, con
+
+
+def coin_text(d: dict, btc: dict | None, C) -> str:
+    p, q, st = d["p"], d["plan"], d["st"]
+    L = [f"🪙 <b>{d['t']}</b> · <b>{coin_usd(p)}</b>", "", COIN[st]]
+    if st == taymfreym.BUY:
+        L.append(f"Narx kirish zonasida ({coin_usd(q['entry'])} gacha) va qaytish hajm bilan tasdiqlangan.")
+    elif st == taymfreym.HOLD_ON:
+        L.append("Narx kirish zonasida, lekin qaytish hali tasdiqlanmagan. Hozircha olmang.")
+    elif st == taymfreym.LATER:
+        L.append(f"Kirish zonasi {coin_usd(q['entry'])} dan boshlanadi: unga yetishi uchun narx yana {1 - q['entry'] / p:.1%} tushishi kerak.")
+    elif st == taymfreym.AVOID:
+        L.append("Trend pastga, tushayotgan narxni ushlash xavfli." + (f" Kunlik yopilish {coin_usd(d['flip'])} dan yuqori bo'lsa, qayta ko'raman." if d["flip"] and d["flip"] > p else ""))
+    else:
+        L.append("Yaqin atrofda foyda/riski yetarli tayanch topilmadi.")
+    if st in (taymfreym.BUY, taymfreym.HOLD_ON):
+        L += [f"{'✅' if ok else '▫️'} {name}" for name, ok in d["conf"]["items"]]
+    if q:
+        size, n = d["size"], len(d["buys"])
+        L += ["", "<b>Texnik darajalar (signal emas)</b>" if st == taymfreym.AVOID else "<b>Reja</b>",
+              f"Kirish: <b>{coin_usd(q['entry'])}</b> (zona {coin_usd(q['low'])} - {coin_usd(q['entry'])})",
+              f"Stop: <b>{coin_usd(q['stop'])}</b> ({q['stop'] / q['entry'] - 1:+.1%})", f"TP1: <b>{coin_usd(q['tp1'])}</b> ({q['tp1'] / q['entry'] - 1:+.1%})",
+              f"TP2: {coin_usd(q['tp2'])} ({q['tp2'] / q['entry'] - 1:+.1%})", f"Foyda/risk: <b>{scan.reward(q, p):.1f}</b>"]
+        if n < C.ENTRIES:
+            L.append(f"Summa: {size:.2f} USDT ({n + 1}-xarid, jami {C.ENTRIES} ta)")
+            if size < C.MIN_ORDER:
+                L.append(f"⚠️ Summa {C.MIN_ORDER} USDT dan kichik, Binance orderni qabul qilmasligi mumkin")
+        L += ["", "<b>Nega aynan shu narx</b>"] + coin_base(d)
+        deep = [f["at"] for f in d["sup"][1:] if f["at"] < q["stop"]]
+        if deep:
+            L.append("Pastroqdagi tayanch: " + ", ".join(coin_usd(x) for x in sorted(deep, reverse=True)[:2]))
+    pro, con = coin_reasons(d, btc)
+    if pro:
+        L += ["", "<b>Kirish foydasiga</b>"] + [f"✅ {x}" for x in pro]
+    if con or d["t"] in C.RISKY:
+        L += ["", "<b>Nima qarshi</b>"] + [f"⚠️ {x}" for x in con] + (["⚠️ Juda xavfli token, savdosi kam"] if d["t"] in C.RISKY else [])
+    if d["buys"]:
+        avg = len(d["buys"]) / sum(1 / x for x in d["buys"])        # har xarid bir xil summada
+        L += ["", f"Yozilgan xaridlar: {len(d['buys'])}/{C.ENTRIES}, o'rtacha {coin_usd(avg)}, hozir {p / avg - 1:+.1%}"]
+    return "\n".join(L + ["", "<i>Chiziqlarni bot o'zi topadi, xato qilishi mumkin. Moliyaviy maslahat emas.</i>"])
+
+
+def coins_text(have: dict[str, dict], names) -> str:
+    rows = [have[t] for t in names if t in have]
+    L = [f"🪙 <b>Kripto: kirishlar trend chizig'i bo'yicha</b>\n{max(d['time'] for d in rows):%d.%m %H:%M}, kunlik grafik"]
+    for st, name in COIN.items():
+        part = sorted((d for d in rows if d["st"] == st), key=lambda d: d["p"] / d["plan"]["entry"] if d["plan"] else 9)
+        if not part:
+            continue
+        L += ["", f"{name} ({len(part)})"]
+        for d in part:
+            if st in (taymfreym.AVOID, taymfreym.NOTHING) or not d["plan"]:
+                L.append(f"<b>{d['t']}</b> {coin_usd(d['p'])}" + (", trend pastga" if st == taymfreym.AVOID else ""))
+                continue
+            why = {w[0] for w in d["sup"][0]["why"]}
+            base = "trend chizig'i va gorizontal daraja" if {"line", "zone"} <= why else "trend chizig'i" if "line" in why else "gorizontal daraja"
+            L.append(f"<b>{d['t']}</b> {coin_usd(d['p'])}, kirish {coin_usd(d['plan']['entry'])}" + (f" ({d['plan']['entry'] / d['p'] - 1:+.1%})" if st == taymfreym.LATER else "") + f": {base}")
+    lost = [t for t in names if t not in have]
+    if lost:
+        L += ["", "Narxi kelmadi: " + ", ".join(lost)]
+    return "\n".join(L + ["", "Tangani bosing: grafik, stop, TP va sabablari chiqadi.", "Xaridni yozish: <code>/olindi BTC 45000</code>, o'chirish: <code>/bekor BTC</code>",
+                          "<i>Tangalar AAOIFI bo'yicha tekshirilmagan. Moliyaviy maslahat emas.</i>"])
+
+
+def coin_alert(d: dict) -> str:
+    q = d["plan"]
+    return "\n".join([f"{COIN[d['st']]} · <b>{d['t']}</b> {coin_usd(d['p'])}", "Zonada, qaytish tasdiqlangan." if d["st"] == taymfreym.BUY else "Narx kirish zonasiga tushdi, hali olmang: tasdiq kelsa, yana yozaman.",
+                      f"Kirish {coin_usd(q['entry'])} gacha · stop {coin_usd(q['stop'])} · TP1 {coin_usd(q['tp1'])} · {d['size']:.2f} USDT", *coin_base(d)[:2]])
