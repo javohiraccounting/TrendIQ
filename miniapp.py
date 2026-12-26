@@ -289,6 +289,17 @@ async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple
 
 
 # ---------- server ----------
+def results(bd: dict, loop: asyncio.AbstractEventLoop) -> bytes:
+    """Hamma uchun ochiq natijalar sahifasi, 1 daqiqa saqlanadi: ko'p ochilsa ham bazaga yuk tushmaydi."""
+    at, body = bd.get("results") or (0.0, b"")
+    if not body or time.monotonic() - at > 60:
+        async def work() -> bytes:
+            return A.xizmat.page(bd["store"]).encode()
+        body = asyncio.run_coroutine_threadsafe(work(), loop).result(20)
+        bd["results"] = (time.monotonic(), body)
+    return body
+
+
 def handler(bot: Bot, bd: dict, loop: asyncio.AbstractEventLoop) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -309,6 +320,8 @@ def handler(bot: Bot, bd: dict, loop: asyncio.AbstractEventLoop) -> type[BaseHTT
             path = self.path.split("?")[0]
             if path == "/health":
                 self.send(200, "application/json", json.dumps({"bot": bot.id}).encode())
+            elif path.rstrip("/") == "/natija":
+                self.send(200, "text/html; charset=utf-8", results(bd, loop), Content_Security_Policy="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
             elif path == "/":
                 nonce = secrets.token_urlsafe(16)
                 self.send(200, "text/html; charset=utf-8", PAGE.read_bytes().replace(b"<script>", f'<script nonce="{nonce}">'.encode()),

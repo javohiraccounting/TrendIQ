@@ -10,6 +10,8 @@ from pathlib import Path
 
 from .model import Company
 
+# Yahoo hisobotini dollarda berib, valyutasini BRL yoki ARS deb yozgan: 18-versiyagacha qarzi kam hisoblangan
+WRONG = ("PBR", "PBR-A", "VALE", "YPF", "EMBJ")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS lists(list INTEGER NOT NULL, ticker TEXT NOT NULL, PRIMARY KEY(list, ticker));
@@ -28,7 +30,9 @@ CREATE TABLE IF NOT EXISTS cards(ticker TEXT PRIMARY KEY, st TEXT NOT NULL, rank
 CREATE TABLE IF NOT EXISTS posted(id INTEGER PRIMARY KEY AUTOINCREMENT, chan TEXT NOT NULL, ticker TEXT NOT NULL, at TEXT NOT NULL, price REAL NOT NULL,
   stop REAL NOT NULL, tp1 REAL NOT NULL, msg INTEGER NOT NULL, seen TEXT NOT NULL, state TEXT NOT NULL DEFAULT '', closed TEXT, exit REAL, r REAL,
   told INTEGER NOT NULL DEFAULT 0, week TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS halal(ticker TEXT PRIMARY KEY, status TEXT NOT NULL, day TEXT NOT NULL);
 """
+# halal: egasiga oxirgi aytilgan holat va kuni
 # posted: kanalga chiqqan signallar. at va seen: UTC vaqt, narx shu paytgacha tekshirilgan; state: '' ochiq, tp, stop, vaqt; week: hisobotga kirgan kuni
 # acct: 0 qo'lda kiritilgan, 1 va 2 IBKR hisoblari; ibkr=1: jurnalga IBKR'dan tushgan
 ADDED = (("positions", "acct"), ("journal", "ibkr"))
@@ -93,7 +97,17 @@ class Store:
             self.set("seeded", 1)
         if bodies.exists() and self.missing():
             with self.db:
-                self.db.executemany("INSERT OR IGNORE INTO companies VALUES(?,?,?)", json.loads(gzip.decompress(bodies.read_bytes())))
+                self.db.executemany("INSERT OR IGNORE INTO companies VALUES(?,?,?)", [r for r in json.loads(gzip.decompress(bodies.read_bytes())) if r[0] not in WRONG])
+
+    def recheck(self, key: str) -> None:
+        """19-versiyada bir marta: valyutasi chalkash hisobotlar qayta yuklanadi. Halollik qoidasi ham o'zgargani uchun
+        holatlar xabarsiz qayta yoziladi, aks holda qoida o'zgarishi kompaniyaning o'zgarishidek ko'rinardi."""
+        if not self.get(key):
+            for t in WRONG:
+                for table in ("companies", "cards", "signals"):
+                    self.run(f"DELETE FROM {table} WHERE ticker=?", t)
+            self.run("DELETE FROM halal")
+            self.set(key, 1)
 
     def add_once(self, key: str, tickers: list[str]) -> None:
         """Tayyor ro'yxatni 1-ro'yxatga bir marta qo'shadi: keyin o'chirilganlari qaytib kelmaydi."""

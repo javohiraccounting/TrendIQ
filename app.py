@@ -65,26 +65,27 @@ Ctx = ContextTypes.DEFAULT_TYPE
 COMMANDS = [
     ("ilova", "Ilovani ochish"),
     ("signal", "Signallar: kirish, TP1 va sababi"),
-    ("texnik", "4 taymfreymli texnik tahlil"), ("tahlil", "Aksiyaning to'liq tahlili"), ("qiymat", "O'z farazingiz bilan DCF"),
+    ("texnik", "4 taymfreymli texnik tahlil"), ("tahlil", "Aksiyaning to'liq tahlili"), ("solishtir", "Ikki aksiyani solishtirish"), ("qiymat", "O'z farazingiz bilan DCF"),
     ("hisobot", "AI: 3000+ so'zli hisobot"), ("ai", "AI ga savol"),
     ("royxat", "Kuzatuv ro'yxati"), ("qosh", "Ro'yxatga qo'shish"), ("ochir", "Ro'yxatdan o'chirish"),
     ("skaner", "Ikkala ro'yxatni hozir tekshirish"), ("kuch", "Kirish xabari uchun kuch chegarasi"), ("haftalik", "Haftalik reja va saralash"), ("ogoh", "Narx ogohlantirishlari"),
     ("pozitsiyalar", "Ochiq pozitsiyalar"), ("pozitsiya", "Pozitsiya qo'shish"), ("stop", "Pozitsiyaga stop va TP qo'yish"), ("yop", "Pozitsiyani yopish"), ("ibkr", "IBKR pozitsiya va savdolari"),
     ("kripto", "Kripto: trend chiziqlari, kirish va sabablari"), ("olindi", "Kripto xaridini yozish"), ("bekor", "Oxirgi kripto xaridini o'chirish"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
-    ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
-    ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"),
+    ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars va test"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
+    ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"), ("natija", "Kanal signallari natijasi"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
 ]
 
-VERSION = 17
-CARDS = "4"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
+VERSION = 19
+CARDS = "5"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
 /signal TEVA: kirish, stop, TP1 va nima uchun · /signal: hamma kompaniyalar
 /texnik TEVA: 4 taymfreymli texnik tahlil
 /qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy)
+/solishtir KO PEP: ikki aksiya yonma-yon
 /hisobot TEVA: AI bilan 3000+ so'zli tahlil (Gemini kaliti kerak)
 /ai savolingiz
 
@@ -125,6 +126,7 @@ HELP = """<b>Tahlil</b>
 /yangiliklar 9:00: vaqtini o'zgartirish · /yangiliklar ochir
 /post: kanal uchun tayyor post, siz tasdiqlagach chiqadi
 /kanal @kanalingiz: kanalni ulash · /kanal avto: kunlik post o'zi chiqadi
+/natija: kanalga chiqqan hamma signal, foydasi va zarari bilan
 /ilova: portfel, ro'yxat, tahlil va yangiliklar bitta oynada
 Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman.
 
@@ -140,8 +142,10 @@ GUEST_HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
 /signal TEVA: kirish, stop, TP1 va nima uchun · /signal: hamma kompaniyalar
 /texnik TEVA: 4 taymfreymli texnik tahlil
+/solishtir KO PEP: ikki aksiya yonma-yon
 /qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy)
 /ai savolingiz
+/natija: kanalga chiqqan hamma signal, foydasi va zarari bilan
 
 <b>O'z ro'yxatingiz va ogohlantirish</b>
 /qosh 1 TEVA AMZN · /ochir 1 TEVA · /royxat
@@ -166,7 +170,7 @@ Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi
 
 # Mehmon: egasi ruxsat bermagan, lekin bot ochiq bo'lgani uchun foydalanayotgan akkaunt. Ro'yxatda yo'q narsa unga yopiq
 GUEST_COMMANDS = ("ilova", "haftalik", "signal", "texnik", "tahlil", "qiymat", "hisobot", "ai", "royxat", "qosh", "ochir", "skaner", "ogoh", "pozitsiyalar", "pozitsiya",
-                  "stop", "yop", "jurnal", "portfel", "hajm", "zakot", "dars", "yangiliklar", "til", "sozlama", "yordam", "xato")
+                  "stop", "yop", "jurnal", "portfel", "hajm", "zakot", "dars", "yangiliklar", "til", "sozlama", "yordam", "xato", "solishtir", "natija")
 GUEST_PRESS = ("hafta", "sig", "taqvim", "t", "k", "kapital", "til", "poz", "tf", "nega", "keyin", "demo", "buy", "xarid", "sot", "yangi", "forget")
 GUESTS_MAX, GUEST_MINUTE, APP_MINUTE, GUEST_DAY = 200, 20, 60, 500      # nechta mehmon; bittasiga daqiqasiga va kuniga nechta so'rov
 AI_USER, AI_ALL, FAULTS = 5, 60, 10     # kuniga: bir mehmonga AI, hamma mehmonga AI, bir mehmondan xato xabari
@@ -888,6 +892,7 @@ async def run_scan(bot: Bot, bd: dict) -> None:
         if found or not new:
             vix = await qoshimcha.vix()
             await tell(bot, s, scan.digest(found, failed, today, int(s.get("least", str(scan.LEAST))), vix, cards))
+        await xizmat.halal_watch(bot, bd, [a.company for a, _ in found])
         if found and now.hour >= 18:        # ertalabki qo'lda tekshiruv kechki skanerni bekor qilmasin
             s.set("scanned", today.isoformat())
             await qoshimcha.channel_daily(bot, s, cards, vix, today)
@@ -897,7 +902,9 @@ async def run_scan(bot: Bot, bd: dict) -> None:
     try:
         if new:
             await fill(bot, bd, hist, sorted(new), today, first=not found)
-        await refresh(bd, scan.stale(s.companies(), tickers, today), today.isoformat())     # ertangi skaner uchun
+        old = scan.stale(s.companies(), tickers, today)
+        await refresh(bd, old, today.isoformat())     # ertangi skaner uchun
+        await xizmat.halal_rest(bot, bd, hist, old, today)
     finally:
         bd["filling"], bd["fill_at"] = False, time.monotonic()
 
@@ -913,6 +920,7 @@ async def fill(bot: Bot, bd: dict, hist: dict, new: list[str], today: dt.date, f
         left = set(s.missing())
         part = [t for t in new[i:i + 10] if t not in left]
         found, _, _ = await score(s, hist, part, today, add=True) if part else ([], [], {})
+        await xizmat.halal_watch(bot, bd, [a.company for a, _ in found])
         ready, empty = ready + len(found), 0 if part else empty + 1
         if empty >= 2:          # Yahoo cheklab qo'ydi, bir soatdan keyin davom etadi
             break
@@ -1469,7 +1477,7 @@ def channel_mode(s: Store) -> str:
         return (f"Rejim: avtomatik. Kunlik post har kuni {s.get('news_time', '08:30')} da kanalga o'zi chiqadi, Fed qarorlari va iqtisodiy ma'lumotlar chiqishi bilan. "
                 "Manbada topilmagan raqam bo'lsa, sizdan tasdiq kutadi. Tasdiqli rejimga qaytish: /kanal tasdiq\n"
                 + ("Signallar: tasdiq kelganda alohida post, kuniga ko'pi bilan 5 ta. Natijasi javob bo'lib, haftalik hisobot shanba 10:00 da chiqadi. Birja kunlari 18:00 da kuzatuvdagi eng kuchli 3 ta aksiya. Kanalga faqat AAOIFI bo'yicha dastlab mos aksiyalar chiqadi, botda esa hammasi keladi. Pozitsiya va summalaringiz kanalga chiqmaydi."
-                   if on else "Signallar kanalga chiqmaydi."))
+                   if on else "Signallar kanalga chiqmaydi.") + ("\n💡 Har kuni 13:00 da bitta bilim posti chiqadi." if xizmat.tips_on(s) else ""))
     return "Rejim: tasdiqli. Post faqat siz tugmani bosganda chiqadi. O'zi chiqishi uchun: /kanal avto"
 
 
@@ -1511,7 +1519,7 @@ async def connect(bot: Bot, bd: dict, uid: str, channel: object, title: str = ""
     if why:
         return why
     name = title or chat.title or "Kanal"
-    for k, v in {"channel": chat.id, "channel_name": name, "auto": 1, "chan_err": "", "chan_off": ""}.items():
+    for k, v in {"channel": chat.id, "channel_name": name, "channel_user": chat.username or "", "auto": 1, "chan_err": "", "chan_off": ""}.items():
         s.set(k, v)
     if s.get("post_note") != f"{dt.datetime.now(TASHKENT).date()} post chiqdi":       # bugungi post hali chiqmagan bo'lsa, hozir chiqadi
         s.set("post_day", "")
@@ -1617,6 +1625,7 @@ def channel_buttons(s: Store) -> Kb | None:
     auto, on = qoshimcha.auto(s), s.get("chan_signals", "1") == "1"
     return Kb([[Btn(tr("👆 Tasdiqlab chiqaraman" if auto else "🤖 O'zi chiqsin"), callback_data=f"m:kanal:{'tasdiq' if auto else 'avto'}")],
                *([[Btn(tr("📡 Signallarni kanalga chiqarmaslik" if on else "📡 Signallarni kanalga chiqarish"), callback_data="m:kansig:")]] if auto else []),
+               [Btn(tr("💡 Kunlik bilim: o'chirish" if xizmat.tips_on(s) else "💡 Kunlik bilim: yoqish"), callback_data="m:kanbil:")],
                [Btn(tr("📊 Kanal natijalari"), callback_data="m:kannat:")],
                [Btn(tr("📝 Hozir post tayyorlash"), callback_data="m:post:")]])
 
@@ -1702,7 +1711,7 @@ async def autopost(ctx: Ctx) -> None:
 async def newsroom(ctx: Ctx) -> None:
     if not store(ctx).get("owner"):
         return
-    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.weekly, qoshimcha.review, qoshimcha.follow_job, qoshimcha.channel_week):
+    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.weekly, qoshimcha.review, qoshimcha.follow_job, qoshimcha.channel_week, xizmat.tip_job):
         try:
             await job(ctx)
         except Exception:       # bittasi ishlamasa, qolganlari to'xtamasin
@@ -1923,20 +1932,20 @@ async def zakot(update: Update, ctx: Ctx) -> None:
               "kirishini ulamodan aniqlang: bu faqat arifmetika.")
 
 
-def lesson_page(n: int) -> tuple[str, Kb]:
-    """n = 0: ro'yxat, aks holda dars matni."""
+def lesson_page(n: int, best: dict[int, int]) -> tuple[str, Kb]:
+    """n = 0: ro'yxat, aks holda dars matni. best: dars raqami -> testdagi eng yaxshi ball."""
     if not n:
-        rows = [[Btn(f"{i}. {x.title}", callback_data=f"d:{i}")] for i, x in enumerate(darslik.ALL, 1)]
+        rows = [[Btn(f"{i}. {x.title}" + (f" · {'✅' if best[i] >= xizmat.PASS else '📝'} {best[i]}/5" if i in best else ""), callback_data=f"d:{i}")] for i, x in enumerate(darslik.ALL, 1)]
         note = "" if LANG.get() == "uz" else "\n" + tr("Dars matnlari o'zbek tilida.")
         return tr("📚 <b>Darslik</b>\nDarsni tanlang.") + note, Kb([*rows, [Btn(tr("💡 Qisqa maslahat"), callback_data="d:t")]])
     x, last = darslik.ALL[n - 1], len(darslik.ALL)
     move = [Btn(tr(t), callback_data=f"d:{i}") for t, i in (("◀️ Oldingi", n - 1), ("Keyingi ▶️", n + 1)) if 1 <= i <= last]
     return (f"📖 <b>{n}. {esc(x.title)}</b>\n\n{x.text}",
-            Kb([[*([] if guest() else [Btn(tr("📄 Slaydlar"), callback_data=f"d:f{n}")]), Btn(tr("📚 Ro'yxat"), callback_data="d:0")], move]))
+            Kb([[Btn(tr("📝 Test: 5 ta savol"), callback_data=f"d:q{n}")], [*([] if guest() else [Btn(tr("📄 Slaydlar"), callback_data=f"d:f{n}")]), Btn(tr("📚 Ro'yxat"), callback_data="d:0")], move]))
 
 
 async def dars(update: Update, ctx: Ctx) -> None:
-    text, kb = lesson_page(0)
+    text, kb = lesson_page(0, xizmat.best(store(ctx), str(update.effective_user.id)))
     await say(update, text, raw=True, reply_markup=kb)
 
 
@@ -1950,6 +1959,8 @@ async def tip(update: Update, ctx: Ctx) -> None:
 async def lesson_button(update: Update, ctx: Ctx, what: str) -> None:
     if what == "t":
         await tip(update, ctx)
+    elif what.startswith("q"):
+        await xizmat.quiz(update, ctx, what)
     elif what.startswith("f"):
         n = int(what[1:])
         path = darslik.find(ctx.bot_data["files"], n)
@@ -1958,7 +1969,7 @@ async def lesson_button(update: Update, ctx: Ctx, what: str) -> None:
             return
         await update.effective_message.reply_document(path.read_bytes(), filename=f"{n}-dars. {darslik.ALL[n - 1].title}{path.suffix}")
     else:
-        text, kb = lesson_page(int(what))
+        text, kb = lesson_page(int(what), xizmat.best(store(ctx), str(update.effective_user.id)))
         try:
             await update.callback_query.edit_message_text(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=kb)
         except BadRequest as e:
@@ -2087,6 +2098,10 @@ async def ilova(update: Update, ctx: Ctx) -> None:
 
 
 async def start(update: Update, ctx: Ctx) -> None:
+    if ctx.args and ctx.args[0] in ("natija", "dars"):       # kanaldagi havoladan keldi
+        await say(update, "👋 Salom! Men TrendIQ.", reply_markup=tugma.keyboard())
+        await {"natija": xizmat.natija, "dars": dars}[ctx.args[0]](update, ctx)
+        return
     await menu(ctx.bot, store(ctx), str(update.effective_user.id))
     await say(update, "👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n"
               "Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: <code>AAPL</code>\n\n"
@@ -2109,6 +2124,8 @@ async def setup(app: Application) -> None:
     if not app.bot_data["store"].get("owner"):
         print(f"Botni o'zingizga bog'lash uchun Telegramda yuboring:  /start {app.bot_data['code']}")
     s = app.bot_data["store"]
+    s.set("bot_name", me.username)
+    await xizmat.know_channel(app.bot, s)
     for uid in (s.get("owner"), *members(s)):
         if uid:
             try:
@@ -2145,10 +2162,12 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
         for folder in dict.fromkeys((seed, ROOT / "seed", ROOT, HERE)):      # fayllar papkali ham, papkasiz ham yuklangan bo'lishi mumkin
             app.bot_data["store"].seed(folder)
         app.bot_data["store"].add_once("royxat524", royxat524.TICKERS)
+        app.bot_data["store"].add_once("royxat665", royxat524.HALOL)
+        app.bot_data["store"].recheck("qayta19")
     if app.bot_data["store"].get("cards_v") != CARDS:
         signallar.expire(app.bot_data["store"])
     app.add_handler(TypeHandler(Update, guard), group=-1)
-    table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr", "texnik")}
+    table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik, "solishtir": xizmat.solishtir, "natija": xizmat.natija} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr", "texnik", "solishtir", "natija")}
     for name, fn in table.items():
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(on_button))
@@ -2195,7 +2214,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import qoshimcha, tugma  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, tugma, xizmat  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 
 if __name__ == "__main__":
     main()

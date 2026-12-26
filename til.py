@@ -13,6 +13,60 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+Ikki aksiyani solishtirish | Сравнить две акции | Compare two stocks
+Kanal signallari natijasi | Результаты сигналов канала | Channel signal results
+Darslik: 9 ta dars va test | Учебник: 9 уроков и тесты | Course: 9 lessons and quizzes
+/solishtir KO PEP: ikki aksiya yonma-yon | /solishtir KO PEP: две акции рядом | /solishtir KO PEP: two stocks side by side
+/natija: kanalga chiqqan hamma signal, foydasi va zarari bilan | /natija: все сигналы канала, с прибылью и убытками | /natija: every channel signal, wins and losses
+👋 Salom! Men TrendIQ. | 👋 Здравствуйте! Я TrendIQ. | 👋 Hi! I am TrendIQ.
+💡 Har kuni 13:00 da bitta bilim posti chiqadi. | 💡 Каждый день в 13:00 выходит один обучающий пост. | 💡 One learning post goes out every day at 13:00.
+💡 Kunlik bilim: o'chirish | 💡 Знание дня: выключить | 💡 Daily lesson: turn off
+💡 Kunlik bilim: yoqish | 💡 Знание дня: включить | 💡 Daily lesson: turn on
+💡 Kunlik bilim yoqildi: har kuni 13:00 da kanalga bitta qisqa post chiqadi. | 💡 Знание дня включено: каждый день в 13:00 в канал выходит один короткий пост. | 💡 Daily lesson is on: one short post goes to the channel every day at 13:00.
+💡 Kunlik bilim o'chirildi. | 💡 Знание дня выключено. | 💡 Daily lesson is off.
+✅ Kunlik bilim posti kanalga chiqdi. | ✅ Обучающий пост опубликован в канале. | ✅ The daily lesson was posted to the channel.
+❌ Post kanalga chiqmadi: {}. Tuzatish: /kanal | ❌ Пост не вышел в канал: {}. Исправить: /kanal | ❌ The post did not reach the channel: {}. Fix: /kanal
+📊 <b>Kanal signallari natijasi</b> | 📊 <b>Результаты сигналов канала</b> | 📊 <b>Channel signal results</b>
+🌐 To'liq sahifa | 🌐 Полная страница | 🌐 Full page
+Hali signal chiqmagan. Birinchisi chiqqach, foydasi ham, zarari ham shu yerda ko'rinadi. | Сигналов ещё не было. После первого здесь будут видны и прибыль, и убытки. | No signals yet. After the first one, both wins and losses appear here.
+{} dan beri, jami {} ta signal | С {}, всего сигналов: {} | Since {}, {} signals in total
+<b>Ochiq signallar: {}</b> | <b>Открытые сигналы: {}</b> | <b>Open signals: {}</b>
+<b>Oxirgi yakunlar</b> | <b>Последние завершённые</b> | <b>Latest closed</b>
+☪️ <b>Halollik holati o'zgardi (AAOIFI)</b> | ☪️ <b>Изменился статус халяльности (AAOIFI)</b> | ☪️ <b>Halal status changed (AAOIFI)</b>
+💼 sizda bor | 💼 есть у вас | 💼 you hold it
+📢 Kanalda bu aksiyaning ochiq signali bor. | 📢 В канале есть открытый сигнал по этой акции. | 📢 The channel has an open signal on this stock.
+<b>Yaxshilandi</b> | <b>Улучшилось</b> | <b>Improved</b>
+Bu avtomatik saralash, fatvo emas. Sizda bor aksiya bo'yicha qarorni ulamo bilan maslahatlashib qiling. | Это автоматический отбор, не фетва. По акции, которая у вас есть, решайте после совета с учёным. | This is an automatic screen, not a fatwa. For a stock you hold, decide after asking a scholar.
+Ikkita aksiya yozing, masalan: | Напишите две акции, например: | Write two stocks, for example:
+KO bilan PEP ni solishtir | сравни KO и PEP | compare KO and PEP
+● yaxshirog'i | ● лучше | ● better
+<b>Xulosa</b> | <b>Вывод</b> | <b>Summary</b>
+{}: {} yaxshiroq ({}) | {}: лучше {} ({}) | {}: {} is better ({})
+Model farqi | По моделям | vs models
+Tushum/yil | Выручка/год | Revenue/yr
+EPS/yil | EPS/год | EPS/yr
+Op. marja | Опер. маржа | Op. margin
+Qarz/kap. | Долг/кап. | Debt/cap
+Umumiy ball | Общий балл | Total score
+Baholash | Оценка | Valuation
+Sifat | Качество | Quality
+Yashil | Зелёные | Green
+Bozor qiymati | Капитализация | Market cap
+Qarz | Долг | Debt
+⚠️ Sohalari har xil: P/E, marja va qarzni to'g'ridan-to'g'ri solishtirish aldashi mumkin. | ⚠️ Секторы разные: прямое сравнение P/E, маржи и долга может обманывать. | ⚠️ Different sectors: comparing P/E, margins and debt directly can mislead.
+📝 Test: 5 ta savol | 📝 Тест: 5 вопросов | 📝 Quiz: 5 questions
+<b>To'g'ri!</b> | <b>Верно!</b> | <b>Correct!</b>
+<b>Noto'g'ri.</b> | <b>Неверно.</b> | <b>Not quite.</b>
+🏁 Natijani ko'rish | 🏁 Показать результат | 🏁 See result
+Keyingi savol ▶️ | Следующий вопрос ▶️ | Next question ▶️
+Keyingi dars ▶️ | Следующий урок ▶️ | Next lesson ▶️
+🔄 Qayta topshirish | 🔄 Пройти ещё раз | 🔄 Try again
+📖 Darsni o'qish | 📖 Читать урок | 📖 Read the lesson
+Ball: <b>{}</b> | Балл: <b>{}</b> | Score: <b>{}</b>
+A'lo, hammasi to'g'ri! | Отлично, всё верно! | Excellent, all correct!
+Yaxshi, dars o'zlashtirilgan. | Хорошо, урок усвоен. | Good, you know this lesson.
+Darsni yana bir o'qib, qayta urinib ko'ring. | Прочитайте урок ещё раз и попробуйте снова. | Read the lesson once more and try again.
+Xato savollar: | Ошибки в вопросах: | Missed questions:
 📢 Kanalga chiqarish | 📢 Опубликовать в канал | 📢 Post to channel
 📢 Yana chiqarish | 📢 Опубликовать ещё раз | 📢 Post again
 📢 Kanalni tanlash | 📢 Выбрать канал | 📢 Choose channel
@@ -1024,6 +1078,31 @@ Foiz daromadi: ma'lumot yo'q | Процентный доход: нет данн�
 Foiz daromadi: hisobotda alohida yo'q, taxminan ko'pi bilan {}, chegara 5% | Процентный доход: отдельно не указан, примерно не больше {}, предел 5% | Interest income: not reported separately, roughly {} at most, limit 5%
 Soha: {}. Asosiy faoliyati foiz, sug'urta, alkogol, tamaki yoki qimor bilan bog'liq | Отрасль: {}. Основной бизнес связан с процентами, страхованием, алкоголем, табаком или азартными играми | Industry: {}. Core business is tied to interest, insurance, alcohol, tobacco or gambling
 Soha: {}. Daromadida taqiqlangan qism bo'lishi mumkin, hisobotini tekshiring | Отрасль: {}. В доходах может быть запретная часть, проверьте отчёт | Industry: {}. Part of its income may be prohibited, check the report
+Faoliyati: {}. Daromadida taqiqlangan qism bo'lishi mumkin, hisobotini tekshiring | Деятельность: {}. В доходах может быть запретная часть, проверьте отчёт | Business: {}. Part of its income may be prohibited, check the report
+qimor kompaniyalari uchun ma'lumot xizmati | данные для букмекеров | data services for betting companies
+mijozlar pulidan foiz daromadi | процентный доход на деньги клиентов | interest earned on client funds
+mehmonxona va kazinolar uchun dasturlar | программы для гостиниц и казино | software for hotels and casinos
+mehmonxona va dam olish joylari | гостиницы и курорты | hotels and resorts
+alkogolli ichimliklar ham sotadi | продаёт и алкогольные напитки | also sells alcoholic drinks
+asbob xaridorlariga kredit berish | кредиты покупателям инструмента | loans to tool buyers
+uskunalarni kreditga berish | финансирование оборудования | equipment financing
+bank xizmatlari va qarz berish | банковские услуги и займы | banking services and lending
+kichik biznesga kredit berish | кредиты малому бизнесу | small business loans
+mijoz omonatlaridan foiz daromadi | процентный доход со вкладов клиентов | interest earned on customer deposits
+do'konlarida alkogol va tamaki sotiladi | в магазинах продаются алкоголь и табак | its stores sell alcohol and tobacco
+kino, musiqa va o'yinlar | кино, музыка и игры | films, music and games
+avtokreditlar | автокредиты | car loans
+o'yin va reklama tarmog'i | игровая и рекламная сеть | gaming and ad network
+savdogarlarga avans va kreditlar | авансы и кредиты продавцам | merchant advances and loans
+asosan bitcoin va qarz | в основном биткоин и долг | mostly bitcoin and debt
+bank va kreditlar | банк и кредиты | banking and loans
+mudofaa buyurtmalari | оборонные заказы | defence contracts
+mudofaa va davlat buyurtmalari | оборонные и государственные заказы | defence and government contracts
+harbiy texnika | военная техника | military vehicles
+xarid kreditlari va o'yinlar | кредиты на покупки и игры | store credit and games
+banklar uchun dasturlar | программы для банков | software for banks
+banklar uchun kredit dasturlari | кредитные программы для банков | loan software for banks
+sug'urta kompaniyalari uchun dasturlar | программы для страховых компаний | software for insurers
 Soha: {}. Taqiqlangan sohalar ro'yxatida emas | Отрасль: {}. Не входит в список запретных | Industry: {}. Not on the prohibited list
 Soha: ma'lumot yo'q | Отрасль: нет данных | Industry: no data
 Soha va moliyaviy nisbatlar chegarada | Отрасль и финансовые показатели в пределах нормы | Industry and financial ratios are within limits

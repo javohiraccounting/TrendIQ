@@ -113,6 +113,19 @@ def fetch_peers(ticker: str, industry_key: str | None) -> list[dict]:
     return out
 
 
+def in_usd(total: float | None, table: pd.DataFrame | None, fx: float) -> bool:
+    """Yahoo hisobot valyutasini BRL desa ham, jadval dollarda bo'lishi mumkin.
+    total: Yahoo'ning o'z yillik tushumi, hisobot valyutasida. Jadvaldagi tushum undan kurs marta kichik bo'lsa, jadval dollarda.
+    Kursi 1 ga yaqin valyutalarda (EUR, CAD) buni ajratib bo'lmaydi, u yerda Yahoo aytganiga ishonamiz."""
+    if 0.5 < fx < 2 or not total or total <= 0 or table is None or table.empty:
+        return False
+    own = cell(table, INCOME["revenue"], max(table.columns))
+    if not own or own <= 0:
+        return False
+    same, usd = abs(math.log(total / own)), abs(math.log(total * fx / own))
+    return usd < 0.3 < same
+
+
 def fix_ttm_fcf(c: Company, q: pd.DataFrame | None, fx: float) -> None:
     """Yahoo TTM CapEx'i ba'zan choraklar yig'indisiga to'g'ri kelmaydi (masalan TEVA, 2026-09). Choraklarga ishonamiz."""
     if q is None or q.empty or c.ttm.get("fcf") is None:
@@ -212,6 +225,10 @@ def fetch(ticker: str, peers: bool = True, history: bool = True) -> Company:
         c.warnings.append(f"Hisobot {fin} da, bugungi kurs bilan dollarga o'girildi")
 
     inc, bal, cf = get(y, "income_stmt"), get(y, "balance_sheet"), get(y, "cash_flow")
+    ttm = get(y, "ttm_income_stmt")
+    if in_usd(f(i.get("totalRevenue")), ttm if ttm is not None and not ttm.empty else inc, fx):
+        fx = 1.0                            # VALE, PBR, YPF: Yahoo jadvalni allaqachon dollarda beradi
+        c.warnings = [w for w in c.warnings if not w.startswith("Hisobot ")]
     if not partial and not c.sector:
         if not c.market_cap or inc is None or inc.empty:
             raise NotStock(f"{t}: Yahoo'da hisoboti yo'q (obligatsiya yoki imtiyozli qog'oz bo'lishi mumkin)")
@@ -225,7 +242,7 @@ def fetch(ticker: str, peers: bool = True, history: bool = True) -> Company:
                 k_fx = 1.0 if key == "shares" else fx
                 c.annual[key] = [None if (v := cell(table, names, k)) is None else v * k_fx for k in cols]
 
-    for table, spec in ((get(y, "ttm_income_stmt"), INCOME), (get(y, "ttm_cash_flow"), CASH)):
+    for table, spec in ((ttm, INCOME), (get(y, "ttm_cash_flow"), CASH)):
         if table is not None and not table.empty:
             col = table.columns[0]
             c.ttm_label = f"{col:%Y-%m-%d}"

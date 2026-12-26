@@ -12,10 +12,22 @@ OK, CHECK, NO = "mos", "tekshir", "nomos"
 LIMIT, INCOME_LIMIT = 0.30, 0.05
 DEPOSIT_RATE = 0.05         # foiz daromadi ko'rsatilmagan bo'lsa, pul va qog'ozlar ko'pi bilan shuncha keltiradi deb olinadi
 FORBIDDEN = ("bank", "insurance", "capital markets", "mortgage", "asset management", "brewers",
-             "wineries", "tobacco", "gambling", "casino", "financial conglomerates")
+             "wineries", "tobacco", "gambling", "casino", "financial conglomerates", "healthcare plans")
 UNCLEAR = ("entertainment", "restaurants", "lodging", "defense", "discount stores", "department stores", "grocery", "packaged foods",
            "food distribution", "farm products", "broadcasting", "internet content", "internet retail", "pharmaceutical retailers",
            "electronic gaming", "travel", "airlines", "financial data", "credit services", "reit", "conglomerates", "shell companies")
+# Yahoo sohasi toza ko'rinadi, lekin faoliyatining bir qismi shubhali: hisobotini odam ko'rishi kerak
+KNOWN = {
+    "CHYM": "bank xizmatlari va qarz berish", "INTU": "kichik biznesga kredit berish", "HQY": "mijoz omonatlaridan foiz daromadi", "CASY": "do'konlarida alkogol va tamaki sotiladi",
+    "SONY": "kino, musiqa va o'yinlar", "CVNA": "avtokreditlar", "APP": "o'yin va reklama tarmog'i", "SHOP": "savdogarlarga avans va kreditlar",
+    "MSTR": "asosan bitcoin va qarz", "KSPI": "bank va kreditlar", "PSN": "mudofaa buyurtmalari", "PLTR": "mudofaa buyurtmalari", "BAH": "mudofaa buyurtmalari", "CACI": "mudofaa buyurtmalari",
+    "LDOS": "mudofaa buyurtmalari", "SAIC": "mudofaa buyurtmalari", "MMS": "mudofaa va davlat buyurtmalari", "TDY": "mudofaa buyurtmalari", "OSK": "harbiy texnika",
+    "BBY": "xarid kreditlari va o'yinlar", "JKHY": "banklar uchun dasturlar", "ACIW": "banklar uchun dasturlar", "ALKT": "banklar uchun dasturlar", "QTWO": "banklar uchun dasturlar",
+    "NCNO": "banklar uchun kredit dasturlari", "GWRE": "sug'urta kompaniyalari uchun dasturlar", "CCC": "sug'urta kompaniyalari uchun dasturlar", "MUSA": "do'konlarida alkogol va tamaki sotiladi",
+    "ARKO": "do'konlarida alkogol va tamaki sotiladi", "SRAD": "qimor kompaniyalari uchun ma'lumot xizmati", "DAVE": "bank xizmatlari va qarz berish",
+    "TOST": "savdogarlarga avans va kreditlar", "ADP": "mijozlar pulidan foiz daromadi", "PAYC": "mijozlar pulidan foiz daromadi", "PAYX": "mijozlar pulidan foiz daromadi",
+    "AGYS": "mehmonxona va kazinolar uchun dasturlar", "JOE": "mehmonxona va dam olish joylari", "HBNB": "mehmonxona va dam olish joylari", "CCEP": "alkogolli ichimliklar ham sotadi",
+    "SNA": "asbob xaridorlariga kredit berish", "PLUS": "uskunalarni kreditga berish"}
 
 
 def caps(c: Company) -> list[float]:
@@ -73,6 +85,8 @@ def screen(c: Company) -> dict:
         field = CHECK, "Soha: ma'lumot yo'q"
     elif any(w in ind for w in UNCLEAR):
         field = CHECK, f"Soha: {c.industry}. Daromadida taqiqlangan qism bo'lishi mumkin, hisobotini tekshiring"
+    elif KNOWN.get(c.ticker):
+        field = CHECK, f"Faoliyati: {KNOWN[c.ticker]}. Daromadida taqiqlangan qism bo'lishi mumkin, hisobotini tekshiring"
     else:
         field = OK, f"Soha: {c.industry}. Taqiqlangan sohalar ro'yxatida emas"
     *income, impure = income_check(c)

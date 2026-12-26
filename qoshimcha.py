@@ -533,7 +533,7 @@ async def channel_alert(bot: Bot, s: Store, hits: list[tuple[dict, float]], card
         if h is not None and len(h) >= 40:
             LANG.set("uz")              # kanal rasmi doim o'zbekcha
             png = await asyncio.to_thread(stock_chart, t, h, x["plan"] | {k: r[k] for k in ("entry", "stop", "tp1", "tp2")}, trend_of(h))
-        msg = await to_channel(bot, s, signal_post(num, x, r, price), png)
+        msg = await to_channel(bot, s, A.xizmat.linked(s, signal_post(num, x, r, price)), png)
         if msg:
             at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
             s.run("INSERT INTO posted(chan,ticker,at,price,stop,tp1,msg,seen) VALUES(?,?,?,?,?,?,?,?)", chan, t, at, price, r["stop"], r["tp1"], msg, at)
@@ -601,7 +601,7 @@ async def follow(bot: Bot, s: Store) -> set[str]:
               r["price"], r["stop"], r["tp1"], r["seen"], r["state"], r["closed"], r["exit"], r["r"], r["id"])
     for row in s.run("SELECT * FROM posted WHERE state<>'' AND told=0 AND chan=? ORDER BY id", s.get("channel")):
         n = s.run("SELECT count(*) AS n FROM posted WHERE chan=? AND id<=?", row["chan"], row["id"])[0]["n"]
-        if await to_channel(bot, s, outcome(dict(row), n), reply=row["msg"]):
+        if await to_channel(bot, s, A.xizmat.linked(s, outcome(dict(row), n)), reply=row["msg"]):
             s.run("UPDATE posted SET told=1 WHERE id=?", row["id"])
     return lost
 
@@ -647,7 +647,7 @@ async def channel_week(ctx: A.Ctx) -> None:
     if lost and now.weekday() == 5 and now.hour < 18:
         return
     fresh = [r["id"] for r in s.run("SELECT id FROM posted WHERE state<>'' AND week='' AND chan=?", s.get("channel"))]
-    if await to_channel(ctx.bot, s, results_text(s, now.date(), lost)):
+    if await to_channel(ctx.bot, s, A.xizmat.linked(s, results_text(s, now.date(), lost))):
         s.set("chan_week", week)
         for i in fresh:
             s.run("UPDATE posted SET week=? WHERE id=?", week, i)

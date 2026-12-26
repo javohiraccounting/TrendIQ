@@ -110,6 +110,8 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await Q.unshare(update, ctx, x)
     elif act == "ber":
         await run(update, ctx, *x.split(":"))
+    elif act == "kanbil":
+        await A.xizmat.tip_switch(update, ctx)
     elif act in ("kansig", "xulosa", "kannat"):
         await {"kansig": Q.channel_signals, "xulosa": Q.review_switch, "kannat": Q.channel_results}[act](update, ctx)
     elif act == "hafta":
@@ -389,11 +391,12 @@ COMMANDS = {        # nomi: (nima qiladi, aksiya kerakmi). AI ham faqat shu ro'y
     "royxat": ("kuzatuv ro'yxatini ko'rsatish", False), "pozitsiyalar": ("ochiq pozitsiyalarni ko'rsatish", False), "jurnal": ("bitimlar statistikasi", False),
     "taqvim": ("hisobotlar va iqtisodiy taqvim", False), "haftalik": ("haftalik reja", False), "kripto": ("tangalar holati", False), "dars": ("darslik", False), "demo": ("demo savdo", False),
     "sozlama": ("sozlamalar", False), "til": ("tilni almashtirish", False), "ilova": ("ilovani ochish", False), "ibkr": ("IBKR bilan aloqa", False), "yordam": ("bot nima qila olishi", False),
-    "post": ("kanal uchun post qoralamasi", False), "kanal": ("kanal holati, ulash, nega post chiqmayotgani", False), "kanalga": ("aksiya tahlilini kanalga chiqarish", True), "kanalyangi": ("kanalga bugungi yangilikni chiqarish", False)}
+    "natija": ("kanalga chiqqan signallar natijasi, foyda va zarar", False), "post": ("kanal uchun post qoralamasi", False), "kanal": ("kanal holati, ulash, nega post chiqmayotgani", False), "kanalga": ("aksiya tahlilini kanalga chiqarish", True), "kanalyangi": ("kanalga bugungi yangilikni chiqarish", False)}
 
 RULES = [(re.compile(p), name) for p, name in (
     (r"nima qila ol|buyruqlar|yordam|pomosh|chto ti umeesh|what can you|\bhelp\b", "yordam"),
     (r"post\w* (?:tayyorla|yoz)|podgotov\w* post|(?:write|prepare) (?:a )?post", "post"),
+    (r"signal\w* natija|natijalar sahifa|rezultat\w* signal|signal results", "natija"),
     (r"haftalik|nedel|weekly", "haftalik"), (r"taqvim|kalendar|calendar|qachon hisobot|hisobotlar qachon", "taqvim"),
     (r"texnik|taymfreym|timeframe|tex\w* analiz|technical", "texnik"),
     (r"tahlil|taxlil|analiz|analy[sz]|baho\w* ber|korib ber|korib chiq|tekshirib ber", "tahlil"),
@@ -423,7 +426,7 @@ async def run(update: Update, ctx: A.Ctx, name: str, t: str = "") -> None:
     else:
         if name not in ("signal", "kripto"):
             ctx.args = []
-        await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now}.get(name) or getattr(A, name))(update, ctx)
+        await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now, "natija": A.xizmat.natija}.get(name) or getattr(A, name))(update, ctx)
 
 
 async def channel_order(update: Update, ctx: A.Ctx, text: str, q: str) -> bool:
@@ -447,6 +450,9 @@ async def channel_order(update: Update, ctx: A.Ctx, text: str, q: str) -> bool:
         return True
     if "natija" in q:
         await Q.channel_results(update, ctx)
+        return True
+    if strong and re.search(r"\b(?:bilim|dars|maslahat|saboq|foydali)", q) and not ASK.search(q) and not self_:
+        await A.xizmat.tip_order(update, ctx)
         return True
     if MEANING.search(q):
         return False
@@ -496,6 +502,9 @@ async def understand(update: Update, ctx: A.Ctx, text: str) -> bool:
             await A.say(update, "Bu bo'lim faqat bot egasiga ochiq.")
             return True
         return await channel_order(update, ctx, text, q)
+    if n <= 14 and A.xizmat.VERSUS.search(q) and not MEANING.search(q):
+        await A.xizmat.compare(update, ctx, text)
+        return True
     if n < 2 and not any(p.fullmatch(q) for p, _ in RULES) or n > 14 or MEANING.search(q):
         return False
     t = mentioned(s, text)
