@@ -77,7 +77,7 @@ COMMANDS = [
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
 ]
 
-VERSION = 16
+VERSION = 17
 CARDS = "4"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -1365,7 +1365,7 @@ async def get_pack(bd: dict) -> news.Pack:
                 return bad
             ai.SPEND.set(None)          # umumiy xabarnoma, mehmonning shaxsiy limitidan olinmaydi
         if p is None or time.monotonic() - at > 1200:
-            p = await news.gather(mine(bd["store"]), dt.datetime.now(dt.timezone.utc), qoshimcha.firms(bd["store"]))
+            p = await news.gather(mine(bd["store"]), dt.datetime.now(dt.timezone.utc), qoshimcha.firms(bd["store"]), qoshimcha.caps(bd["store"]))
             bd["pack_bad" if p.error else "pack"] = (time.monotonic(), p)
         return p
 

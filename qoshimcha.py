@@ -491,6 +491,11 @@ def firms(s: Store) -> dict[str, tuple[str, bool]]:
     return {r["ticker"]: (brand(r["name"] or ""), r["st"] == halal.OK) for r in rows}
 
 
+def caps(s: Store) -> dict[str, float]:
+    """Kompaniyalarning bozor qiymati, $."""
+    return {r["ticker"]: float(r["cap"]) for r in s.run("SELECT ticker, json_extract(body,'$.market_cap') AS cap FROM companies") if r["cap"]}
+
+
 def signals_on(s: Store) -> bool:
     return bool(s.get("channel")) and auto(s) and s.get("chan_signals", "1") == "1"
 

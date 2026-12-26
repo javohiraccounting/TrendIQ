@@ -30,6 +30,9 @@ QUERIES = ("stock market today", "S&P 500", "Federal Reserve", "inflation", "ear
 OPINION = ("motley fool", "zacks", "simply wall st", "24/7 wall st", "insider monkey", "moneywise", "stocktwits", "gurufocus", "tikr", "trefis", "benzinga")
 MARKET = {"^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow Jones", "GC=F": "Oltin", "CL=F": "Neft (WTI)", "BTC-USD": "Bitcoin"}
 BIG = 5e10          # shu kapitaldan katta kompaniyalar hisoboti hammaga ko'rsatiladi
+LARGE = 1e11        # yangiliklar uchun "yirik kompaniya": kapitali 100 mlrd dollardan katta (bizning tanlov)
+LAWFUL_N, OTHER_N = 25, 6       # Yahoo'dan yangiligi so'raladigan yirik kompaniyalar: kanalga mumkin bo'lganlari va qolganlari
+NOISE = re.compile(r"market (?:size|forecast|report|to (?:reach|grow|hit))|\bCAGR\b|class action|shareholder alert|law (?:firm|offices)|better (?:buy|value)|stocks? to (?:buy|own|hold|watch)", re.I)
 # Fed e'lon qilgan jadval, har bir sana oldingi yig'ilishda tasdiqlanadi. Qaror ikkinchi kuni chiqadi
 FOMC = [dt.date(2027, 1, 27), dt.date(2027, 3, 17), dt.date(2027, 4, 28), dt.date(2027, 6, 9), dt.date(2027, 7, 28),
         dt.date(2027, 9, 15), dt.date(2027, 10, 27), dt.date(2027, 11, 17)]
@@ -53,6 +56,7 @@ class Item:
     url: str
     at: dt.datetime
     text: str = ""
+    firm: str = ""      # yirik kompaniya haqida bo'lsa, tickeri
 
 
 @dataclass(frozen=True)
@@ -84,6 +88,7 @@ class Pack:
     calendar_ok: bool = True
     earnings_ok: bool = True
     firms: dict[str, tuple[str, bool]] = field(default_factory=dict)      # ticker -> (qisqa nomi, AAOIFI bo'yicha dastlab mosmi)
+    caps: dict[str, float] = field(default_factory=dict)        # ticker -> bozor qiymati, $
     stray: list[str] = field(default_factory=list)      # postda qolgan, kanalga mumkin bo'lmagan kompaniyalar
 
 
@@ -127,6 +132,24 @@ def yahoo(query: str) -> list[Item]:
     except Exception as e:  # yfinance har xil xato chiqaradi
         log.warning("yahoo '%s' olinmadi: %s", query, e)
         return []
+
+
+def large(caps: dict[str, float], firms: dict[str, tuple[str, bool]]) -> list[str]:
+    """Yangiligi so'raladigan yirik kompaniyalar, kattasi oldin. Kanalga mumkin bo'lganlariga ko'proq o'rin."""
+    big = sorted((t for t, v in caps.items() if v >= LARGE and t in firms and t not in ("GOOG", "BRK-A")), key=lambda t: -caps[t])
+    return [t for t in big if firms[t][1]][:LAWFUL_N] + [t for t in big if not firms[t][1]][:OTHER_N]
+
+
+def about(ticker: str, firms: dict[str, tuple[str, bool]]) -> list[Item]:
+    """Bitta yirik kompaniya haqidagi xabarlar: sarlavhada nomi yoki tickeri bor, fikr va reklama emas."""
+    return [replace(i, firm=ticker) for i in yahoo(ticker) if (named(i.title, {ticker: firms[ticker]}) or f"({ticker})" in i.title)
+            and not NOISE.search(i.title) and not any(o in i.who.lower() for o in (*OPINION, "globenewswire", "tipranks"))]
+
+
+def small(i: Item, caps: dict[str, float], firms: dict[str, tuple[str, bool]]) -> bool:
+    """Sarlavha faqat kapitali kichik kompaniya haqida."""
+    who = named(i.title, firms)
+    return bool(who) and all(0 < caps.get(t, 0) < LARGE for t in who)
 
 
 def choose(items: list[Item], now: dt.datetime, hours: int = 24, n: int = 25) -> list[Item]:
@@ -223,12 +246,13 @@ Qoidalar:
 
 Maydonlar:
 - sarlavha: 8 so'zgacha, kunning asosiy voqeasi.
-- bandlar: 5 ta eng muhim, muhimidan boshlab, bir-birini takrorlamaydigan xabar. matn: 1-2 qisqa gap, 140 belgigacha. manba: xabar raqami.
+- bandlar: 5 ta eng muhim, bir-birini takrorlamaydigan xabar. Ruxsat berilgan yirik kompaniyalar haqida jiddiy xabar (hisobot, bitim, mahsulot,
+  sud, rahbariyat) bo'lsa, dastlabki 3 bandning 2 tasi shular haqida bo'lsin, qolgani umumiy bozor. Jiddiy xabar bo'lmasa, umumiy bozor yoz. matn: 1-2 qisqa gap, 140 belgigacha. manba: xabar raqami.
   tickerlar: shu bandda yoki uning manbasida tilga olingan har bir kompaniyaning AQSH tickeri (bilmasang, nomi), bo'lmasa bo'sh.
 - ahamiyati: oddiy investor uchun bu nimani anglatishi, 1-2 gap, 150 belgigacha.
 - saboq: shu yangiliklarga bog'liq bitta moliyaviy tushunchani 1-2 gapda tushuntir, 150 belgigacha.
 - tickerlar: sarlavha, ahamiyati va saboqda tilga olingan kompaniyalar tickeri, bo'lmasa bo'sh.
-- tarjima (bu qismga kompaniya cheklovi tegishli emas): eng muhim 8 ta xabar sarlavhasining mazmuni, muhimidan boshlab. matn: o'zbekcha, rus: ruscha.
+- tarjima (bu qismga kompaniya cheklovi tegishli emas): eng muhim 8 ta xabar sarlavhasining mazmuni, muhimidan boshlab. Yirik kompaniya belgisi borlariga ustunlik ber, kichik kompaniyalarni tashlab ket. matn: o'zbekcha, rus: ruscha.
 
 <xabarlar>
 {items}
@@ -266,7 +290,8 @@ def unknown(written: str, source: str) -> list[str]:
 
 
 def raw(p: Pack) -> tuple[str, str, str]:
-    items = "\n".join(f"[{i}] {x.title} ({x.who}, {x.at.astimezone(TASHKENT):%d.%m %H:%M}). {x.text}" for i, x in enumerate(p.items, 1))
+    size = lambda x: f"[yirik kompaniya {x.firm}, {p.caps[x.firm] / 1e9:,.0f} mlrd dollar] " if x.firm in p.caps else ""  # noqa: E731
+    items = "\n".join(f"[{i}] {size(x)}{x.title} ({x.who}, {x.at.astimezone(TASHKENT):%d.%m %H:%M}). {x.text}" for i, x in enumerate(p.items, 1))
     return (items, "\n".join(f"{n}: {v:,.2f} ({c:+.2%})" for n, v, c in p.market) or "yo'q",
             "\n".join(event_line(e, day=True) for e in p.events) or "yo'q")
 
@@ -312,17 +337,23 @@ async def write(p: Pack, day: dt.date) -> None:
     purge(p)
 
 
-async def gather(mine: set[str], now: dt.datetime, firms: dict[str, tuple[str, bool]] | None = None) -> Pack:
+async def gather(mine: set[str], now: dt.datetime, firms: dict[str, tuple[str, bool]] | None = None, caps: dict[str, float] | None = None) -> Pack:
+    firms, caps = firms or {}, caps or {}
     day = now.astimezone(TASHKENT).date()
 
     def from_yahoo() -> tuple:      # ketma-ket: bir vaqtda ko'p so'rovni Yahoo cheklaydi
-        return ([i for q in QUERIES for i in yahoo(q)], calendar(day, day + dt.timedelta(days=8)),
+        return ([i for q in QUERIES for i in yahoo(q)], [i for t in large(caps, firms) for i in about(t, firms)[:3]], calendar(day, day + dt.timedelta(days=8)),
                 earnings(day, day + dt.timedelta(days=2), mine), market())
-    (flat, events, reports, prices), *feeds = await asyncio.gather(
+    (flat, big, events, reports, prices), *feeds = await asyncio.gather(
         asyncio.to_thread(from_yahoo), *(feed(u, w) for w, us in FEEDS.items() for u in us))
     flat += [i for part in feeds for i in part]
-    p = Pack(choose(flat, now) or choose(flat, now, hours=72), [e for e in events or [] if e.at > now],
-             [r for r in reports or [] if r[0] > now], prices, calendar_ok=events is not None, earnings_ok=reports is not None, firms=firms or {})
+    flat = [i for i in flat if not small(i, caps, firms)]
+    big = choose(big, now, n=12) if len(choose(big, now)) >= 3 else choose(big, now, hours=72, n=12)      # dam olish kunlari xabar kam
+    seen = {i.url for i in big}
+    rest = [i for i in choose(flat, now) or choose(flat, now, hours=72) if i.url not in seen][:18 if big else 25]
+    solid = [i for i in rest if not any(o in i.who.lower() for o in OPINION)]
+    p = Pack(big + (solid if len(big) + len(solid) >= 8 else rest), [e for e in events or [] if e.at > now],
+             [r for r in reports or [] if r[0] > now], prices, calendar_ok=events is not None, earnings_ok=reports is not None, firms=firms, caps=caps)
     await write(p, day)
     return p
 
