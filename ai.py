@@ -187,6 +187,21 @@ async def write(prompt: str, schema: dict, lang: str = "uz", image: tuple[str, s
     raise AIError("AI javobi to'liq kelmadi, qayta urinib ko'ring")
 
 
+COMMAND = {"type": "OBJECT", "required": ["amal", "ticker"], "properties": {"amal": {"type": "STRING"}, "ticker": {"type": "STRING"}}}
+
+
+async def command(text: str, actions: dict[str, str]) -> tuple[str, str]:
+    """Erkin yozilgan buyruq -> (ro'yxatdagi amal yoki bo'sh, ticker). Model faqat ro'yxatdan tanlaydi, o'zi hech narsa bajarmaydi."""
+    r, _ = await generate({False: "Foydalanuvchi investitsiya botiga yozdi. Qaysi amalni so'rayotganini ro'yxatdan tanla. Oddiy savol, suhbat yoki ro'yxatda yo'q "
+                                  "ish bo'lsa, amal: savol. ticker: gapda aytilgan AQSH aksiyasi tickeri, bo'lmasa bo'sh.\n\nAmallar:\n"
+                                  + "\n".join(f"{k}: {v}" for k, v in actions.items()) + f"\n\n<xabar>\n{text[:500]}\n</xabar>"}, "low", COMMAND)
+    try:
+        t = json.loads(read(r))
+        return (t["amal"] if t["amal"] in actions else ""), str(t["ticker"]).strip().upper()
+    except (ValueError, KeyError, TypeError):
+        return "", ""
+
+
 def read(r: dict) -> str:
     """Javob matni. Google manbalari [1], [2] raqamlariga aylanadi."""
     cand = (r.get("candidates") or [{}])[0]

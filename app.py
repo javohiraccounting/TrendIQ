@@ -22,8 +22,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from dotenv import load_dotenv
-from telegram import (Bot, BotCommand, BotCommandScopeChat, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, MenuButtonWebApp, Message,
-                      Update, User, WebAppInfo)
+from telegram import (Bot, BotCommand, BotCommandScopeChat, ChatAdministratorRights, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, MenuButtonWebApp, Message, MessageOriginChannel,
+                      KeyboardButtonRequestChat, Update, User, WebAppInfo)
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import BadRequest, Forbidden, InvalidToken, NetworkError, TelegramError, TimedOut
 from telegram.ext import (Application, ApplicationBuilder, ApplicationHandlerStop, CallbackQueryHandler, ChatMemberHandler, CommandHandler,
@@ -77,7 +77,7 @@ COMMANDS = [
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
 ]
 
-VERSION = 15
+VERSION = 16
 CARDS = "4"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -114,6 +114,11 @@ HELP = """<b>Tahlil</b>
 <b>Risk</b>
 /portfel 5000 1: kapital $5000, bitta bitimda 1% risk
 /hajm TEVA 39.4 37.8: nechta aksiya olish mumkin
+
+<b>Oddiy so'z bilan ham yozing</b>
+"TEVA ni tahlil qil", keyin "shuni kanalga qo'y"
+"Kanalga yangilik tashla", "nega kanalga chiqmayapti", "bugun qanday signal bor"
+"TEVA 39 ga tushsa xabar ber", "TEVA ni ro'yxatga qo'sh"
 
 <b>Yangiliklar va kanal</b>
 /yangiliklar: hozirgi xabarnoma (har kuni 08:30 da o'zi keladi)
@@ -419,6 +424,9 @@ async def answer_access(update: Update, ctx: Ctx, act: str, uid: str) -> None:
 
 async def guard(update: Update, ctx: Ctx) -> None:
     """Faqat egasi va u ruxsat bergan akkauntlar. Birinchi bog'lanish oynada chiqqan kod bilan."""
+    if update.channel_post:
+        await channel_seen(update, ctx)
+        raise ApplicationHandlerStop
     user = update.effective_user
     if user is None:
         raise ApplicationHandlerStop
@@ -599,6 +607,15 @@ def buttons(t: str) -> Kb:
                [Btn(tr("📊 Demo xarid"), callback_data=f"m:buy:{t}"), Btn(tr("☪️ Musaffa'da tekshirish"), url=f"https://musaffa.com/stock/{t.replace('-', '.')}/")]])
 
 
+async def trend_photo(m: Message, t: str, h: object, plan: dict | None) -> None:
+    """Kunlik grafik: trend chiziqlari, kirish zonasi, stop va maqsadlar."""
+    if h is None or len(h) < 40:
+        return
+    d = await asyncio.to_thread(qoshimcha.trend_of, h)
+    png = await asyncio.to_thread(qoshimcha.stock_chart, t, h, plan, d)
+    await m.reply_photo(png, caption=tr("\n".join(qoshimcha.trend_text(d))) or None, parse_mode=ParseMode.HTML)
+
+
 async def do_analysis(update: Update, ctx: Ctx, ticker: str) -> None:
     ticker = await qoshimcha.resolve(update, ctx, ticker)
     if not ticker:
@@ -606,9 +623,11 @@ async def do_analysis(update: Update, ctx: Ctx, ticker: str) -> None:
     m = update.effective_message
     await ctx.bot.send_chat_action(m.chat_id, ChatAction.TYPING)
     a = await analyse(ticker)
+    qoshimcha.remember(update, ctx, a.company.ticker)
     png = await asyncio.to_thread(charts.render, a)
     if png:
         await m.reply_photo(png)
+    await trend_photo(m, a.company.ticker, a.company.history, a.tech and a.tech["plan"])
     await say(update, signallar.card(signallar.build(a, dt.datetime.now(TASHKENT).date()), a.company.price),
               reply_markup=qoshimcha.card_buttons(a.company.ticker, full=False))
     await say(update, report.summary(a), reply_markup=buttons(a.company.ticker))
@@ -639,6 +658,9 @@ async def plain(update: Update, ctx: Ctx) -> None:
             await say(update, "Javob bormadi: u botni to'xtatgan bo'lishi mumkin.")
         return
     old = "" if guest() else draft_of(update.message.reply_to_message)
+    if old and tugma.to_channel(text) and len(text.split()) <= 8:       # qoralamaga "shuni kanalga qo'y" deb javob berildi
+        await say(update, await release(ctx.bot, store(ctx), old, update.message.chat_id, update.message.reply_to_message.message_id))
+        return
     if old:
         await edit_draft(update, ctx, old)
         return
@@ -652,12 +674,14 @@ async def plain(update: Update, ctx: Ctx) -> None:
         ctx.args = [text]
         await kanal(update, ctx)
         return
+    if await tugma.understand(update, ctx, text):
+        return
     name = qoshimcha.company_in(store(ctx), text)
     if name:
         await do_analysis(update, ctx, name)
     elif len(text.split()) == 1 and len(text) <= 9:
         await do_analysis(update, ctx, text)
-    else:       # erkin yozilgan gap AI ga savol
+    elif not await tugma.guess(update, ctx, text):       # erkin yozilgan gap AI ga savol
         ctx.args = text.split()
         await ai_cmd(update, ctx)
 
@@ -982,6 +1006,7 @@ async def signal(update: Update, ctx: Ctx) -> None:
 
 async def signal_card(update: Update, ctx: Ctx, t: str) -> None:
     """Saqlangan karta jonli narx bilan. Karta bo'lmasa, tahlil qilib tuzadi."""
+    qoshimcha.remember(update, ctx, t)
     x, live, h = signallar.load(store(ctx), t), None, None
     if x:
         try:
@@ -997,9 +1022,7 @@ async def signal_card(update: Update, ctx: Ctx, t: str) -> None:
     now, closed = dt.datetime.now(NEW_YORK), ""
     if signallar.place(live or x["p"], p, x["armed"], x["avoid"], x["conf"]) in (signallar.ZONE, signallar.CONF) and not market_open(now):
         closed = f"\n\n{qoshimcha.market_line(now)}\nOchilganda narx hali zonada bo'lsagina kiring."
-    png = await asyncio.to_thread(charts.entry, t, h, p) if h is not None and len(h) >= 40 else b""
-    if png:
-        await update.effective_message.reply_photo(png)
+    await trend_photo(update.effective_message, t, h, p)
     await say(update, signallar.card(x, live) + closed + (f"\n\nNechta olish: <code>/hajm {t} {p['entry']:.2f} {p['stop']:.2f}</code>" if p and x["armed"] else ""),
               reply_markup=qoshimcha.card_buttons(t))
 
@@ -1087,6 +1110,7 @@ async def coin_say(update: Update, ctx: Ctx, t: str = "", head: str = "") -> Non
         await say(update, qoshimcha.coins_text(have, crypto_signal.PLAN), reply_markup=Kb([names[i:i + 6] for i in range(0, len(names), 6)]))
         return
     d = have[t]
+    store(ctx).set(f"last:{update.effective_chat.id}", f"c:{t}")
     await update.effective_message.reply_photo(await asyncio.to_thread(qoshimcha.coin_chart, d))
     await say(update, head + qoshimcha.coin_text(d, have.get("BTC"), crypto_signal), reply_markup=Kb([[
         Btn(tr("🔄 Yangilash"), callback_data=f"c:{t}"), Btn(tr("🪙 Hamma tangalar"), callback_data="c:")]]))
@@ -1292,7 +1316,7 @@ async def edit_draft(update: Update, ctx: Ctx, old: str) -> None:
 async def release(bot: Bot, s: Store, key: str, chat: object, message: int) -> str:
     """Qoralamani kanalga bir marta chiqaradi, natijasini matn qilib qaytaradi."""
     if not s.get("channel"):
-        return "Kanal hali ulanmagan. Avval botni kanalga administrator qiling, keyin <code>/kanal @kanalingiz</code> yuboring."
+        return "Kanal hali ulanmagan, shuning uchun post chiqmadi. Ulash: /kanal"
     if not s.run("UPDATE settings SET value='closed' WHERE key=? AND value='open' RETURNING key", f"draft:{key}"):
         return "Bu post allaqachon chiqarilgan yoki yangisi bilan almashtirilgan."
     try:
@@ -1302,13 +1326,18 @@ async def release(bot: Bot, s: Store, key: str, chat: object, message: int) -> s
         if isinstance(e, TimedOut):         # post chiqqan bo'lishi mumkin: takrorlamaymiz
             return "Telegram javob bermadi. Kanalni tekshiring: post chiqqan bo'lishi mumkin."
         s.set(f"draft:{key}", "open")
-        return "Kanalga chiqmadi. Bot kanalda administrator ekanini va \"Xabar joylash\" huquqi borligini tekshiring: /kanal"
+        qoshimcha.mark(s, qoshimcha.reason(e))
+        return f"❌ Kanalga chiqmadi: {qoshimcha.reason(e)}. Tuzatish: /kanal, keyin post ostidagi tugmani qayta bosing."
+    qoshimcha.mark(s)
     await bot.edit_message_reply_markup(chat, message)
     return f"✅ {esc(s.get('channel_name'))} kanaliga chiqdi."
 
 
 async def publish(update: Update, ctx: Ctx, key: str) -> None:
     m = update.callback_query.message
+    if not store(ctx).get("channel"):
+        await ask_channel(update, "Kanal hali ulanmagan, shuning uchun post chiqmadi. Ulagach, shu postning tugmasini qayta bosing.")
+        return
     await say(update, await release(ctx.bot, store(ctx), key, m.chat.id, m.message_id))
 
 
@@ -1348,6 +1377,7 @@ async def send_post(bot: Bot, s: Store, chat: str, p: news.Pack, auto: bool = Fa
     """Qoralama yuboradi. auto: kanalga o'zi chiqaradi, manbada yo'q raqam bo'lsa esa tasdiq kutadi."""
     day = dt.datetime.now(TASHKENT).date()
     if not p.text or not p.text["bandlar"]:
+        s.set("post_note", f"{day} post tayyor bo'lmadi: {p.error or NOTHING}")
         await bot.send_message(chat, tr("Post tayyorlanmadi. " + (p.error or NOTHING), lang_of(s, chat)))
         return
     text, doubt = news.post(p, day)
@@ -1356,16 +1386,26 @@ async def send_post(bot: Bot, s: Store, chat: str, p: news.Pack, auto: bool = Fa
         await news.write(again, day)
         if again.text and again.text["bandlar"]:
             p, (text, doubt) = again, news.post(again, day)
+        if doubt and not p.stray:       # baribir qolsa, o'sha gaplar tashlab yuboriladi va post kutib qolmaydi
+            p = news.trim(p, day)
+            text, doubt = news.post(p, day)
     png = await asyncio.to_thread(charts.card, p.market, day) if p.market else None
     key, message = await offer(bot, s, chat, text, png, again=True)
     if auto and not doubt and not p.stray:
-        await bot.send_message(chat, tr(await release(bot, s, key, chat, message) + "\nAvtomatik rejimni o'chirish: /kanal tasdiq", lang_of(s, chat)),
-                               parse_mode=ParseMode.HTML)
+        said = await release(bot, s, key, chat, message)
+        s.set("post_note", f"{day} " + ("post chiqdi" if s.get(f"draft:{key}") == "closed" else "post chiqmadi, sababi yuqorida"))
+        await bot.send_message(chat, tr(said + ("\nAvtomatik rejimni o'chirish: /kanal tasdiq" if qoshimcha.auto(s) else ""), lang_of(s, chat)), parse_mode=ParseMode.HTML)
         return
+    if auto:
+        s.set("post_note", f"{day} post tasdig'ingizni kutyapti: " + (f"mos bo'lmagan kompaniya {', '.join(p.stray)}" if p.stray else f"manbada yo'q raqam {', '.join(doubt)}"))
+    else:
+        s.set(f"last:{chat}", f"p:{key}:{message}")
     await bot.send_message(chat, tr(("⚠️ Manbada topilmagan raqamlar, tekshiring: " + ", ".join(doubt) + "\n\n" if doubt else "")
                            + (f"⚠️ AAOIFI bo'yicha dastlab mos deb topilmagan kompaniya bor: {', '.join(p.stray)}. Shuning uchun kanalga o'zi chiqmadi.\n\n" if p.stray else "")
                            + "Post sarlavhalar asosida yozildi, chiqarishdan oldin havolalarni ko'rib chiqing. "
-                             "Matnni o'zgartirish uchun postga javob (reply) qilib yangi matnni yuboring.", lang_of(s, chat)))
+                             "Matnni o'zgartirish uchun postga javob (reply) qilib yangi matnni yuboring."
+                           + ("" if s.get("channel") else "\n\n📢 Kanal ulanmagan, shuning uchun bu post kanalga o'zi chiqmadi. Ulash: pastdagi \"📢 Kanalni tanlash\" tugmasi."), lang_of(s, chat)),
+                           reply_markup=None if s.get("channel") else tugma.keyboard(lang_of(s, chat), pick=True))
 
 
 async def rewrite(update: Update, ctx: Ctx) -> None:
@@ -1383,6 +1423,28 @@ async def rewrite(update: Update, ctx: Ctx) -> None:
 async def post(update: Update, ctx: Ctx) -> None:
     await say(update, "Post tayyorlanyapti, 1-2 daqiqa kuting.")
     await send_post(ctx.bot, store(ctx), str(update.effective_chat.id), await get_pack(ctx.bot_data))
+
+
+async def news_now(update: Update, ctx: Ctx) -> None:
+    """Egasi "kanalga yangilik tashla" dedi: bugungi post hozir chiqadi."""
+    s, day = store(ctx), str(dt.datetime.now(TASHKENT).date())
+    if not s.get("channel"):
+        await ask_channel(update, "Kanal hali ulanmagan, shuning uchun yangilik chiqara olmayman. Ulangach, bugungi post o'zi chiqadi.")
+        return
+    if s.get("post_note") == f"{day} post chiqdi":
+        await say(update, "Bugungi yangilik posti kanalga chiqqan. Yana bitta kerak bo'lsa, tayyorlab beraman, siz tasdiqlaysiz.",
+                  reply_markup=Kb([[Btn(tr("📝 Hozir post tayyorlash"), callback_data="m:post:")]]))
+        return
+    if s.get("post_day") == day and time.time() - float(s.get("post_try", "0")) < 180:
+        await say(update, "Post hozir tayyorlanyapti, 1-2 daqiqa kuting.")
+        return
+    s.set("post_day", day)          # avtomatik post ham shu paytda chiqib ketmasin
+    s.set("post_try", time.time())
+    await say(update, "Post tayyorlanyapti, 1-2 daqiqa kuting.")
+    p = await get_pack(ctx.bot_data)
+    if not (p.text and p.text["bandlar"]):
+        s.set("post_day", "")
+    await send_post(ctx.bot, s, str(update.effective_chat.id), p, auto=True)
 
 
 @usage("/yangiliklar 8:30")
@@ -1411,38 +1473,142 @@ def channel_mode(s: Store) -> str:
     return "Rejim: tasdiqli. Post faqat siz tugmani bosganda chiqadi. O'zi chiqishi uchun: /kanal avto"
 
 
+CONNECT = """1. Pastdagi "📢 Kanalni tanlash" tugmasini bosing.
+2. Kanalingizni tanlang va botga ruxsat bering. Kanal o'zi ulanadi.
+
+Tugma ko'rinmasa: botni kanalga administrator qiling, keyin kanaldagi istalgan postni shu yerga yuboring (forward)."""
+
+
+def pick_channel() -> KeyboardButtonRequestChat:
+    """Telegramning o'z oynasi: egasi kanalini tanlaydi, bot unda administrator bo'ladi, kanal raqami botga keladi. Yopiq kanalga ham yaraydi."""
+    no = dict.fromkeys(("is_anonymous", "can_delete_messages", "can_manage_video_chats", "can_restrict_members", "can_change_info", "can_invite_users",
+                        "can_post_stories", "can_edit_stories", "can_delete_stories"), False)
+    return KeyboardButtonRequestChat(1, chat_is_channel=True, bot_administrator_rights=ChatAdministratorRights(**no, can_manage_chat=True, can_promote_members=False, can_post_messages=True),
+                                     user_administrator_rights=ChatAdministratorRights(**no, can_manage_chat=True, can_promote_members=True, can_post_messages=True))
+
+
+async def ask_channel(update: Update, head: str = "") -> None:
+    await say(update, (head + "\n\n" if head else "") + CONNECT, reply_markup=tugma.keyboard(pick=True))
+
+
+async def writable(bot: Bot, channel: object) -> str:
+    """Bot kanalga yoza oladimi. Yozolmasa, sababi."""
+    try:
+        me = await bot.get_chat_member(channel, bot.id)
+    except TelegramError as e:
+        return qoshimcha.reason(e)
+    return "" if getattr(me, "can_post_messages", False) else "botda \"Xabar joylash\" huquqi yo'q"
+
+
+async def connect(bot: Bot, bd: dict, uid: str, channel: object, title: str = "") -> str:
+    """Kanalni tekshirib ulaydi va egasiga aytadi. Ulanmasa, sababini qaytaradi."""
+    s = bd["store"]
+    try:
+        chat = await bot.get_chat(channel)
+    except TelegramError as e:
+        return qoshimcha.reason(e)
+    why = "bu kanal emas" if chat.type != "channel" else await writable(bot, chat.id)
+    if why:
+        return why
+    name = title or chat.title or "Kanal"
+    for k, v in {"channel": chat.id, "channel_name": name, "auto": 1, "chan_err": "", "chan_off": ""}.items():
+        s.set(k, v)
+    if s.get("post_note") != f"{dt.datetime.now(TASHKENT).date()} post chiqdi":       # bugungi post hali chiqmagan bo'lsa, hozir chiqadi
+        s.set("post_day", "")
+        s.set("post_try", 0)
+    lang = lang_of(s, uid)
+    await bot.send_message(uid, tr(f"✅ {esc(name)} ulandi. {qoshimcha.first_post(s)}", lang), parse_mode=ParseMode.HTML, reply_markup=tugma.keyboard(lang))
+    await bot.send_message(uid, tr(channel_mode(s), lang), parse_mode=ParseMode.HTML, reply_markup=channel_buttons(s))
+    await qoshimcha.resume(bot, s, bd, uid)
+    return ""
+
+
+async def picked(update: Update, ctx: Ctx) -> None:
+    """Egasi "Kanalni tanlash" tugmasida kanalini tanladi."""
+    if guest():
+        return
+    why = await connect(ctx.bot, ctx.bot_data, str(update.effective_user.id), update.message.chat_shared.chat_id, update.message.chat_shared.title or "")
+    if why:
+        await ask_channel(update, f"Kanal ulanmadi: {why}.")
+
+
+async def forwarded(update: Update, ctx: Ctx) -> None:
+    """Kanaldagi post botga yuborilsa ham kanal ulanadi. Boshqa forwardlar oddiy xabar kabi ishlaydi."""
+    m, s = update.message, store(ctx)
+    o = m.forward_origin
+    if isinstance(o, MessageOriginChannel) and not guest() and str(o.chat.id) != s.get("channel") and (not s.get("channel") or not await writable(ctx.bot, o.chat.id)):
+        why = await connect(ctx.bot, ctx.bot_data, str(update.effective_user.id), o.chat.id)
+        if why:
+            await ask_channel(update, f"{esc(o.chat.title or 'Kanal')} ulanmadi: {why}.")
+        return
+    fn = plain if m.text else qoshimcha.photo if m.photo else lesson_file if m.document else None
+    if fn:
+        await fn(update, ctx)
+
+
+async def channel_seen(update: Update, ctx: Ctx) -> None:
+    """Bot oldindan administrator bo'lgan, lekin ulanmagan kanalda yangi post chiqdi: kanal egasiniki bo'lsa, ulanadi."""
+    s, chat = ctx.bot_data["store"], update.channel_post.chat
+    owner, seen = s.get("owner"), ctx.bot_data.setdefault("chan_seen", {})
+    if s.get("channel") or not owner or s.get("chan_off") == str(chat.id) or time.monotonic() - seen.get(chat.id, -3600) < 3600:
+        return
+    seen[chat.id] = time.monotonic()
+    try:
+        who = await ctx.bot.get_chat_member(chat.id, int(owner))
+    except TelegramError as e:
+        log.warning("kanal egasi tekshirilmadi: %s", e)
+        return
+    if who.status in ("creator", "administrator"):       # begona kanalga hech narsa chiqmasin
+        await connect(ctx.bot, ctx.bot_data, owner, chat.id)
+
+
+async def channel_state(bot: Bot, s: Store) -> str:
+    """Kanal ishlayaptimi va bugun nega post chiqmagani."""
+    now, why = dt.datetime.now(TASHKENT), await writable(bot, s.get("channel"))
+    day, _, note = s.get("post_note").partition(" ")
+    L = [f"Ulangan kanal: <b>{esc(s.get('channel_name'))}</b>. Uzish: <code>/kanal ochir</code>",
+         f"❌ Hozir yoza olmayman: {why}. Botni kanalda administrator qilib, \"Xabar joylash\" huquqini bering." if why else "✅ Kanalga yoza olaman.",
+         f"Oxirgi post: {s.get('chan_last') or "hali yo'q"}"]
+    if s.get("chan_err"):
+        L.append(f"Oxirgi xato: {s.get('chan_err')}")
+    if day == str(now.date()):
+        L.append(f"Bugungi yangilik: {note}")
+    elif not qoshimcha.auto(s):
+        L.append("Bugungi yangilik: tasdiqli rejim, tugmani bosganingizda chiqadi")
+    else:
+        L.append("Bugungi yangilik: " + (f"{s.get('news_time', '08:30')} dan keyin chiqadi" if now.time() < dt.time.fromisoformat(s.get("news_time", "08:30")) else
+                                            "5-10 daqiqada chiqadi" if qoshimcha.post_time(s, now) else "bugun chiqmadi, ertaga chiqadi"))
+    if not scan.trading_day(dt.datetime.now(NEW_YORK).date()):
+        L.append("Bugun birja yopiq: signal chiqmaydi, faqat yangilik.")
+    if miniapp.on_server() and DATA_DIR == ROOT:
+        L.append("⚠️ Railway'da Volume ulanmagan: har yangilanishda kanal va boshqa sozlamalar o'chib ketadi.")
+    return "\n".join(L)
+
+
 async def kanal(update: Update, ctx: Ctx) -> None:
     s = store(ctx)
-    link = f"https://t.me/{ctx.bot.username}?startchannel&admin=post_messages"
     if not ctx.args:
-        tugma.expect(ctx, "kanal")
-        await say(update, (f"Ulangan kanal: <b>{esc(s.get('channel_name'))}</b>. Uzish: <code>/kanal ochir</code>" if s.get("channel") else
-                           f"1. Shu havolada kanalingizni tanlab, botga faqat \"Xabar joylash\" huquqini bering:\n{link}\n\n"
-                           "2. Kanal nomini shu yerga yuboring, masalan: @kanalingiz") + "\n\n" + channel_mode(s), reply_markup=channel_buttons(s))
+        if not s.get("channel"):
+            tugma.expect(ctx, "kanal")
+            await ask_channel(update, "📢 <b>Kanal ulanmagan</b>\nShuning uchun yangilik va signallar kanalga chiqmayapti.")
+            return
+        await say(update, await channel_state(ctx.bot, s) + "\n\n" + channel_mode(s), reply_markup=channel_buttons(s))
         return
     if ctx.args[0].lower() in ("avto", "tasdiq"):
         s.set("auto", int(ctx.args[0].lower() == "avto"))
         await say(update, channel_mode(s) + ("" if s.get("channel") else "\n\nKanal hali ulanmagan: /kanal"), reply_markup=channel_buttons(s))
         return
     if ctx.args[0].lower() == "ochir":
+        s.set("chan_off", s.get("channel"))
         s.set("channel", "")
         await say(update, "Kanal uzildi, endi post chiqarib bo'lmaydi.")
         return
     name = "@" + ctx.args[0].rstrip("/").rsplit("/", 1)[-1].lstrip("@")
-    try:
-        chat = await ctx.bot.get_chat(name)
-        me = await ctx.bot.get_chat_member(chat.id, ctx.bot.id)
-    except (BadRequest, Forbidden):
-        await say(update, f"{esc(name)} topilmadi yoki bot u yerda administrator emas. Qo'shish: {link}")
-        return
-    if chat.type != "channel" or not getattr(me, "can_post_messages", False):
-        await say(update, f"Bot bu kanalga yoza olmaydi. Unga \"Xabar joylash\" huquqini bering: {link}")
+    why = await connect(ctx.bot, ctx.bot_data, str(update.effective_user.id), name)
+    if why:
+        await ask_channel(update, f"{esc(name)} ulanmadi: {why}.")
         return
     ctx.user_data.pop("wait", None)
-    s.set("channel", chat.id)
-    s.set("channel_name", chat.title or name)
-    s.set("auto", 1)
-    await say(update, f"✅ {esc(chat.title or name)} ulandi. {qoshimcha.first_post(s)}\n\n{channel_mode(s)}", reply_markup=channel_buttons(s))
 
 
 def channel_buttons(s: Store) -> Kb | None:
@@ -1461,11 +1627,7 @@ async def joined(update: Update, ctx: Ctx) -> None:
     if m.chat.type != "channel" or not getattr(m.new_chat_member, "can_post_messages", False) or s.get("channel") not in ("", str(m.chat.id)):
         return
     if not s.get("channel"):
-        s.set("channel", m.chat.id)
-        s.set("channel_name", m.chat.title or "Kanal")
-        s.set("auto", 1)
-        await ctx.bot.send_message(uid, tr(f"✅ {esc(m.chat.title or 'Kanal')} ulandi. {qoshimcha.first_post(s)}\n\n{channel_mode(s)}"),
-                                   parse_mode=ParseMode.HTML, reply_markup=channel_buttons(s))
+        await connect(ctx.bot, ctx.bot_data, uid, m.chat.id, m.chat.title or "")
 
 
 async def fed_watch(ctx: Ctx) -> None:
@@ -1533,6 +1695,7 @@ async def autopost(ctx: Ctx) -> None:
         await send_post(ctx.bot, s, s.get("owner"), p, auto=True)
     elif s.get("post_fail") != today:
         s.set("post_fail", today)
+        s.set("post_note", f"{today} hali tayyor emas: {p.error or NOTHING}")
         await ctx.bot.send_message(s.get("owner"), tr(f"Kanal posti hali tayyor emas: {p.error or NOTHING}. Har 30 daqiqada qayta urinaman.", lang_of(s, s.get("owner"))))
 
 
@@ -1961,11 +2124,11 @@ async def setup(app: Application) -> None:
                 await menu(app.bot, s, uid)
         print("Ilova: " + (miniapp.url(s) or "manzil yo'q. Railway > Settings > Networking > Generate Domain, keyin botga /ilova yuboring"))
     for uid in (s.get("owner"), *members(s)):       # yangilanishdan keyin tugmalar /start siz ham chiqsin
-        if uid and not s.get(f"menu9:{uid}"):
+        if uid and not s.get(f"menu{VERSION}:{uid}"):
             try:
                 lang = lang_of(s, uid)
                 await app.bot.send_message(uid, tr(f"✅ Bot yangilandi ({VERSION}-versiya). Signallar bir necha daqiqada tayyor bo'ladi.", lang), reply_markup=tugma.keyboard(lang))
-                s.set(f"menu9:{uid}", 1)
+                s.set(f"menu{VERSION}:{uid}", 1)
             except TelegramError as e:
                 log.warning("menyu yuborilmadi: %s", e)
     print(f"Kuzatuvda: {len(app.bot_data['store'].watchlist())} ta aksiya\n", flush=True)
@@ -1990,6 +2153,8 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(ChatMemberHandler(joined, ChatMemberHandler.MY_CHAT_MEMBER))
+    app.add_handler(MessageHandler(filters.StatusUpdate.CHAT_SHARED, picked))
+    app.add_handler(MessageHandler(filters.FORWARDED & filters.ChatType.PRIVATE & ~filters.COMMAND, forwarded))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, plain))
     app.add_handler(MessageHandler(filters.PHOTO & filters.ChatType.PRIVATE, qoshimcha.photo))
     app.add_handler(MessageHandler(filters.Document.ALL & filters.ChatType.PRIVATE, lesson_file))
@@ -2023,7 +2188,7 @@ def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     seed = ROOT / "seed"
     try:
-        build(token, DATA_DIR / "bot.db", seed=seed if seed.is_dir() else ROOT).run_polling(allowed_updates=["message", "callback_query", "my_chat_member"])
+        build(token, DATA_DIR / "bot.db", seed=seed if seed.is_dir() else ROOT).run_polling(allowed_updates=["message", "callback_query", "my_chat_member", "channel_post"])
     except InvalidToken:
         raise SystemExit("Token noto'g'ri. .env faylidagi yoki Railway Variables'dagi TELEGRAM_BOT_TOKEN ni tuzating.") from None
     except NetworkError:

@@ -4,13 +4,14 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import re
 import time
 from html import escape as esc
 
 from telegram import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, KeyboardButton, ReplyKeyboardMarkup, Update
 from telegram.error import BadRequest
 
-from . import app as A, data, news, qoshimcha as Q, scan
+from . import ai, app as A, data, news, qoshimcha as Q, scan
 from .report import usd
 from .storage import Store
 from .til import LANGS, tr
@@ -19,15 +20,18 @@ MENU = [["🤖 TrendIQ AI: savol bering"], ["📡 Signallar"], ["📈 Tahlil", "
         ["📊 Demo savdo", "📅 Taqvim"], ["📚 Darslik", "📰 Yangiliklar"], ["❓ Yordam", "📱 Ilova"]]
 APP, CRYPTO = "📱 Ilova", "🪙 Kripto"      # egasida Ilova o'rnida Kripto turadi, mehmonda Ilova
 REPORT = "🐞 Xato haqida yozish"        # faqat mehmonda
+PICK = "📢 Kanalni tanlash"             # faqat kanal ulanmagan paytda
 SIZES = (1_000, 10_000, 100_000)
 SHARES = (3, 5, 10)
 START = 10_000.0        # kapital kiritilmagan bo'lsa, demo hisob shu summadan boshlanadi
 WAIT = 900              # so'ralgan javobni kutish vaqti, soniya
 
 
-def keyboard(lang: str | None = None) -> ReplyKeyboardMarkup:
+def keyboard(lang: str | None = None, pick: bool = False) -> ReplyKeyboardMarkup:
+    """pick: tepasida kanal tanlash tugmasi, kanal ulangach yo'qoladi."""
     rows = [*MENU, [REPORT]] if A.guest() else [[CRYPTO if b == APP else b for b in row] for row in MENU]
-    return ReplyKeyboardMarkup([[KeyboardButton(tr(b, lang)) for b in row] for row in rows], resize_keyboard=True, is_persistent=True)
+    top = [[KeyboardButton(tr(PICK, lang), request_chat=A.pick_channel())]] if pick else []
+    return ReplyKeyboardMarkup(top + [[KeyboardButton(tr(b, lang)) for b in row] for row in rows], resize_keyboard=True, is_persistent=True)
 
 
 def pressed(text: str) -> str | None:
@@ -99,6 +103,13 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await {"post": A.post, "ibkr": A.ibkr_cmd, "poz": A.pozitsiyalar}[act](update, ctx)
     elif act in ("tf", "nega", "keyin"):
         await {"tf": Q.frames, "nega": Q.why, "keyin": Q.after}[act](update, ctx, x)
+    elif act == "kanalga":
+        t, _, again = x.partition(":")
+        await Q.share(ctx.bot, A.store(ctx), ctx.bot_data, update.effective_chat.id, t, bool(again))
+    elif act == "kanaldan":
+        await Q.unshare(update, ctx, x)
+    elif act == "ber":
+        await run(update, ctx, *x.split(":"))
     elif act in ("kansig", "xulosa", "kannat"):
         await {"kansig": Q.channel_signals, "xulosa": Q.review_switch, "kannat": Q.channel_results}[act](update, ctx)
     elif act == "hafta":
@@ -306,6 +317,263 @@ async def demo_reset(update: Update, ctx: A.Ctx, x: str) -> None:
     s, uid = demo_db(update, ctx)
     s.run("DELETE FROM demo WHERE uid=?", uid)
     await demo(update, ctx)
+
+
+# ---------- oddiy so'z bilan buyruq ----------
+CYR = dict(zip("абвгдезийклмнопрстуфхыэқғҳў", "abvgdeziyklmnoprstufxieqgho")) | {"ж": "j", "ш": "sh", "щ": "sh", "ч": "ch", "ц": "ts", "ю": "yu", "я": "ya", "ё": "yo", "ь": "", "ъ": ""}
+VERB = r"(?:qoy|quy|joyla|tashla|chiqar|chiqaz|yubor|jonat|yolla|otkaz|elon qil|post qil)"
+STRONG = re.compile(rf"\b{VERB}(?:gin|ing|ingiz|ng|ngiz|vor|avor|voring|ver|aver|sin|ib|b|ip|p)?\b|\b(?:chiqsin|tushsin|borsin)\b|\b(?:opublikuy|vilo[jz]i|otprav|zapost|skin|pomesti|razmesti)\w*|"
+                    r"\b(?:publish|send|share|post) (?:it|this|that|the|\w+ (?:to|in|on))\b")
+WEAK = re.compile(rf"\b{VERB}\w* ?(?:kerak|mumkin|bola|lozim)|\b{VERB}\w*(?:moqchi|aylik|sak|sam)")
+CHANNEL = re.compile(r"\b(?:kanal|channel)")
+SILENT = re.compile(r"(?:chiq|tashla|kel|tush|yubor|jonat|ishla|bor|qoy|quy|chiqar)(?:may|mad|mag)|yoq(?:ku)?\b|\bnega\b|nimaga|nima uchun|holat|ulangan|ulandi|status|pochemu|\bwhy\b|ne (?:rabot|vixod|publik)|not (?:work|post)")
+STOP_IT = re.compile(rf"{VERB}(?:ma|mang|mangiz|magin|masin)\b|chiqmasin")
+ASK = re.compile(r"\b(?:nima|qanday|qanaqa|qachon|qancha|kim|nega|nimaga|qaysi|chto|kak|kakoy|kogda|skolko|pochemu|what|how|when|who|why|which)\b")
+MEANING = re.compile(r"qanday ishla|nima deg|degani|nima bu\b|bu nima|tushuntir|farqi|chto tak|chto znach|obyasni|what is|what are|explain|mean")
+PRONOUN = re.compile(r"\b(?:shu|shuni|shunin?g?|buni|bu|uni|osha|oshani|eto|ego|yego|this|it|that)\b")
+WORDS = set("""ai tp tp1 tp2 sl ok usd etf ibkr fed cpi rsi macd ema pe eps ipo ceo aqsh usa bot kanal signal signallar yangilik yangiliklar kripto tahlil trend grafik chart news stock now all day new
+    for the and has can are you see key big any one two out ber ayt qil qoy quy shu shuni buni menga kerak bor yoq bugun ertaga hozir narx narxi haqida aksiya aksiyani royxat royxatga hisob hisobot post
+    target open global first general next good best market trade invest line lines level tahlilini liniyasi chizigi bilan keyin birinchi umumiy kunlik haftalik demo jurnal taqvim dars sozlama yordam til""".split())
+NAME_END = re.compile(r"(?:'?(?:ning|ni|ga|da|dan|lar|si|s))$")
+
+
+def norm(text: str) -> str:
+    """Kirill va turli apostroflar bitta ko'rinishga keladi: "қўй", "qo‘y" -> "qoy"."""
+    return " ".join("".join(CYR.get(c, c) for c in re.sub("['‘’ʻʼ`´]", "", text.lower())).split())
+
+
+def to_channel(text: str) -> bool:
+    """Aniq buyruqmi: kanalga chiqar."""
+    q = norm(text)
+    return bool(CHANNEL.search(q) and STRONG.search(q) and not ASK.search(q) and not STOP_IT.search(q))
+
+
+def mentioned(s: Store, text: str) -> str:
+    """Gapda aytilgan aksiya: "TEVA ni", "teva haqida", "Teslani", "eli lilly"."""
+    known = set(s.watchlist())
+    words = [w for w in re.split(r"[^\w'‘’ʻ.-]+", text) if w]
+    clean = []
+    for w in words:
+        w = re.sub("[‘’ʻ]", "'", w).strip(".'-")
+        bare = NAME_END.sub("", w)
+        for x in dict.fromkeys((w, bare)):
+            if norm(x) in WORDS or not x:
+                continue
+            if data.TICKER_RE.fullmatch(x) and x.isupper() and len(x) <= 6 and not x.isdigit() and (len(x) > 1 or x in known) or len(x) >= 3 and x.isascii() and x.upper() in known:
+                return x.upper() in known and x.upper() or len(x) > 3 and Q.company_in(s, x) or x.upper().replace(".", "-")      # "APPLE" ham nom
+        clean.append(bare)
+    for n in (2, 1):
+        for i in range(len(clean) - n + 1):
+            q = " ".join(clean[i:i + n])
+            if len(q) >= 4 and not (n == 1 and (norm(q) in WORDS or q.islower() and len(q) < 5)):
+                t = Q.company_in(s, q)
+                if t:
+                    return t
+    return ""
+
+
+async def last_seen(update: Update, ctx: A.Ctx) -> tuple[str, str]:
+    """"Shuni" nimani bildiradi: javob berilgan xabardagi yoki oxirgi ko'rilgan narsa. (turi, qiymati)."""
+    m = update.message and update.message.reply_to_message
+    for b in (b for row in (m.reply_markup.inline_keyboard if m and m.reply_markup else ()) for b in row):
+        hit = re.match(r"(?:m:(?:tf|nega|keyin|t|buy|kanalga)|s:t|w|r|g:\w+):([A-Z0-9.-]+)", str(b.callback_data))
+        if hit:
+            return "a", hit[1]
+    kind, _, x = A.store(ctx).get(f"last:{update.effective_chat.id}").partition(":")
+    return kind, x
+
+
+COMMANDS = {        # nomi: (nima qiladi, aksiya kerakmi). AI ham faqat shu ro'yxatdan tanlaydi
+    "tahlil": ("aksiyani to'liq tahlil qilish", True), "signal": ("bitta aksiyaga kirish, stop, TP va trend chizig'i, yoki hamma signallar", False), "texnik": ("4 taymfreymli texnik tahlil", True),
+    "nega": ("bot xulosasi sababini tushuntirish", True), "yangiliklar": ("kunlik yangiliklarni ko'rsatish", False), "skaner": ("bozorni hozir tekshirish", False),
+    "royxat": ("kuzatuv ro'yxatini ko'rsatish", False), "pozitsiyalar": ("ochiq pozitsiyalarni ko'rsatish", False), "jurnal": ("bitimlar statistikasi", False),
+    "taqvim": ("hisobotlar va iqtisodiy taqvim", False), "haftalik": ("haftalik reja", False), "kripto": ("tangalar holati", False), "dars": ("darslik", False), "demo": ("demo savdo", False),
+    "sozlama": ("sozlamalar", False), "til": ("tilni almashtirish", False), "ilova": ("ilovani ochish", False), "ibkr": ("IBKR bilan aloqa", False), "yordam": ("bot nima qila olishi", False),
+    "post": ("kanal uchun post qoralamasi", False), "kanal": ("kanal holati, ulash, nega post chiqmayotgani", False), "kanalga": ("aksiya tahlilini kanalga chiqarish", True), "kanalyangi": ("kanalga bugungi yangilikni chiqarish", False)}
+
+RULES = [(re.compile(p), name) for p, name in (
+    (r"nima qila ol|buyruqlar|yordam|pomosh|chto ti umeesh|what can you|\bhelp\b", "yordam"),
+    (r"post\w* (?:tayyorla|yoz)|podgotov\w* post|(?:write|prepare) (?:a )?post", "post"),
+    (r"haftalik|nedel|weekly", "haftalik"), (r"taqvim|kalendar|calendar|qachon hisobot|hisobotlar qachon", "taqvim"),
+    (r"texnik|taymfreym|timeframe|tex\w* analiz|technical", "texnik"),
+    (r"tahlil|taxlil|analiz|analy[sz]|baho\w* ber|korib ber|korib chiq|tekshirib ber", "tahlil"),
+    (r"signal|siynal|kirish (?:nuqta|vaqti|narx)|kirsam|kirsa bola|olsam|sotib olish mumkin|trend|grafi[kg]|chizi[gq]|chart|halol|halal|shariat|aaoifi", "signal"),
+    (r"yangilik|yangilk|novost|\bnews\b|xabarnoma", "yangiliklar"),
+    (r"skaner|skaynir|\bskan\b|\bscan|bozorni tekshir|hammasini tekshir", "skaner"),
+    (r"royxat|kuzatuv|watch ?list|spisok", "royxat"), (r"pozitsiya|poziti|position|portfelim", "pozitsiyalar"), (r"jurnal|statistika|natijalarim|journal", "jurnal"),
+    (r"kripto|kripta|crypto|tangalar", "kripto"), (r"darslik|darslar|\bdars\b|urok|lesson", "dars"), (r"demo", "demo"), (r"sozlama|nastroy|settings", "sozlama"),
+    (r"tilni|tilini|til ozgar|yazik|language", "til"), (r"ilova|prilojen|\bapp\b", "ilova"), (r"ibkr", "ibkr"))]
+
+
+async def run(update: Update, ctx: A.Ctx, name: str, t: str = "") -> None:
+    """COMMANDS dagi amalni bajaradi."""
+    ctx.args = [t] if t else []
+    if A.guest() and name not in (*A.GUEST_COMMANDS, "taqvim", "demo", "nega"):
+        await A.say(update, "Bu bo'lim faqat bot egasiga ochiq.")
+    elif COMMANDS[name][1] and not t:
+        await A.say(update, "Qaysi aksiya? Nomini ham yozing, masalan: TEVA ni kanalga qo'y" if name == "kanalga" else "Qaysi aksiya? Nomini ham yozing, masalan: TEVA ni tahlil qil")
+    elif name == "kanalga":
+        await Q.share(ctx.bot, A.store(ctx), ctx.bot_data, update.effective_chat.id, t)
+    elif name == "tahlil":
+        await A.do_analysis(update, ctx, t)
+    elif name == "nega":
+        await Q.why(update, ctx, t)
+    elif name == "texnik":
+        await Q.texnik(update, ctx)
+    else:
+        if name not in ("signal", "kripto"):
+            ctx.args = []
+        await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now}.get(name) or getattr(A, name))(update, ctx)
+
+
+async def channel_order(update: Update, ctx: A.Ctx, text: str, q: str) -> bool:
+    """Gapda "kanal" bor: holati, rejimi yoki kanalga chiqarish."""
+    s = A.store(ctx)
+    own = re.search(r"kanal\w*\s+(?:shu(?:ni)?\s+)?(?:yoz|tashla|joyla|qo.?y)\w*\s*:\s*(.+)", text, re.I | re.S)
+    if own:         # o'z matni: tugma bosilgach chiqadi
+        key, n = await A.offer(ctx.bot, s, str(update.effective_chat.id), esc(own[1].strip()))
+        s.set(f"last:{update.effective_chat.id}", f"p:{key}:{n}")
+        return True
+    self_, news_ = re.search(r"\bozi\b|avto|avtomat|har kun|doim|\btur\b|kajdiy|every", q), re.search(r"yangil|novost|\bnews\b", q)
+    strong = bool(STRONG.search(q))
+    if STOP_IT.search(q):
+        if "signal" in q and s.get("chan_signals", "1") == "1":
+            await Q.channel_signals(update, ctx)
+        elif self_:
+            ctx.args = ["tasdiq"]
+            await A.kanal(update, ctx)
+        else:
+            await A.say(update, "Yaxshi, kanalga chiqarmayman.")
+        return True
+    if "natija" in q:
+        await Q.channel_results(update, ctx)
+        return True
+    if MEANING.search(q):
+        return False
+    if self_ and (strong or re.search(r"yoq|chiq|rejim", q)) and not SILENT.search(q):
+        ctx.args = ["avto"]
+        await A.kanal(update, ctx)
+        return True
+    if SILENT.search(q) and not strong:
+        await run(update, ctx, "kanal")
+        return True
+    if ASK.search(q) or not strong and not WEAK.search(q):
+        if len(q.split()) <= 4 and not ASK.search(q):       # "kanal", "kanalni ula", "kanalim"
+            await run(update, ctx, "kanal")
+            return True
+        return False
+    t = mentioned(s, text)
+    kind, x = ("a", t) if t else ("n", "") if news_ else await last_seen(update, ctx)
+    # "kanalga reklama tashla" oxirgi tahlilni chiqarib yubormasin: nima ekani aytilmagan bo'lsa, avval so'raladi
+    strong = strong and bool(t or news_ or PRONOUN.search(q) or len(q.split()) <= 2 or re.search(r"tahlil|taxlil|analiz|signal|aksiya|grafi|post|javob", q))
+    if kind == "c":
+        await A.say(update, f"❌ {x} kanalga chiqmaydi. Kanal qoidasi: faqat AAOIFI bo'yicha dastlab mos aksiyalar, tangalar esa bu saralashdan o'tkazilmagan.")
+    elif kind == "p":
+        key, _, n = x.partition(":")
+        await A.say(update, await A.release(ctx.bot, s, key, update.effective_chat.id, int(n)))
+    elif not kind and "signal" in q:
+        if s.get("chan_signals", "1") != "1":
+            await Q.channel_signals(update, ctx)
+        else:
+            await run(update, ctx, "kanal")
+    elif not strong and x or not strong and kind == "n":        # "qo'ysam bo'ladimi", "chiqarmoqchiman": avval tasdiq
+        name = "kanalyangi" if kind == "n" else "kanalga"
+        await A.say(update, "Bugungi yangilik kanalga chiqsinmi?" if kind == "n" else f"{x} tahlili kanalga chiqsinmi?",
+                    reply_markup=Kb([[Btn(tr("📢 Kanalga chiqarish"), callback_data=f"m:ber:{name}" + (f":{x}" if x else ""))]]))
+    else:
+        if not x and kind != "n" and not PRONOUN.search(q) and len(q.split()) > 2:
+            return False
+        await run(update, ctx, "kanalyangi" if kind == "n" else "kanalga", x)
+    return True
+
+
+async def understand(update: Update, ctx: A.Ctx, text: str) -> bool:
+    """Oddiy gapdagi buyruqni topib bajaradi. Tushunmasa, False: gap AI ga savol bo'lib ketadi."""
+    q, s = norm(text), A.store(ctx)
+    n = len(q.split())
+    if CHANNEL.search(q) and (n <= 25 or ":" in text):
+        if A.guest():
+            await A.say(update, "Bu bo'lim faqat bot egasiga ochiq.")
+            return True
+        return await channel_order(update, ctx, text, q)
+    if n < 2 and not any(p.fullmatch(q) for p, _ in RULES) or n > 14 or MEANING.search(q):
+        return False
+    t = mentioned(s, text)
+    if not t and PRONOUN.search(q) and not A.guest():
+        kind, x = await last_seen(update, ctx)
+        t = x if kind == "a" else ""
+    nums = [float(x.replace(",", ".")) for x in re.findall(r"(?<![\w.])\d+(?:[.,]\d+)?", q)]
+    if t and nums and re.search(r"xabar|habar|ogoh|ayt|signal ber|soobsh|napomni|alert|notify|tell me", q) and re.search(r"tush|yet|chiq|kel|bol|ga\b|dan\b|upad|dostig|do\b|falls|hits|at\b|reach", q):
+        ctx.args = [t, f"{nums[-1]:g}"]
+        await A.ogoh(update, ctx)
+        return True
+    if t and re.search(r"royxat|kuzatuv|watch|spisok", q):
+        gone = re.search(r"ochir|olib tashla|chiqar|udal|uber|remove|delete", q)
+        if gone or re.search(r"qosh|kirit|sol|qoy|dobav|add", q):
+            ctx.args = ["2" if re.search(r"\b2\b|ikkinchi", q) else "1", t]
+            await (A.ochir if gone else A.qosh)(update, ctx)
+            return True
+    if t and re.search(r"sotib oldim|\boldim\b|kupil|bought", q):
+        if len(nums) >= 2:
+            await A.say(update, f"Pozitsiyani yozish uchun shuni bosib nusxalang va yuboring:\n<code>/pozitsiya {t} {nums[0]:g} {nums[1]:g}</code>\nTartibi: soni, kirish narxi.")
+        else:
+            await A.say(update, f"Nechta va qaysi narxda? Bunday yozing: <code>/pozitsiya {t} 10 39.4</code>")
+        return True
+    coin = next((c for c in (A.crypto_signal.PLAN if A.crypto_signal else ()) if re.search(rf"\b{c.lower()}\b", q)), "bitcoin" in q and "BTC" or "")
+    if n <= 4 and STRONG.search(q) and PRONOUN.search(q) and not A.guest() and not ASK.search(q):      # "shuni qo'y": kanalga deb tushunamiz, lekin so'raymiz
+        kind, x = await last_seen(update, ctx)
+        if kind == "a":
+            await A.say(update, f"{x} tahlili kanalga chiqsinmi?", reply_markup=Kb([[Btn(tr("📢 Kanalga chiqarish"), callback_data=f"m:ber:kanalga:{x}")]]))
+            return True
+    if coin == t and t not in s.watchlist():
+        t = ""
+    for p, name in RULES:
+        if not p.search(q):
+            continue
+        if coin and not t and name in ("tahlil", "signal", "kripto", "texnik"):
+            name, t = "kripto", coin
+        elif name == "kripto":
+            t = ""
+        if ASK.search(q) and name not in ("signal", "yangiliklar", "taqvim", "haftalik", "yordam"):
+            return False
+        if ASK.search(q) and name == "signal" and "signal" not in q and not t:
+            return False
+        if name in ("tahlil", "texnik") and not t:
+            kind, x = ("", "") if A.guest() else await last_seen(update, ctx)
+            if name == "tahlil" and n > 1:          # kompaniya nomi ro'yxatda yo'q bo'lsa, qidiruv topadi
+                rest = Q.FILLER.sub(" ", text).strip(" .!?")
+                if rest and len(rest.split()) <= 3 and not PRONOUN.search(norm(rest)):
+                    return False
+            t = x if kind == "a" else ""
+        await run(update, ctx, name, t)
+        return True
+    return False
+
+
+async def guess(update: Update, ctx: A.Ctx, text: str) -> bool:
+    """Qoidalar tushunmagan buyruqni AI ro'yxatdan topadi. Kanalga chiqarish faqat tugma bilan. Savollar bu yerga kelmaydi."""
+    q = norm(text)
+    if A.guest() or "?" in text or ASK.search(q) or MEANING.search(q) or len(q.split()) > 20 or not ORDER.search(q):
+        return False
+    try:
+        name, t = await ai.command(text, {k: v for k, (v, _) in COMMANDS.items()})
+    except ai.AIError:
+        return False
+    t = t if data.TICKER_RE.fullmatch(t) else mentioned(A.store(ctx), text)
+    if name and not t and COMMANDS[name][1]:
+        kind, x = await last_seen(update, ctx)
+        t = x if kind == "a" else ""
+    if not name or COMMANDS[name][1] and not t:
+        return False
+    if name in ("kanalga", "kanalyangi"):
+        await A.say(update, f"{t} tahlili kanalga chiqsinmi?" if name == "kanalga" else "Bugungi yangilik kanalga chiqsinmi?",
+                    reply_markup=Kb([[Btn(tr("📢 Kanalga chiqarish"), callback_data=f"m:ber:{name}" + (f":{t}" if name == "kanalga" else ""))]]))
+        return True
+    await run(update, ctx, name, t)
+    return True
+
+
+ORDER = re.compile(r"\b(?:qil|ber|och|kor|korsat|chiqar|yubor|top|tekshir|ayt|qosh|ochir|qoy|quy|tashla|sol|yoz|tayyorla|jonat|boshla|yoq|pokaji|otkroy|sdelay|nayd|dobav|show|open|make|find|add|give|run|check)(?:gin|ing|ib|b|sat|sin|vor|chi)?\b")
 
 
 ACTIONS = dict(zip((b for row in MENU for b in row),

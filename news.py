@@ -11,7 +11,7 @@ import logging
 import re
 import time
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from email.utils import parsedate_to_datetime
 from html import escape as esc
 from zoneinfo import ZoneInfo
@@ -386,14 +386,23 @@ def post(p: Pack, day: dt.date) -> tuple[str, list[str]]:
     for b in t["bandlar"][:3]:
         i = p.items[b["manba"] - 1]
         L += [f'🔹 {esc(b["matn"])} (<a href="{esc(i.url)}">{esc(i.who)}</a>)', ""]
-    L += [f"<b>Nega muhim:</b> {esc(t['ahamiyati'])}", ""]
+    L += [f"<b>Nega muhim:</b> {esc(t['ahamiyati'])}", ""] if t["ahamiyati"] else []
     today, _ = split_day(p, day)
-    end = [f"💡 <b>Kun saboqi:</b> {esc(t['saboq'])}", "", FOOT]
+    end = ([f"💡 <b>Kun saboqi:</b> {esc(t['saboq'])}", ""] if t["saboq"] else []) + [FOOT]
     due = ["<b>Bugun kutiladi (Toshkent vaqti):</b>"] + [event_line(e) for e in today[:3]] + [""] if today else []
     full = "\n".join(L + due + end)
     text = full if plain_len(full) <= CAPTION else "\n".join(L + end)
     written = " ".join([t["sarlavha"], t["ahamiyati"], t["saboq"], *(b["matn"] for b in t["bandlar"][:3])])
     return text, unknown(written, " ".join(raw(p)) + f" {day.year}")
+
+
+def trim(p: Pack, day: dt.date) -> Pack:
+    """Avtomatik post uchun: manbada yo'q raqamli gaplarni tashlab yuboradi. Kamida 2 ta xabar qolmasa, post o'zgarmaydi."""
+    source, t = " ".join(raw(p)) + f" {day.year}", p.text
+    rows = [b for b in t["bandlar"] if not unknown(b["matn"], source)]
+    if len(rows) < 2 or unknown(t["sarlavha"], source):
+        return p
+    return replace(p, text=t | {"bandlar": rows} | {k: "" if unknown(t[k], source) else t[k] for k in ("ahamiyati", "saboq")})
 
 
 def plain_len(text: str) -> int:

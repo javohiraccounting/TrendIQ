@@ -13,6 +13,76 @@ LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "�
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
 MATN = r"""
+📢 Kanalga chiqarish | 📢 Опубликовать в канал | 📢 Post to channel
+📢 Yana chiqarish | 📢 Опубликовать ещё раз | 📢 Post again
+📢 Kanalni tanlash | 📢 Выбрать канал | 📢 Choose channel
+👀 Postni ko'rish | 👀 Открыть пост | 👀 View post
+🗑 Kanaldan o'chirish | 🗑 Удалить из канала | 🗑 Delete from channel
+🗑 Post kanaldan o'chirildi. | 🗑 Пост удалён из канала. | 🗑 The post was deleted from the channel.
+Post o'chmadi. Telegram botga faqat 48 soat ichidagi postni o'chirishga ruxsat beradi, uni kanalning o'zida o'chiring. | Пост не удалён. Telegram позволяет боту удалять посты только в течение 48 часов, удалите его в самом канале. | The post was not deleted. Telegram lets a bot delete posts only within 48 hours, so delete it in the channel itself.
+1. Pastdagi "📢 Kanalni tanlash" tugmasini bosing. | 1. Нажмите кнопку «📢 Выбрать канал» внизу. | 1. Tap the "📢 Choose channel" button below.
+2. Kanalingizni tanlang va botga ruxsat bering. Kanal o'zi ulanadi. | 2. Выберите свой канал и дайте боту разрешение. Канал подключится сам. | 2. Pick your channel and allow the bot. It connects by itself.
+Tugma ko'rinmasa: botni kanalga administrator qiling, keyin kanaldagi istalgan postni shu yerga yuboring (forward). | Если кнопки нет: сделайте бота администратором канала и перешлите сюда любой пост из канала. | If there is no button: make the bot a channel administrator, then forward any channel post here.
+📢 <b>Kanal ulanmagan</b> | 📢 <b>Канал не подключён</b> | 📢 <b>No channel connected</b>
+Shuning uchun yangilik va signallar kanalga chiqmayapti. | Поэтому новости и сигналы не выходят в канал. | That is why news and signals are not reaching the channel.
+Kanal hali ulanmagan, shuning uchun post chiqmadi. Ulash: /kanal | Канал ещё не подключён, поэтому пост не вышел. Подключить: /kanal | No channel is connected yet, so the post did not go out. Connect: /kanal
+Kanal hali ulanmagan, shuning uchun post chiqmadi. Ulagach, shu postning tugmasini qayta bosing. | Канал ещё не подключён, поэтому пост не вышел. После подключения снова нажмите кнопку под этим постом. | No channel is connected yet, so the post did not go out. After connecting, tap the button under this post again.
+Kanal hali ulanmagan, shuning uchun yangilik chiqara olmayman. Ulangach, bugungi post o'zi chiqadi. | Канал ещё не подключён, поэтому я не могу опубликовать новости. После подключения сегодняшний пост выйдет сам. | No channel is connected yet, so I cannot post news. Once connected, today's post goes out by itself.
+📢 Kanal ulanmagan, shuning uchun bu post kanalga o'zi chiqmadi. Ulash: pastdagi "📢 Kanalni tanlash" tugmasi. | 📢 Канал не подключён, поэтому этот пост не вышел в канал сам. Подключить: кнопка «📢 Выбрать канал» внизу. | 📢 No channel is connected, so this post did not go out by itself. Connect: the "📢 Choose channel" button below.
+Kanal ulanmadi: {}. | Канал не подключён: {}. | The channel was not connected: {}.
+{} ulanmadi: {}. | {} не подключён: {}. | {} was not connected: {}.
+botda "Xabar joylash" huquqi yo'q | у бота нет права «Публикация сообщений» | the bot lacks the "Post messages" right
+bot kanaldan chiqarilgan | бот удалён из канала | the bot was removed from the channel
+kanal topilmadi yoki bot unda administrator emas | канал не найден или бот в нём не администратор | channel not found, or the bot is not an administrator there
+bu kanal emas | это не канал | this is not a channel
+Telegram javobi: {} | ответ Telegram: {} | Telegram says: {}
+❌ Hozir yoza olmayman: {}. Botni kanalda administrator qilib, "Xabar joylash" huquqini bering. | ❌ Сейчас не могу писать: {}. Сделайте бота администратором канала с правом «Публикация сообщений». | ❌ I cannot post right now: {}. Make the bot a channel administrator with the "Post messages" right.
+✅ Kanalga yoza olaman. | ✅ Могу писать в канал. | ✅ I can post to the channel.
+Oxirgi post: hali yo'q | Последний пост: ещё не было | Last post: none yet
+Oxirgi post: {} | Последний пост: {} | Last post: {}
+Oxirgi xato: {} | Последняя ошибка: {} | Last error: {}
+Bugungi yangilik: post chiqdi | Новости сегодня: пост вышел | Today's news: posted
+Bugungi yangilik: post chiqmadi, sababi yuqorida | Новости сегодня: пост не вышел, причина выше | Today's news: not posted, see the reason above
+Bugungi yangilik: post tayyor bo'lmadi: {} | Новости сегодня: пост не готов: {} | Today's news: the post was not ready: {}
+Bugungi yangilik: hali tayyor emas: {} | Новости сегодня: ещё не готово: {} | Today's news: not ready yet: {}
+Bugungi yangilik: post tasdig'ingizni kutyapti: mos bo'lmagan kompaniya {} | Новости сегодня: пост ждёт вашего подтверждения: неподходящая компания {} | Today's news: the post awaits your approval: non-compliant company {}
+Bugungi yangilik: post tasdig'ingizni kutyapti: manbada yo'q raqam {} | Новости сегодня: пост ждёт вашего подтверждения: числа нет в источнике {} | Today's news: the post awaits your approval: number missing from the source {}
+Bugungi yangilik: tasdiqli rejim, tugmani bosganingizda chiqadi | Новости сегодня: режим с подтверждением, выйдет по вашей кнопке | Today's news: approval mode, it goes out when you tap the button
+Bugungi yangilik: {} dan keyin chiqadi | Новости сегодня: выйдут после {} | Today's news: goes out after {}
+Bugungi yangilik: 5-10 daqiqada chiqadi | Новости сегодня: выйдут через 5-10 минут | Today's news: goes out in 5-10 minutes
+Bugungi yangilik: bugun chiqmadi, ertaga chiqadi | Новости сегодня: не вышли, выйдут завтра | Today's news: not posted, it goes out tomorrow
+Bugun birja yopiq: signal chiqmaydi, faqat yangilik. | Сегодня биржа закрыта: сигналов нет, только новости. | The market is closed today: no signals, only news.
+⚠️ Railway'da Volume ulanmagan: har yangilanishda kanal va boshqa sozlamalar o'chib ketadi. | ⚠️ В Railway не подключён Volume: при каждом обновлении канал и другие настройки стираются. | ⚠️ No Volume is attached in Railway: the channel and other settings are erased on every update.
+{} tahlilini chiqarish uchun avval kanalni ulaymiz. Ulanishi bilan o'zim chiqaraman. | Чтобы опубликовать анализ {}, сначала подключим канал. После подключения опубликую сам. | To post the {} analysis we first connect the channel. I will post it as soon as it is connected.
+{} tahlili kanalga yaqinda chiqqan. Yana chiqaraymi? | Анализ {} недавно уже выходил в канал. Опубликовать ещё раз? | The {} analysis was posted recently. Post it again?
+{} tahlili {} kanaliga chiqdi. | Анализ {} опубликован в канале {}. | The {} analysis was posted to {}.
+{} tahlili kanalga chiqsinmi? | Опубликовать анализ {} в канале? | Post the {} analysis to the channel?
+Bugungi yangilik kanalga chiqsinmi? | Опубликовать сегодняшние новости в канале? | Post today's news to the channel?
+❌ {} kanalga chiqmadi. Kanal qoidasi: faqat AAOIFI bo'yicha dastlab mos aksiyalar. | ❌ {} не опубликован. Правило канала: только акции, прошедшие предварительную проверку AAOIFI. | ❌ {} was not posted. Channel rule: only stocks that pass the preliminary AAOIFI screen.
+Fondning tarkibini bot tekshira olmaydi. | Состав фонда бот проверить не может. | The bot cannot check what a fund holds.
+{} holati: | Статус {}: | {} status:
+❌ {} kanalga chiqmadi: {}. Tuzatish: /kanal | ❌ {} не опубликован: {}. Исправить: /kanal | ❌ {} was not posted: {}. Fix: /kanal
+❌ Kanalga chiqmadi: {}. Tuzatish: /kanal, keyin post ostidagi tugmani qayta bosing. | ❌ Не опубликовано: {}. Исправить: /kanal, затем снова нажмите кнопку под постом. | ❌ Not posted: {}. Fix: /kanal, then tap the button under the post again.
+Kanalga chiqmadi: {}. Tuzatish: /kanal | Не опубликовано: {}. Исправить: /kanal | Not posted: {}. Fix: /kanal
+❌ {} kanalga chiqmaydi. Kanal qoidasi: faqat AAOIFI bo'yicha dastlab mos aksiyalar, tangalar esa bu saralashdan o'tkazilmagan. | ❌ {} не публикуется. Правило канала: только акции, прошедшие предварительную проверку AAOIFI, а монеты её не проходили. | ❌ {} is not posted. Channel rule: only stocks that pass the preliminary AAOIFI screen, and coins have not been screened.
+Bugungi yangilik posti kanalga chiqqan. Yana bitta kerak bo'lsa, tayyorlab beraman, siz tasdiqlaysiz. | Сегодняшний пост с новостями уже вышел. Если нужен ещё один, подготовлю, а вы подтвердите. | Today's news post is already out. If you want another, I will prepare it for your approval.
+Post hozir tayyorlanyapti, 1-2 daqiqa kuting. | Пост сейчас готовится, подождите 1-2 минуты. | The post is being prepared, please wait 1-2 minutes.
+Yaxshi, kanalga chiqarmayman. | Хорошо, в канал не публикую. | All right, I will not post it.
+Qaysi aksiya? Nomini ham yozing, masalan: TEVA ni kanalga qo'y | Какая акция? Напишите и название, например: опубликуй TEVA в канал | Which stock? Add its name, for example: post TEVA to the channel
+Qaysi aksiya? Nomini ham yozing, masalan: TEVA ni tahlil qil | Какая акция? Напишите и название, например: анализ TEVA | Which stock? Add its name, for example: analyse TEVA
+Pozitsiyani yozish uchun shuni bosib nusxalang va yuboring: | Чтобы записать позицию, нажмите, скопируйте и отправьте: | To record the position, tap to copy this and send it:
+Tartibi: soni, kirish narxi. | Порядок: количество, цена входа. | Order: quantity, entry price.
+Nechta va qaysi narxda? Bunday yozing: | Сколько и по какой цене? Напишите так: | How many and at what price? Write it like this:
+📈 Kunlik trend: <b>ko'tariluvchi</b> | 📈 Дневной тренд: <b>восходящий</b> | 📈 Daily trend: <b>up</b>
+📈 Kunlik trend: <b>yon tomonga</b> | 📈 Дневной тренд: <b>боковой</b> | 📈 Daily trend: <b>sideways</b>
+📈 Kunlik trend: <b>tushuvchi</b> | 📈 Дневной тренд: <b>нисходящий</b> | 📈 Daily trend: <b>down</b>
+📐 Tayanch chizig'i {} da, {} ta tubdan o'tgan | 📐 Линия поддержки на {}, точек касания: {} | 📐 Support line at {}, touching {} lows
+📐 Qarshilik chizig'i {} da, {} ta cho'qqidan o'tgan | 📐 Линия сопротивления на {}, точек касания: {} | 📐 Resistance line at {}, touching {} highs
+📐 Tushuvchi trend chizig'i yorib o'tilgan, hozir {} da | 📐 Нисходящая линия тренда пробита, сейчас на {} | 📐 The falling trend line is broken, now at {}
+<b>Oddiy so'z bilan ham yozing</b> | <b>Можно писать обычными словами</b> | <b>Plain words work too</b>
+"TEVA ni tahlil qil", keyin "shuni kanalga qo'y" | «анализ TEVA», потом «опубликуй это в канал» | "analyse TEVA", then "post it to the channel"
+"Kanalga yangilik tashla", "nega kanalga chiqmayapti", "bugun qanday signal bor" | «опубликуй новости в канал», «почему в канал не выходит», «какие сегодня сигналы» | "post the news to the channel", "why is the channel silent", "what signals are there today"
+"TEVA 39 ga tushsa xabar ber", "TEVA ni ro'yxatga qo'sh" | «сообщи, если TEVA упадёт до 39», «добавь TEVA в список» | "tell me when TEVA falls to 39", "add TEVA to the watchlist"
 Kripto: trend chiziqlari, kirish va sabablari | Крипто: трендовые линии, вход и причины | Crypto: trend lines, entry and reasons
 /kripto: 18 ta tanga holati · /kripto BTC: grafik, kirish, stop, TP va sabablari | /kripto: состояние 18 монет · /kripto BTC: график, вход, стоп, TP и причины | /kripto: state of 18 coins · /kripto BTC: chart, entry, stop, TP and reasons
 🪙 <b>Kripto: kirishlar trend chizig'i bo'yicha</b> | 🪙 <b>Крипто: входы по трендовым линиям</b> | 🪙 <b>Crypto: entries by trend lines</b>

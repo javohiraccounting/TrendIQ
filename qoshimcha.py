@@ -105,13 +105,14 @@ def context(s: Store, question: str) -> str:
 
 # ---------- karta tugmalari ----------
 def card_buttons(t: str, full: bool = True) -> Kb:
-    rows = [[Btn(tr("📐 4 taymfreym"), callback_data=f"m:tf:{t}"), Btn(tr("🧠 Nega shunday?"), callback_data=f"m:nega:{t}")]]
+    rows = ([] if A.guest() else [[Btn(tr("📢 Kanalga chiqarish"), callback_data=f"m:kanalga:{t}")]]) + [[Btn(tr("📐 4 taymfreym"), callback_data=f"m:tf:{t}"), Btn(tr("🧠 Nega shunday?"), callback_data=f"m:nega:{t}")]]
     if full:
         rows.append([Btn(tr("📈 To'liq tahlil"), callback_data=f"m:t:{t}"), Btn(tr("📊 Demo xarid"), callback_data=f"m:buy:{t}")])
     return Kb([*rows, [Btn(tr("🧾 Savdodan keyingi qadamlar"), callback_data=f"m:keyin:{t}")]])
 
 
 async def frames(update: Update, ctx: A.Ctx, t: str) -> None:
+    remember(update, ctx, t)
     await ctx.bot.send_chat_action(update.effective_chat.id, ChatAction.TYPING)
 
     def work() -> str:
@@ -207,6 +208,8 @@ async def photo(update: Update, ctx: A.Ctx) -> None:
                          ("image/jpeg", base64.b64encode(blob).decode()))
     t = str(out["ticker"]).strip().upper()
     ok = out["grafik"] and data.TICKER_RE.fullmatch(t)
+    if ok:
+        remember(update, ctx, t)
     await A.say(update, tr("🖼 <b>Grafik tahlili (AI)</b>" if out["grafik"] else "🖼 <b>Rasm</b>") + (f" · {t}" if ok else "") + f"\n\n{esc(out['tahlil'])}\n\n"
                 + tr("<i>AI rasmdan taxminan o'qiydi, darajalarni o'zingiz tekshiring.</i>"), raw=True,
                 reply_markup=Kb([[Btn(tr("📡 Bot hisobi"), callback_data=f"s:t:{t}"), Btn(tr("📐 4 taymfreym"), callback_data=f"m:tf:{t}")]]) if ok else None)
@@ -286,9 +289,30 @@ def first_post(s: Store) -> str:
     return f"Keyingi post {s.get('news_time', '08:30')} da o'zi chiqadi."
 
 
-async def to_channel(bot: Bot, s: Store, text: str, png: bytes = b"", reply: int | None = None) -> int:
-    """Tasdiqsiz xabar, faqat avtomatik rejimda. Chiqqan post raqamini qaytaradi, chiqmasa 0. reply: qaysi postga javob. Chiqmasa, egasiga kuniga bir marta aytiladi."""
-    if not s.get("channel") or not auto(s):
+def reason(e: Exception) -> str:
+    """Telegram xatosi oddiy tilda."""
+    t = str(e).lower()
+    if "not enough rights" in t or "administrator" in t or "need admin" in t:
+        return "botda \"Xabar joylash\" huquqi yo'q"
+    if "kicked" in t or "not a member" in t or "forbidden" in t:
+        return "bot kanaldan chiqarilgan"
+    if "chat not found" in t:
+        return "kanal topilmadi yoki bot unda administrator emas"
+    return "Telegram javobi: " + esc(str(e)[:150])
+
+
+def mark(s: Store, error: str = "") -> None:
+    """Kanalga oxirgi urinish natijasi, /kanal da ko'rinadi."""
+    at = f"{dt.datetime.now(A.TASHKENT):%d.%m %H:%M}"
+    s.set("chan_err", f"{at}: {error}" if error else "")
+    if not error:
+        s.set("chan_last", at)
+
+
+async def to_channel(bot: Bot, s: Store, text: str, png: bytes = b"", reply: int | None = None, force: bool = False) -> int:
+    """Tasdiqsiz xabar, faqat avtomatik rejimda. force: egasi hozir buyurdi, rejimga qaralmaydi.
+    Chiqqan post raqamini qaytaradi, chiqmasa 0. reply: qaysi postga javob. Chiqmasa, egasiga kuniga bir marta aytiladi."""
+    if not s.get("channel") or not (auto(s) or force):
         return 0
     link = {"reply_parameters": ReplyParameters(reply, allow_sending_without_reply=True)} if reply else {}
     try:
@@ -296,14 +320,142 @@ async def to_channel(bot: Bot, s: Store, text: str, png: bytes = b"", reply: int
             m = await bot.send_photo(s.get("channel"), png, caption=text, parse_mode=ParseMode.HTML)
         else:
             m = await bot.send_message(s.get("channel"), text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, **link)
+        mark(s)
         return m.message_id
     except TelegramError as e:
         A.log.warning("kanalga chiqmadi: %s", e)
+        mark(s, reason(e))
+        if force:
+            return 0
         today = str(dt.datetime.now(A.TASHKENT).date())
         if s.get("chan_fail") != today:
             s.set("chan_fail", today)
-            await A.tell(bot, s, "Kanalga chiqmadi. Bot kanalda administrator ekanini va \"Xabar joylash\" huquqi borligini tekshiring: /kanal")
+            await A.tell(bot, s, f"Kanalga chiqmadi: {reason(e)}. Tuzatish: /kanal")
         return 0
+
+
+# ---------- tahlilni kanalga chiqarish ----------
+def remember(update: Update, ctx: A.Ctx, t: str) -> None:
+    """Oxirgi ko'rilgan aksiya: "shuni kanalga qo'y" deyilganda kerak bo'ladi."""
+    if not A.guest():
+        A.store(ctx).set(f"last:{update.effective_chat.id}", f"a:{t}")
+
+
+def trend_of(h: pd.DataFrame | None) -> dict | None:
+    """Aksiyaning kunlik trendi va trend chiziqlari."""
+    d = taymfreym.coin(h) if h is not None and len(h) >= 60 else None
+    return d and d | {"h": h}
+
+
+def trend_text(d: dict | None) -> list[str]:
+    """Grafikda chizilgan chiziqlar so'z bilan."""
+    if not d:
+        return []
+    L = [f"📈 Kunlik trend: <b>{d['trend']}</b>"]
+    for ln in chart_lines(d):
+        now = ln["y"] + ln["k"] * (len(d["h"]) - 1 - ln["x"])
+        if ln["low"]:
+            L.append(f"📐 Tayanch chizig'i {usd(now)} da, {len(ln['hits'])} ta tubdan o'tgan")
+        elif now < d["p"]:
+            L.append(f"📐 Tushuvchi trend chizig'i yorib o'tilgan, hozir {usd(now)} da")
+        else:
+            L.append(f"📐 Qarshilik chizig'i {usd(now)} da, {len(ln['hits'])} ta cho'qqidan o'tgan")
+    return L
+
+
+def stock_chart(t: str, h: pd.DataFrame, plan: dict | None, d: dict | None) -> bytes:
+    return charts.entry(t, h, plan, chart_lines(d) if d else (), 150 if d else 110)
+
+
+def live_plan(x: dict) -> bool:
+    """Kirish rejasi hozir amaldami. Amalda bo'lmasa, darajalar kanalga chiqmaydi."""
+    return bool(x["plan"]) and signallar.place(x["p"], x["plan"], x["armed"], x["avoid"], x["conf"]) in (signallar.ZONE, signallar.CONF, signallar.NEAR, signallar.FAR)
+
+
+def analysis_post(x: dict, d: dict | None) -> str:
+    """Kanal uchun tahlil: faqat ommaviy raqamlar, o'zbekcha. Rasm ostiga sig'guncha sabablar qisqartiriladi."""
+    price, p = x["p"], x["plan"]
+    st = signallar.place(price, p, x["armed"], x["avoid"], x["conf"])
+    now = {signallar.ZONE: "🟢 Narx kirish zonasida, qaytish hajm bilan tasdiqlangan", signallar.CONF: "🔵 Narx kirish zonasida, qaytish hali tasdiqlanmagan: kutamiz",
+           signallar.AVOID: "🔴 Hozir kirish uchun mos emas"}.get(st) or (
+        f"🟡 Kutamiz: narx kirish zonasidan {price / p['entry'] - 1:.1%} yuqori" if st in (signallar.NEAR, signallar.FAR) else "⚪️ Hozir aniq kirish joyi yo'q")
+    L = [f"📊 <b>{x['t']}</b> · {esc(x['n'])}: tahlil", "", f"💵 Narx: <b>{usd(price)}</b>", now, *trend_text(d)]
+    real = live_plan(x)
+    # kunlik trend yuqorida alohida aytilgan: 200 kunlik o'rtacha haqidagi gap unga zid ko'rinmasin
+    fix = lambda r: r.split(": adolatli")[0].replace("Trend ko'tariluvchi:", "Uzoq muddatli trend yuqoriga:").replace("Trend tushuvchi:", "Uzoq muddatli trend pastga:")  # noqa: E731
+    good, bad = [fix(r) for r in x["pro"] if real or not r.startswith("Kirish ")], [fix(r) for r in x["con"]]
+    if real:
+        L += ["", f"🎯 Kirish zonasi: <b>{usd(p.get('low') or p['entry'])} - {usd(p['entry'])}</b>", f"🛑 Stop: {usd(p['stop'])} ({p['stop'] / p['entry'] - 1:+.1%})",
+              f"TP1: {usd(p['tp1'])} ({p['tp1'] / p['entry'] - 1:+.1%}) · TP2: {usd(p['tp2'])} ({p['tp2'] / p['entry'] - 1:+.1%})", f"⚖️ Foyda/risk: {scan.reward(p, price):.1f}"]
+    end = ["", f"☪️ AAOIFI saralashi: {report.HALAL[x['halal']]}", "Bu tahlil, signal emas.", news.FOOT]
+    for n in range(4, -1, -1):
+        pro, con = good[:n], bad[:n]
+        text = "\n".join(L + (["", "<b>Nima uchun</b>" if real else "<b>Yaxshi tomoni</b>", *(f"✅ {esc(r)}" for r in pro)] if pro else []) + (["", "<b>Ehtiyot bo'ling</b>", *(f"⚠️ {esc(r)}" for r in con)] if con else []) + end)
+        if news.plain_len(text) <= news.CAPTION:
+            break
+    return text
+
+
+async def share(bot: Bot, s: Store, bd: dict, chat: int | str, t: str, again: bool = False) -> None:
+    """Egasining buyrug'i bilan aksiya tahlilini kanalga chiqaradi. Qoida: faqat dastlab mos aksiyalar."""
+    async def answer(text: str, kb: object = None) -> None:
+        await bot.send_message(chat, tr(text), parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=kb)
+    if not s.get("channel"):
+        s.set(f"share:{chat}", f"{t} {time.time():.0f}")
+        await answer(f"{t} tahlilini chiqarish uchun avval kanalni ulaymiz. Ulanishi bilan o'zim chiqaraman.\n\n{A.CONNECT}", A.tugma.keyboard(pick=True))
+        return
+    busy = bd.setdefault("sharing", set())
+    if t in busy:           # tugma ikki marta bosildi
+        return
+    busy.add(t)
+    try:
+        if not again and time.time() - float(s.get(f"shared:{t}", "0")) < 6 * 3600:
+            await answer(f"{t} tahlili kanalga yaqinda chiqqan. Yana chiqaraymi?", Kb([[Btn(tr("📢 Yana chiqarish"), callback_data=f"m:kanalga:{t}:ha")]]))
+            return
+        await bot.send_chat_action(chat, ChatAction.TYPING)
+        a = await A.analyse(t)
+        x, h = signallar.build(a, dt.datetime.now(A.TASHKENT).date()), a.company.history
+        t = x["t"]
+        if not lawful(x):
+            await answer(f"❌ {t} kanalga chiqmadi. Kanal qoidasi: faqat AAOIFI bo'yicha dastlab mos aksiyalar. "
+                         + ("Fondning tarkibini bot tekshira olmaydi." if x["fund"] else f"{t} holati: {report.HALAL.get(x['halal'], "noma'lum")}"))
+            return
+        was, d = LANG.get(), trend_of(h)
+        LANG.set("uz")              # kanal doim o'zbekcha
+        try:
+            text = analysis_post(x, d)
+            png = await asyncio.to_thread(stock_chart, t, h, x["plan"] if live_plan(x) else None, d) if h is not None and len(h) >= 40 else b""
+        finally:
+            LANG.set(was)
+        msg = await to_channel(bot, s, text, png, force=True)
+        if not msg:
+            await answer(f"❌ {t} kanalga chiqmadi: {s.get('chan_err').partition(': ')[2]}. Tuzatish: /kanal")
+            return
+        s.set(f"shared:{t}", f"{time.time():.0f}")
+        see = [Btn(tr("👀 Postni ko'rish"), url=f"https://t.me/c/{s.get('channel')[4:]}/{msg}")] if len(s.get("channel")) > 6 else []
+        await answer(f"✅ {t} tahlili {esc(s.get('channel_name'))} kanaliga chiqdi.", Kb([[*see, Btn(tr("🗑 Kanaldan o'chirish"), callback_data=f"m:kanaldan:{msg}:{t}")]]))
+    finally:
+        busy.discard(t)
+
+
+async def resume(bot: Bot, s: Store, bd: dict, chat: int | str) -> None:
+    """Kanal ulangach, undan oldin buyurilgan tahlil chiqadi."""
+    t, _, at = s.get(f"share:{chat}").partition(" ")
+    s.set(f"share:{chat}", "")
+    if t and time.time() - float(at) < 3600:
+        await share(bot, s, bd, chat, t)
+
+
+async def unshare(update: Update, ctx: A.Ctx, x: str) -> None:
+    x, _, t = x.partition(":")
+    try:
+        await ctx.bot.delete_message(A.store(ctx).get("channel"), int(x))
+    except TelegramError as e:
+        A.log.warning("kanaldan o'chmadi: %s", e)
+        await A.say(update, "Post o'chmadi. Telegram botga faqat 48 soat ichidagi postni o'chirishga ruxsat beradi, uni kanalning o'zida o'chiring.")
+        return
+    A.store(ctx).set(f"shared:{t}", 0)
+    await A.say(update, "🗑 Post kanaldan o'chirildi.")
 
 
 def public(x: dict, price: float, conf: dict | None) -> list[str]:
@@ -375,7 +527,7 @@ async def channel_alert(bot: Bot, s: Store, hits: list[tuple[dict, float]], card
         h, png = (await asyncio.to_thread(data.histories, [t])).get(t), b""
         if h is not None and len(h) >= 40:
             LANG.set("uz")              # kanal rasmi doim o'zbekcha
-            png = await asyncio.to_thread(charts.entry, t, h, x["plan"] | {k: r[k] for k in ("entry", "stop", "tp1", "tp2")})
+            png = await asyncio.to_thread(stock_chart, t, h, x["plan"] | {k: r[k] for k in ("entry", "stop", "tp1", "tp2")}, trend_of(h))
         msg = await to_channel(bot, s, signal_post(num, x, r, price), png)
         if msg:
             at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -718,14 +870,18 @@ def coin_usd(x: float) -> str:
     return A.crypto_signal.num(x) + " $"
 
 
-def coin_chart(d: dict) -> bytes:
+def chart_lines(d: dict) -> list[dict]:
     p, a, lines = d["p"], d["atr"], []
     for key, low in (("low", True), ("high", False), ("broke", False)):
         ln = d[key]
         # faqat gapga aloqador chiziqlar: narxga yaqin tayanch, tushuvchi qarshilik, yaqinda yorilgan chiziq
         if ln and (low and p - ln["now"] <= 8 * a or not low and ln["k"] < 0 and ln["now"] - p <= 12 * a) and not (key == "broke" and d["high"] and d["high"]["k"] < 0):
             lines.append({"x": ln["x"] + d["start"], "y": ln["y"], "k": ln["k"], "hits": [i + d["start"] for i in ln["hits"]], "low": low})
-    return charts.entry(d["t"], d["h"], d["plan"], lines, 150, A.crypto_signal.num)
+    return lines
+
+
+def coin_chart(d: dict) -> bytes:
+    return charts.entry(d["t"], d["h"], d["plan"], chart_lines(d), 150, A.crypto_signal.num)
 
 
 def coin_base(d: dict) -> list[str]:
