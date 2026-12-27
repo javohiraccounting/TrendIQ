@@ -31,12 +31,12 @@ def is_owner(update: Update, ctx: A.Ctx) -> bool:
 # ---------- 1. zaxira nusxa ----------
 # Nusxaga faqat shu sozlamalar tushadi. Yangi sozlama qo'shilsa, KEEP yoki SKIP ga yozing (test tekshiradi)
 KEEP = ("capital", "risk", "least", "daily", "news", "news_time", "review", "auto", "chan_signals", "chan_tip", "chan_poll", "channel", "channel_name", "channel_user", "chan_off",
-        "tip_n", "lesson", "members", "open", "app_host", "crypto_capital", "seeded", "qayta19", "poll_n", "quiz_n", "poll_kind", "polls", "backup", "fav", "fav_note", "insta", "div_note")
+        "tip_n", "lesson", "members", "open", "app_host", "crypto_capital", "seeded", "qayta19", "poll_n", "quiz_n", "poll_kind", "polls", "backup", "fav", "fav_note", "insta", "div_note", "al_sig", "al_news", "al_earn", "al_sec", "guest_push", "panel", "avto25")
 KEEP_LIKE = ("royxat", "lang:", "quiz:", "demo:", "reja:")
 # Maxfiy (taklif kodi, IBKR hisob raqami), vaqtinchalik yoki qayta tiklansa xabar va postlarni takrorlab yuboradigan belgilar
 SKIP = ("owner", "invite", "invite_wrong", "ibkr_accounts", "ibkr_error", "ibkr_told", "ibkr_try", "asks", "bot_name", "cards_v", "chan_count", "chan_daily", "chan_err", "chan_fail",
         "chan_last", "chan_week", "fed_seen", "news_day", "no_data", "post_day", "post_fail", "post_note", "post_try", "scanned", "tip_day", "tip_try", "told_data", "web_rows",
-        "week_plan", "yahoo_told", "backup_day", "backup_try", "soha_day", "soha_told", "visits_from", "poll_live", "poll_day", "poll_try", "fav_day", "insta_last", "ref_salt", "reja_day", "xato_day", "xato_told", "div_day", "div_told")
+        "week_plan", "yahoo_told", "backup_day", "backup_try", "soha_day", "soha_told", "visits_from", "poll_live", "poll_day", "poll_try", "fav_day", "insta_last", "ref_salt", "reja_day", "xato_day", "xato_told", "div_day", "div_told", "sig_day", "darak_soni")
 SKIP_LIKE = ("ask:", "coin_told:", "draft:", "ibkr_day:", "ibkr_other:", "last:", "menu", "about:", "insta:", "name:", "share:", "shared:", "ai", "fault:")
 REPLACE, UNITE = ("lists", "positions", "journal", "alerts", "demo"), ("trades", "posted")
 
@@ -528,7 +528,7 @@ async def sorov(update: Update, ctx: A.Ctx) -> None:
         return
     s = A.store(ctx)
     if not s.get("channel"):
-        await A.ask_channel(update, "📢 <b>Kanal ulanmagan</b>")
+        await A.ask_channel(update, A.store(ctx), "📢 <b>Kanal ulanmagan</b>")
         return
     past = json.loads(s.get("polls") or "[]")[-3:]
     await A.say(update, poll_preview(s, next_kind(s)) + "\n\n" + ("Har yakshanba 17:00 da navbat bilan so'rovnoma yoki viktorina chiqadi. 6 kundan keyin yopiladi, natijasi sizga keladi." if polls_on(s) else
@@ -551,7 +551,7 @@ async def poll_order(update: Update, ctx: A.Ctx, x: str) -> None:
     s = A.store(ctx)
     kind, _, n = x.partition(":")
     if not s.get("channel"):
-        await A.ask_channel(update, "📢 <b>Kanal ulanmagan</b>")
+        await A.ask_channel(update, A.store(ctx), "📢 <b>Kanal ulanmagan</b>")
         return
     if kind not in (POLL, QUIZ) or n and n != s.get(f"{kind}_n", "0") or ctx.bot_data.get("polling"):
         await A.say(update, "Bu savol allaqachon chiqqan. Navbatdagisi: /sorov")

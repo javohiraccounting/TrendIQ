@@ -33,8 +33,12 @@ CREATE TABLE IF NOT EXISTS posted(id INTEGER PRIMARY KEY AUTOINCREMENT, chan TEX
 CREATE TABLE IF NOT EXISTS dividends(ticker TEXT PRIMARY KEY, day TEXT NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS takliflar(uid TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS kelganlar(who TEXT PRIMARY KEY, code TEXT NOT NULL, at TEXT NOT NULL, live INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS voqea(id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, at TEXT NOT NULL, kind TEXT NOT NULL, ticker TEXT NOT NULL DEFAULT '',
+  uz TEXT NOT NULL, ru TEXT NOT NULL, en TEXT NOT NULL, url TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS aytilgan(key TEXT PRIMARY KEY, day TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS halal(ticker TEXT PRIMARY KEY, status TEXT NOT NULL, day TEXT NOT NULL);
 """
+# voqea: muhim yangilik, hisobot va qarorlar, ilovadagi qo'ng'iroqchada ko'rinadi; aytilgan: qaysi xabar yuborilgani, takrorlanmasin
 # halal: egasiga oxirgi aytilgan holat va kuni
 # posted: kanalga chiqqan signallar. at va seen: UTC vaqt, narx shu paytgacha tekshirilgan; state: '' ochiq, tp, stop, vaqt; week: hisobotga kirgan kuni
 # takliflar: kimning havolasi; kelganlar: shu havoladan birinchi marta kelganlar, who akkaunt raqamining xeshi, live: botdan foydalana boshlagan
@@ -177,7 +181,7 @@ class Guest(Store):
     """Mehmonning o'z bazasi, alohida faylda. Umumiy bazadan faqat ommaviy qismi (kartalar, hisobotlar, 1-ro'yxat) o'qiladi, unga yozib bo'lmaydi.
     Egasining pozitsiya, jurnal, savdo va sozlamalariga so'rov SQLite darajasida rad etiladi."""
     scope = "SELECT ticker FROM shared.lists WHERE list=1"
-    PUBLIC = ("cards", "companies", "lists", "dividends")
+    PUBLIC = ("cards", "companies", "lists", "dividends", "voqea")
     KEYS = ("web_rows", "app_host")          # umumiy sozlamalardan ko'rinadiganlari
     LIMITS = {"alerts": 10, "positions": 30, "lists": 60}
 
@@ -186,7 +190,7 @@ class Guest(Store):
         self.path, self.main = path, main
         self.db = sqlite3.connect(path, check_same_thread=False, uri=True)
         self.db.row_factory = sqlite3.Row
-        own = [x for x in SCHEMA.split(";") if x.strip() and not re.search(r"EXISTS (cards|companies|dividends|takliflar|kelganlar)\(", x)]
+        own = [x for x in SCHEMA.split(";") if x.strip() and not re.search(r"EXISTS (cards|companies|dividends|voqea|aytilgan|takliflar|kelganlar)\(", x)]
         self.db.executescript(";".join(own))
         for table, col, kind in ADDED:
             if col not in [r["name"] for r in self.run(f"PRAGMA table_info({table})")]:

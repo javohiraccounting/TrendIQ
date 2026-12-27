@@ -8,7 +8,7 @@ import re
 import time
 from html import escape as esc
 
-from telegram import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, KeyboardButton, ReplyKeyboardMarkup, Update
+from telegram import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, Update
 from telegram.error import BadRequest
 
 from . import ai, app as A, data, news, qoshimcha as Q, scan
@@ -28,8 +28,10 @@ DEMO = "CREATE TABLE IF NOT EXISTS demo(id INTEGER PRIMARY KEY AUTOINCREMENT, ui
 WAIT = 900              # so'ralgan javobni kutish vaqti, soniya
 
 
-def keyboard(lang: str | None = None, pick: bool = False) -> ReplyKeyboardMarkup:
-    """pick: tepasida kanal tanlash tugmasi, kanal ulangach yo'qoladi."""
+def keyboard(lang: str | None = None, pick: bool = False, s: Store | None = None) -> ReplyKeyboardMarkup | ReplyKeyboardRemove:
+    """pick: tepasida kanal tanlash tugmasi, kanal ulangach yo'qoladi. s berilsa va ilova ishlab turgan bo'lsa, panel chiqmaydi: hamma bo'lim ilovada."""
+    if s is not None and A.kunlik.panel_off(s):
+        return ReplyKeyboardMarkup([[KeyboardButton(tr(PICK, lang), request_chat=A.pick_channel())]], resize_keyboard=True, one_time_keyboard=True) if pick else ReplyKeyboardRemove()
     rows = [*MENU, [REPORT]] if A.guest() else [[CRYPTO if b == APP else b for b in row] for row in MENU]
     top = [[KeyboardButton(tr(PICK, lang), request_chat=A.pick_channel())]] if pick else []
     return ReplyKeyboardMarkup(top + [[KeyboardButton(tr(b, lang)) for b in row] for row in rows], resize_keyboard=True, is_persistent=True)
@@ -52,6 +54,7 @@ async def on_text(update: Update, ctx: A.Ctx, text: str) -> bool:
         await A.say(update, "Bu bo'lim faqat bot egasiga ochiq.")
         return True
     if b:
+        await A.kunlik.unpanel(ctx.bot, A.store(ctx), str(update.effective_user.id))       # eski panel hali telefonda turgan bo'lsa
         ctx.args = []
         await ACTIONS[b](update, ctx)
         return True

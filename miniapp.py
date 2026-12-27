@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 from telegram import Bot
 
-from . import ai, app as A, data, news, report, scan, sevimli, webdata
+from . import ai, app as A, bolim, data, news, report, scan, sevimli, webdata
 from .lessons import LESSONS
 from .storage import Store, position_size
 from .til import LANG, LANGS, tr
@@ -150,7 +150,7 @@ async def state(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
             "capital": float(s.get("capital", "0")), "risk": float(s.get("risk", "1")), "lesson": [tr(x) for x in LESSONS[i]],
             "lessons": [[tr(x) for x in l] for l in LESSONS], "favs": [quote_row(t, names.get(t, ""), hist.get(t)) for t in favs], "alerts": sevimli.alerts(s), "remind": sevimli.reminded(s),
             "reports": [r | {"held": r["t"] in held} for r in sevimli.reports(s, own, day, day + dt.timedelta(days=sevimli.AHEAD))],
-            "spread": [[tr(k), sum(v.values()), list(v)] for k, v in spread.items()], "results": bool(A.xizmat.results(bd["store"]))}
+            "spread": [[tr(k), sum(v.values()), list(v)] for k, v in spread.items()], "results": bool(A.xizmat.results(bd["store"])), "guest": bool(A.guest()), "crypto": bool(A.crypto_signal) and not A.guest()}
 
 
 def quote_row(t: str, name: str, h: object) -> dict:
@@ -244,7 +244,7 @@ async def ask(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     text = str(q["q"]).strip()[:2000]
     if not text:
         raise ValueError
-    return {"a": await ai.ask(text)}
+    return {"a": await ai.ask(text + A.qoshimcha.context(A.view(bd), text))}
 
 
 TOPIC = re.compile(r"\bfed\b|federal reserve|powell|interest rate|rate (?:cut|hike)|inflation|\bcpi\b|\bpce\b|jobs report|payroll|unemployment|\bgdp\b|tariff|treasury|recession|econom", re.I)
@@ -284,7 +284,7 @@ async def lang(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     return {}
 
 
-API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)} | sevimli.API
+API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)} | sevimli.API | bolim.API
 
 
 async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple[int, dict]:
@@ -296,8 +296,11 @@ async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple
     LANG.set(A.lang_of(A.view(bd), uid))
     if refused:
         return (429 if refused == A.SLOW else 403), {"error": tr(refused)}
+    bolim.ME.set(json.loads(dict(parse_qsl(init))["user"]))
     if A.guest():
         A.qulaylik.visit(s, uid, "ilova", once=True)
+        if name not in ("state", "rows", "feed", "signals", "events"):       # ilovani ochishning o'zi emas, biror ish qilgani hisoblanadi
+            await A.imkon.alive(bot, bd, uid)
     if name not in API:
         return 404, {"error": "404"}
     try:

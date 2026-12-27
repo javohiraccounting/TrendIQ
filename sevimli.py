@@ -100,8 +100,10 @@ async def remind_job(ctx: A.Ctx) -> None:
         rows = reports(b, own(b), day, day) if reminded(b) else []
         return ("📅 <b>Ertaga hisobot chiqaradi</b>\n\n" + "\n".join(f"<b>{r['t']}</b> {A.esc(r['n'])}" for r in rows)
                 + "\n\nHisobot kuni narx keskin o'zgarishi mumkin. Sana Yahoo taqvimidan, o'zgarishi mumkin.") if rows else ""
-    if x := text(s):
-        await A.tell(ctx.bot, s, x)
+    x = text(s)
+    more = "\n".join(A.kunlik.tomorrow_lines(s, ctx.bot_data, own(s), now)).strip() if reminded(s) else ""
+    if x or more:
+        await A.tell(ctx.bot, s, "\n\n".join(p for p in (x, more if x else more and "📅 <b>Ertaga</b>\n\n" + more) if p))
     if s.get("open", "1") != "1":
         return
     for uid, g in A.xizmat.visitors(ctx.bot_data):

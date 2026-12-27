@@ -525,7 +525,7 @@ Kunlik cho'qqi va tublar pasayyapti: trend pastga | Дневные максим�
 Foyda/risk: | Прибыль/риск: | Reward/risk:
 🟢 <b>Narx kirish zonasida, tasdiq bor</b> | 🟢 <b>Цена в зоне входа, есть подтверждение</b> | 🟢 <b>The price is in the entry zone, confirmed</b>
 ⚠️ Yahoo hozir narx bermayapti, shuning uchun signallar hisoblanmadi. Har 10-15 daqiqada o'zim qayta urinaman. | ⚠️ Yahoo сейчас не отдаёт цены, поэтому сигналы не рассчитаны. Буду пробовать снова каждые 10-15 минут. | ⚠️ Yahoo is not returning prices now, so signals were not calculated. I will retry every 10-15 minutes.
-⏳ {} ta kompaniyaning hisoboti hali yuklanmagan, hozir yuklayapman. Signallari 10 tadan qo'shilib boradi, 📡 Signallar tugmasida ko'rasiz. | ⏳ Отчёты {} компаний ещё не загружены, загружаю сейчас. Сигналы добавляются по 10, смотрите кнопку 📡 Сигналы. | ⏳ Reports of {} companies are not loaded yet; loading now. Signals are added 10 at a time, see the 📡 Signals button.
+⏳ {} ta kompaniyaning hisoboti hali yuklanmagan, hozir yuklayapman. Signallari 10 tadan qo'shilib boradi, Signallar bo'limida ko'rasiz. | ⏳ Отчёты {} компаний ещё не загружены, загружаю сейчас. Сигналы добавляются по 10, смотрите кнопку 📡 Сигналы. | ⏳ Reports of {} companies are not loaded yet; loading now. Signals are added 10 at a time, see the 📡 Signals button.
 ✅ Yana {} ta kompaniyaning signali tayyor: /signal | ✅ Готовы сигналы ещё по {} компаниям: /signal | ✅ Signals for {} more companies are ready: /signal
 ⏳ Signallar tayyorlanyapti: narxlar {}/{}. Boshlanganiga {} daqiqa bo'ldi. Tayyor bo'lgach xabar beraman. | ⏳ Сигналы готовятся: цены {}/{}. Прошло {} мин. Сообщу, когда будет готово. | ⏳ Signals are being prepared: prices {}/{}. {} min so far. I will message you when ready.
 ⏳ Signallar tayyorlanyapti: narxlar keldi, hisoblanyapti. Boshlanganiga {} daqiqa bo'ldi. Tayyor bo'lgach xabar beraman. | ⏳ Сигналы готовятся: цены получены, идёт расчёт. Прошло {} мин. Сообщу, когда будет готово. | ⏳ Signals are being prepared: prices received, calculating. {} min so far. I will message you when ready.
@@ -1601,6 +1601,120 @@ Ex-kun {}: | Экс-дата {}: | Ex-date {}:
 · 💼 sizda bor | · 💼 есть у вас | · 💼 you hold it
 · ⭐ sevimli | · ⭐ избранное | · ⭐ favourite
 Ex-kundan oldin egasi bo'lganlar oladi. Summa oxirgi to'lovga qarab, soliqqacha. Hammasi: | Получат те, кто владеет акцией до экс-даты. Сумма по последней выплате, до налога. Всё: | Those who own it before the ex-date get it. Amount based on the last payment, before tax. All:
+📡 <b>Kunlik signallar, {}</b> | 📡 <b>Сигналы дня, {}</b> | 📡 <b>Daily signals, {}</b>
+🟢 KIRISH: <b>{}</b> ta · 🟡 KUTISH: <b>{}</b> ta | 🟢 ВХОД: <b>{}</b> · 🟡 ЖДАТЬ: <b>{}</b> | 🟢 ENTER: <b>{}</b> · 🟡 WAIT: <b>{}</b>
+KIRISH: narx kirish zonasida va qaytish tasdiqlangan. Birja ochilganda narx hali zonada bo'lsagina kiring. | ВХОД: цена в зоне входа, разворот подтверждён. Входите, только если после открытия биржи цена всё ещё в зоне. | ENTER: price is in the entry zone and the turn is confirmed. Enter only if it is still in the zone once the market opens.
+Hozir KIRISH signali yo'q. Shart to'lsa, birja vaqtida darhol xabar beraman. | Сейчас сигнала ВХОД нет. Как только условия выполнятся в часы торгов, сразу сообщу. | No ENTER signal right now. I'll message you as soon as one appears in market hours.
+Bugun kamida {}/7 yashil va rejasi tayyor aksiya topilmadi. Kutish ham qaror. | Сегодня нет акций минимум с {}/7 зелёными и готовым планом. Ждать тоже решение. | No stock today has at least {}/7 green and a plan ready. Waiting is a decision too.
+<b>KIRISH</b> | <b>ВХОД</b> | <b>ENTER</b>
+<b>KUTISH</b> | <b>ЖДАТЬ</b> | <b>WAIT</b>
+🟢 KIRISH | 🟢 ВХОД | 🟢 ENTER
+🟡 KUTISH | 🟡 ЖДАТЬ | 🟡 WAIT
+· KIRISH | · ВХОД | · ENTER
+· KUTISH | · ЖДАТЬ | · WAIT
+<b>Kirish tasdiqlandi</b> | <b>Вход подтверждён</b> | <b>Entry confirmed</b>
+· Stop: {} | · Стоп: {} | · Stop: {}
+⏳ Narx zonada, tasdiq kutilmoqda | ⏳ Цена в зоне, ждём подтверждения | ⏳ In the zone, waiting for confirmation
+⏳ Narx {} gacha tushishini kutamiz, hozir undan {} yuqori | ⏳ Ждём снижения цены до {}, сейчас она выше на {} | ⏳ Waiting for price to fall to {}, now it is {} above
+Foyda/risk: {} · {}/7 yashil | Прибыль/риск: {} · {}/7 зелёных | Reward/risk: {} · {}/7 green
+📈 {}: grafikni ko'rish | 📈 {}: смотреть график | 📈 {}: view chart
+📡 Hamma signallar | 📡 Все сигналы | 📡 All signals
+Pastki tugmalar olib tashlandi: hamma bo'lim endi ilovada. Yozish joyi yonidagi "Ilova" tugmasini bosing. Ilova ochilmasa, /panel tugmalarni qaytaradi. | Нижние кнопки убраны: все разделы теперь в приложении. Нажмите кнопку «Приложение» рядом с полем ввода. Если оно не открывается, /panel вернёт кнопки. | The bottom buttons are gone: every section is now in the app. Tap the App button next to the message box. If the app does not open, /panel brings the buttons back.
+📊 <b>Hisobot chiqdi</b> | 📊 <b>Вышел отчёт</b> | 📊 <b>Earnings are out</b>
+· ⭐ sizniki | · ⭐ ваша | · ⭐ yours
+, kutilgan {}: | , прогноз {}: | , expected {}:
+kutilganidan yaxshi | лучше прогноза | better than expected
+kutilganidan yomon | хуже прогноза | worse than expected
+kutilganidek | как ожидалось | as expected
+Narx hisobotdan keyin keskin o'zgarishi mumkin: foydadan tashqari prognozga ham qarang. Manba: Yahoo Finance. | После отчёта цена может резко измениться: смотрите не только на прибыль, но и на прогноз. Источник: Yahoo Finance. | Price can move sharply after earnings: look at the outlook too, not only profit. Source: Yahoo Finance.
+Yana: {} | Ещё: {} | Also: {}
+<b>Kuzatuvdagi yirik kompaniyalar hisoboti</b> | <b>Отчёты крупных компаний из списка</b> | <b>Large watchlist companies reporting</b>
+<b>Qaror va iqtisodiy ma'lumotlar (Toshkent vaqti)</b> | <b>Решения и экономические данные (время Ташкента)</b> | <b>Decisions and economic data (Tashkent time)</b>
+📅 <b>Ertaga</b> | 📅 <b>Завтра</b> | 📅 <b>Tomorrow</b>
+🏛 <b>SEC'ga yangi hujjat topshirildi</b> | 🏛 <b>Новый документ в SEC</b> | 🏛 <b>New SEC filing</b>
+Hujjatni o'qish | Читать документ | Read the filing
+muhim voqea haqida xabar | сообщение о важном событии | report of a material event
+xorijiy kompaniyaning joriy xabari | текущее сообщение иностранной компании | current report of a foreign company
+choraklik hisobot kechikyapti | квартальный отчёт задерживается | quarterly report is late
+yillik hisobot kechikyapti | годовой отчёт задерживается | annual report is late
+xorijiy kompaniyaning yillik hisoboti | годовой отчёт иностранной компании | annual report of a foreign company
+choraklik hisobot | квартальный отчёт | quarterly report
+yillik hisobot | годовой отчёт | annual report
+yirik ulush sotib olindi (5% dan ko'p) | куплен крупный пакет (более 5%) | a large stake was bought (over 5%)
+muhim shartnoma tuzildi | заключён важный договор | a material agreement was signed
+muhim shartnoma bekor qilindi | важный договор расторгнут | a material agreement was terminated
+bankrotlik | банкротство | bankruptcy
+bitim yakunlandi (aktiv yoki kompaniya sotib olindi yoki sotildi) | сделка закрыта (куплен или продан актив либо компания) | a deal closed (an asset or company was bought or sold)
+moliyaviy natijalar e'lon qilindi | опубликованы финансовые результаты | financial results were released
+yangi yirik qarz majburiyati | новое крупное долговое обязательство | a large new debt obligation
+xarajat yoki xodimlar qisqartirilyapti | сокращение расходов или персонала | cost or staff cuts
+aktiv qiymati pasaytirildi | списана стоимость актива | an asset was written down
+birja talabiga mos kelmaslik haqida ogohlantirish | предупреждение о несоответствии требованиям биржи | a notice of not meeting exchange rules
+yangi aksiyalar sotildi | проданы новые акции | new shares were sold
+auditor almashdi | сменился аудитор | the auditor changed
+oldingi hisobotlarga ishonib bo'lmaydi | прежней отчётности нельзя доверять | earlier reports can no longer be relied on
+nazorat boshqa egaga o'tdi | контроль перешёл к другому владельцу | control passed to another owner
+rahbariyatda o'zgarish | изменения в руководстве | a change in leadership
+aksiyadorlar ovoz berish natijasi | итоги голосования акционеров | shareholder vote results
+investorlar uchun ma'lumot | информация для инвесторов | information for investors
+boshqa muhim voqea | другое важное событие | another material event
+🏛 <b>Rasmiy qaror</b> | 🏛 <b>Официальное решение</b> | 🏛 <b>Official decision</b>
+🚨 <b>Muhim yangilik</b> | 🚨 <b>Важная новость</b> | 🚨 <b>Important news</b>
+Oq uy | Белый дом | White House
+📱 Ilovada ko'rish | 📱 Открыть в приложении | 📱 View in the app
+✅ <b>Bot yangilandi (25-versiya)</b> | ✅ <b>Бот обновлён (версия 25)</b> | ✅ <b>Bot updated (version 25)</b>
+• Pastki tugmalar olib tashlandi, hamma bo'lim endi ilovada | • Нижние кнопки убраны, все разделы теперь в приложении | • The bottom buttons are gone, every section is now in the app
+• Har birja kuni 18:00 dan keyin kunlik signallar: KIRISH va KUTISH, grafigi bilan | • Каждый торговый день после 18:00 сигналы дня: ВХОД и ЖДАТЬ, с графиком | • Every trading day after 18:00, daily signals: ENTER and WAIT, with charts
+• Muhim yangilik, kompaniya hisoboti, SEC, Fed va boshqa qarorlar haqida o'zim xabar beraman | • Сам сообщаю о важных новостях, отчётах компаний, решениях SEC, ФРС и других | • I message you about important news, earnings, SEC, Fed and other decisions
+Qaysi xabar kelishini ilovadagi Sozlama bo'limida tanlaysiz. Ilova ochilmasa, /panel tugmalarni qaytaradi. | Какие сообщения получать, выберите в приложении, раздел «Настройки». Если приложение не открывается, /panel вернёт кнопки. | Choose which messages you get in the app under Settings. If the app does not open, /panel brings the buttons back.
+📢 Kanal avtomatik rejimga o'tkazildi: post va signallar tasdiqsiz chiqadi, faqat dastlab mos aksiyalar. Tasdiqli rejimga qaytish: /kanal tasdiq | 📢 Канал переведён в автоматический режим: посты и сигналы выходят без подтверждения, только акции, прошедшие предварительный отбор. Вернуть подтверждение: /kanal tasdiq | 📢 The channel is now automatic: posts and signals go out without approval, only stocks that pass the first screen. Back to approval: /kanal tasdiq
+Boshlash uchun ilovani oching: | Чтобы начать, откройте приложение: | Open the app to begin:
+Signallar, tahlil, portfel, demo savdo, darslar va AI bitta oynada: | Сигналы, анализ, портфель, демо-торговля, уроки и ИИ в одном окне: | Signals, analysis, portfolio, demo trading, lessons and AI in one place:
+Xato topsangiz, /xato yozing. | Если найдёте ошибку, напишите /xato. | If you find a problem, send /xato.
+Ilova manzili hali yo'q, shuning uchun tugmalar joyida turadi. Ulash: /ilova | Адреса приложения пока нет, поэтому кнопки остаются. Подключить: /ilova | There is no app address yet, so the buttons stay. Set it up: /ilova
+Pastki tugmalar qaytarildi. Olib tashlash: yana /panel | Нижние кнопки возвращены. Убрать: снова /panel | The bottom buttons are back. Remove them: /panel again
+Pastki tugmalar olib tashlandi, hammasi ilovada. Qaytarish: /panel | Нижние кнопки убраны, всё в приложении. Вернуть: /panel | The bottom buttons are gone, everything is in the app. Bring them back: /panel
+Pastki tugmalarni qaytarish yoki olib tashlash | Вернуть или убрать нижние кнопки | Show or hide the bottom buttons
+/ilova: hamma bo'lim bitta oynada · /panel: pastki tugmalarni qaytarish | /ilova: все разделы в одном окне · /panel: вернуть нижние кнопки | /ilova: every section in one window · /panel: bring the bottom buttons back
+Signallar, muhim yangilik, kompaniya hisoboti, SEC va Fed qarorlari haqida o'zim xabar beraman. | О сигналах, важных новостях, отчётах компаний, решениях SEC и ФРС сообщаю сам. | I message you about signals, important news, earnings, SEC and Fed decisions.
+📩 Davomi bot bilan chatda: u yerga xabar yuborildi. | 📩 Продолжение в чате с ботом: сообщение отправлено туда. | 📩 Continued in the chat with the bot: a message was sent there.
+🔄 Tekshirish boshlandi, odatda 1-3 daqiqa ketadi. Natijasi Signallar bo'limida va chatda chiqadi. | 🔄 Проверка началась, обычно 1-3 минуты. Результат появится в разделе «Сигналы» и в чате. | 🔄 The scan has started and usually takes 1-3 minutes. The result appears under Signals and in the chat.
+Bunday buyruq yo'q. Hammasi: /yordam | Такой команды нет. Все команды: /yordam | There is no such command. See them all: /yordam
+Buyruq to'liq emas. Misollar: /yordam | Команда неполная. Примеры: /yordam | The command is incomplete. Examples: /yordam
+Xabarlar | Уведомления | Messages
+Signallar: KIRISH va KUTISH | Сигналы: ВХОД и ЖДАТЬ | Signals: ENTER and WAIT
+Birja kunlari 18:00 dan keyin, narx zonaga tushganda darhol | В торговые дни после 18:00, а при входе цены в зону сразу | On trading days after 18:00, and at once when price reaches the zone
+Muhim yangiliklar | Важные новости | Important news
+Bozorga katta ta'sir qiladiganlari, kuniga ko'pi bilan 8 ta | Сильно влияющие на рынок, не более 8 в день | Those that move the market, at most 8 a day
+Kompaniya hisobotlari | Отчёты компаний | Company earnings
+Natijasi chiqqanda: EPS kutilganidan yaxshimi yoki yomon | Когда вышел результат: EPS лучше или хуже прогноза | When results are out: EPS better or worse than expected
+SEC, Fed va boshqa qarorlar | Решения SEC, ФРС и других | SEC, Fed and other decisions
+Fed, SEC, Oq uy qarorlari va aksiyalaringizning SEC hujjatlari | Решения ФРС, SEC, Белого дома и документы SEC по вашим акциям | Fed, SEC and White House decisions, and SEC filings of your stocks
+Hisobotdan bir kun oldin eslatish | Напоминать за день до отчёта | Remind me a day before earnings
+Sevimli va portfeldagi aksiyalar, 17:00 da | Избранное и портфель, в 17:00 | Favorites and portfolio, at 17:00
+Dividend eslatmasi | Напоминание о дивидендах | Dividend reminder
+Ex-kundan 1-3 kun oldin | За 1-3 дня до экс-даты | 1-3 days before the ex-date
+Kunlik skaner | Ежедневный сканер | Daily scan
+Birja kunlari 18:00 da o'zi ishlaydi | Работает сам в торговые дни в 18:00 | Runs by itself on trading days at 18:00
+Ertalabki xabarnoma | Утренняя сводка | Morning brief
+Bozor, asosiy yangiliklar va bugungi taqvim | Рынок, главные новости и календарь на сегодня | Market, top news and today's calendar
+Haftalik va oylik xulosa | Итоги недели и месяца | Weekly and monthly review
+Portfel va bitimlar natijasi | Результаты портфеля и сделок | Portfolio and trade results
+Kanalga o'zi chiqsin | Публиковать в канал автоматически | Post to the channel automatically
+O'chirilsa, har postni siz tasdiqlaysiz | Если выключить, каждый пост подтверждаете вы | When off, you approve every post
+Signallar kanalga chiqsin | Публиковать сигналы в канал | Post signals to the channel
+Faqat dastlab mos aksiyalar | Только прошедшие предварительный отбор | Only stocks that pass the first screen
+Kunlik bilim posti | Ежедневный обучающий пост | Daily learning post
+Har kuni 13:00 da | Каждый день в 13:00 | Every day at 13:00
+So'rovnoma va viktorina | Опрос и викторина | Poll and quiz
+Har yakshanba 17:00 da | Каждое воскресенье в 17:00 | Every Sunday at 17:00
+Har kanal postidan keyin chatga keladi | Приходит в чат после каждого поста в канале | Comes to the chat after every channel post
+Bot hammaga ochiq | Бот открыт для всех | The bot is open to everyone
+Mehmon faqat o'z ma'lumotini ko'radi | Гость видит только свои данные | A guest sees only their own data
+Mehmonlarga ham xabar yuborilsin | Отправлять уведомления и гостям | Send messages to guests too
+Signal, yangilik va hisobotlar, har biri o'zi o'chira oladi | Сигналы, новости и отчёты, каждый может отключить сам | Signals, news and earnings, each guest can switch them off
+Haftalik zaxira nusxa | Еженедельная копия | Weekly backup
+Yakshanba 10:00 da chatga fayl bo'lib keladi | По воскресеньям в 10:00 приходит файлом в чат | Comes to the chat as a file on Sundays at 10:00
 """
 HOLE = re.compile(r"\{(\d?)\}")
 

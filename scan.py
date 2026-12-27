@@ -186,13 +186,15 @@ def digest(found: list[tuple[gates.Analysis, str | None]], failed: list[str], da
         L += ["", "<b>Yana kuchli va yaqin:</b> " + ", ".join(a.company.ticker for a, _ in strong[TOP:])]
     if weak:
         L += ["", f"<b>Yaqin, lekin {least} tadan kam yashil:</b> " + ", ".join(weak)]
-    worse = [a.company.ticker for a, old in found if entry_state(a) == "avoid" and old not in (None, "avoid")]
-    if worse:
-        L += ["", "⚠️ Bugun chetlanganlarga o'tdi: " + ", ".join(worse)]
-    if failed:
-        L += ["", "Ma'lumot yo'q yoki savdosi to'xtagan: " + ", ".join(failed)]
+    L += tail(found, failed)
     L += ["", "Narx kirish darajasiga tushsa, birja vaqtida alohida xabar beraman. Hamma kompaniya bo'yicha kirish, TP1 va sababi: /signal"]
     return "\n".join(L)
+
+
+def tail(found: list[tuple[gates.Analysis, str | None]], failed: list[str]) -> list[str]:
+    """Kunlik xabar oxiri: chetlanganlar va ma'lumoti kelmaganlar."""
+    worse = [a.company.ticker for a, old in found if entry_state(a) == "avoid" and old not in (None, "avoid")]
+    return (["", "⚠️ Bugun chetlanganlarga o'tdi: " + ", ".join(worse)] if worse else []) + (["", "Ma'lumot yo'q yoki savdosi to'xtagan: " + ", ".join(failed)] if failed else [])
 
 
 def due(rows: list, seen: dict[str, tuple[float, float]], now: float) -> list[str]:
@@ -213,9 +215,9 @@ def alert(hits: list[tuple[dict, float]], why: dict[str, list[str]] | None = Non
     """Bir vaqtda tushgan signallar bitta xabarda, kuchlisi oldinda. conf: taymfreym.confirm natijalari."""
     hits.sort(key=lambda x: (-x[0]["green"], -reward(*x)))
     yes = any((conf or {}).get(r["ticker"], {}).get("ok") for r, _ in hits)
-    L = [("🟢" if yes else "🔵") + " <b>Narx kirish zonasiga tushdi</b>"]
+    L = [("🟢 <b>KIRISH</b>" if yes else "🟡 <b>KUTISH</b>") + " · <b>Narx kirish zonasiga tushdi</b>"]
     for r, p in hits[:TOP]:
-        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}", levels(r, p), *([sign(conf[r["ticker"]])] if conf and r["ticker"] in conf else []), esc(r["note"])] + [f"✅ {esc(x)}" for x in (why or {}).get(r["ticker"], [])[:3]]
+        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}" + ("" if not conf or r["ticker"] not in conf or len(hits) < 2 else " · KIRISH" if conf[r["ticker"]]["ok"] else " · KUTISH"), levels(r, p), *([sign(conf[r["ticker"]])] if conf and r["ticker"] in conf else []), esc(r["note"])] + [f"✅ {esc(x)}" for x in (why or {}).get(r["ticker"], [])[:3]]
     if hits[TOP:]:
         L += ["", "<b>Yana:</b>"] + [f"{r['ticker']} kirish {usd(r['entry'])}, stop {usd(r['stop'])}, TP1 {usd(r['tp1'])}" for r, _ in hits[TOP:]]
     r = hits[0][0]

@@ -24,6 +24,9 @@ PASS = 4                        # testdan o'tish: 5 tadan kamida 4 ta
 
 
 # ---------- havolalar ----------
+CHART = "g_"            # havoladagi belgi: ?start=g_TEVA aksiyaning grafigi va signalini ochadi
+
+
 def bot_link(s: Store, what: str) -> str:
     """Botning bo'limiga havola. Bot begonalarga yopiq bo'lsa, bo'sh."""
     return f"https://t.me/{s.get('bot_name')}?start={what}" if s.get("bot_name") and s.get("open", "1") == "1" else ""
@@ -89,7 +92,7 @@ async def tip_order(update: Update, ctx: A.Ctx) -> None:
     """Egasi "kanalga bilim tashla" dedi."""
     s = A.store(ctx)
     if not s.get("channel"):
-        await A.ask_channel(update, "📢 <b>Kanal ulanmagan</b>")
+        await A.ask_channel(update, A.store(ctx), "📢 <b>Kanal ulanmagan</b>")
     elif await tip_now(ctx.bot, s, force=True):
         await A.say(update, "✅ Kunlik bilim posti kanalga chiqdi.")
     else:

@@ -267,11 +267,12 @@ async def late_confirm(ctx: A.Ctx, watched: set[str]) -> None:
     done = {t: c for t, c in (await confirmed(sorted(rows))).items() if c["ok"] and scan.in_zone(c["price"], rows[t]["entry"], rows[t]["stop"])}
     if not done:
         return
-    L = ["✅ <b>Kirish tasdiqlandi</b>"]
+    L = ["🟢 <b>KIRISH</b> · <b>Kirish tasdiqlandi</b>"]
     for t, c in done.items():
         L += ["", f"<b>{t}</b> hozir {usd(c['price'])}", scan.levels(rows[t], c["price"]), scan.sign(c)]
         s.run("UPDATE signals SET told=1 WHERE ticker=?", t)
-    await A.tell(ctx.bot, s, "\n".join(L + ["", "Bugungi sham yopilguncha o'zgarishi mumkin. Sababi: /signal " + next(iter(done))]))
+    hits = [(dict(rows[t]), c["price"]) for t, c in done.items()]
+    await A.kunlik.entry_note(ctx.bot, bd, "\n".join(L + ["", "Bugungi sham yopilguncha o'zgarishi mumkin. Sababi: /signal " + next(iter(done))]), hits, done)
     await channel_alert(ctx.bot, s, [(rows[t], c["price"]) for t, c in done.items()], {t: signallar.load(s, t) for t in done}, done)
 
 
@@ -406,7 +407,7 @@ async def share(bot: Bot, s: Store, bd: dict, chat: int | str, t: str, again: bo
         await bot.send_message(chat, tr(text), parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=kb)
     if not s.get("channel"):
         s.set(f"share:{chat}", f"{t} {time.time():.0f}")
-        await answer(f"{t} tahlilini chiqarish uchun avval kanalni ulaymiz. Ulanishi bilan o'zim chiqaraman.\n\n{A.CONNECT}", A.tugma.keyboard(pick=True))
+        await answer(f"{t} tahlilini chiqarish uchun avval kanalni ulaymiz. Ulanishi bilan o'zim chiqaraman.\n\n{A.CONNECT}", A.tugma.keyboard(pick=True, s=s))
         return
     busy = bd.setdefault("sharing", set())
     if t in busy:           # tugma ikki marta bosildi
@@ -478,7 +479,7 @@ def why_lines(x: dict) -> list[str]:
 def signal_post(n: int, x: dict, r: dict, price: float) -> str:
     """Kanaldagi signal. Foizlar post chiqqan paytdagi narxdan: natija ham shu narxdan hisoblanadi."""
     gain = lambda v: f"{usd(v)} ({v / price - 1:+.1%})"  # noqa: E731
-    return "\n".join([f"🟢 <b>TRENDIQ SIGNALI #{n}</b>", "", f"📌 <b>{x['t']}</b> · {esc(x['n'])}", f"💵 Kirish: <b>{usd(price)}</b>, {usd(r['entry'])} dan yuqorida emas",
+    return "\n".join([f"🟢 <b>TRENDIQ SIGNALI #{n}</b> · KIRISH", "", f"📌 <b>{x['t']}</b> · {esc(x['n'])}", f"💵 Kirish: <b>{usd(price)}</b>, {usd(r['entry'])} dan yuqorida emas",
                       f"🛑 Stop: <b>{gain(r['stop'])}</b>", f"🎯 TP1: <b>{gain(r['tp1'])}</b>", f"🎯 TP2: {gain(r['tp2'])}",
                       f"⚖️ Foyda/risk: {technical.ratio(price, r):.1f}", f"⏳ Muddati: {HOLD} savdo kuni", "", *why_lines(x), "",
                       "Natijasi TP1, stop yoki muddat bo'yicha shu postga javob bo'lib chiqadi.", news.FOOT])
@@ -514,7 +515,9 @@ async def channel_daily(bot: Bot, s: Store, cards: dict[str, dict], level: float
     L = [f"👀 <b>Bugun kuzatamiz, {day:%d.%m.%Y}</b>", "Bu hali signal emas. Tasdiq kelsa, signal alohida post bo'lib chiqadi."] + [scan.mood(level)] * (level is not None)
     for medal, x in zip("🥇🥈🥉", top):
         first, *rest = public(x, x["p"], x.get("conf"))
-        L += ["", f"{medal} {first}", *rest]
+        L += ["", f"{medal} {first}", "🟢 KIRISH zonasida: birja ochilganda tasdiqni tekshiramiz" if x["st"] == signallar.ZONE else "🟡 KUTISH", *rest]
+        link = A.xizmat.bot_link(s, A.xizmat.CHART + x["t"])
+        L += [f'📈 <a href="{link}">Grafikni ko\'ring</a>'] if link else []
     if await to_channel(bot, s, "\n".join([*L, "", news.FOOT])):
         s.set("chan_daily", day)
 
