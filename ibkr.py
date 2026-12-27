@@ -183,6 +183,7 @@ def save(s: Store, r: Report) -> list[dict]:
     n = number_of(s, r.account)
     if r.day < s.get(f"ibkr_day:{n}"):          # eskirgan hisobot yangisini o'chirmasin
         return []
+    old: dict = {}
     if r.positions is not None:
         with s.db:
             old = {x["ticker"]: x for x in s.db.execute("SELECT * FROM positions ORDER BY acct=?", (n,))}
@@ -197,14 +198,14 @@ def save(s: Store, r: Report) -> list[dict]:
     for x in sorted(r.trades or [], key=lambda x: x["d"]):
         if s.run("INSERT OR IGNORE INTO trades VALUES(?,?,?,?,?,?,?,?) RETURNING id", f"{n}:{x['id']}", n, x["t"], x["d"], x["q"], x["p"], x["fee"], x["pnl"]):
             new.append(x | {"acct": n})
-    journal(s, new)
+    journal(s, new, old)
     if r.day:
         s.set(f"ibkr_day:{n}", r.day)
     return new
 
 
-def journal(s: Store, new: list[dict]) -> None:
-    """Yopilgan bitimlar jurnalga: bir kunda bir aksiyaning bo'lak sotuvlari bitta qator. Foyda IBKR hisoblagani, komissiya bilan."""
+def journal(s: Store, new: list[dict], old: dict) -> None:
+    """old: hisobotdan oldingi pozitsiyalar, stop va TP shulardan olinadi. Yopilgan bitimlar jurnalga: bir kunda bir aksiyaning bo'lak sotuvlari bitta qator. Foyda IBKR hisoblagani, komissiya bilan."""
     group: dict[tuple, list[dict]] = defaultdict(list)
     for x in new:
         if x["pnl"]:
@@ -213,7 +214,10 @@ def journal(s: Store, new: list[dict]) -> None:
         n = sum(abs(x["q"]) for x in xs)
         price, q = sum(abs(x["q"]) * x["p"] for x in xs) / n, -n if buy else n       # sotib olib yopilgan: short edi
         if not s.run("SELECT 1 FROM journal WHERE ibkr=0 AND ticker=? AND abs(qty-?)<1e-6 AND abs(julianday(closed)-julianday(?))<=1", t, q, day):
-            s.run("INSERT INTO journal(ticker,qty,entry,exit,closed,ibkr) VALUES(?,?,?,?,?,1)", t, q, price - sum(x["pnl"] for x in xs) / q, price, day)
+            o = old.get(t)
+            o = o if o and o["qty"] * q > 0 and (o["opened"] or "9") <= day else None      # savdo o'sha pozitsiyaniki ekani aniq bo'lsa
+            s.run("INSERT INTO journal(ticker,qty,entry,exit,closed,opened,stop,tp,plan,ibkr) VALUES(?,?,?,?,?,?,?,?,?,1)", t, q, price - sum(x["pnl"] for x in xs) / q, price, day,
+                  o and o["opened"], o and o["stop"], o and o["tp"], int(o is not None))
 
 
 async def sync(s: Store) -> tuple[list[dict], list[str]]:

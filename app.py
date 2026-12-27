@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import hashlib
 import io
 import json
 import logging
@@ -43,7 +44,7 @@ from .lessons import LESSONS
 from .model import Company
 from .report import usd
 from .storage import Guest, Store, position_size
-from .til import LANG, LANGS, tr
+from .til import ABOUT, LANG, LANGS, tr
 
 try:        # kripto rejasi alohida fayl: app.py yonida yoki bitta papka yuqorida turishi mumkin
     from . import crypto_signal
@@ -77,9 +78,11 @@ COMMANDS = [
     ("maqsad", "Maqsad: oyiga qancha qo'yish kerak"), ("soha", "Diversifikatsiya: sohalar bo'yicha ulushlar"), ("sorov", "Kanalda so'rovnoma va viktorina"),
     ("mehmonlar", "Mehmonlar statistikasi"), ("zaxira", "Zaxira nusxa olish va tiklash"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
+    ("reja", "7 kunlik boshlovchi rejasi"), ("taklif", "Do'st taklif qilish va sovg'a darslar"), ("xatolarim", "Savdolarimdagi takrorlanadigan xatolar"), ("dividend", "Dividend taqvimi"),
+    ("rasm", "Instagram uchun rasm"),
 ]
 
-VERSION = 21
+VERSION = 24
 CARDS = "5"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -109,6 +112,8 @@ HELP = """<b>Tahlil</b>
 /stop TEVA 37.8 41.1: stop va TP qo'yish
 /ibkr: IBKR'dagi pozitsiya va savdolarni o'zi olib keladi
 /soha: portfel qaysi sohalarga yig'ilgani
+/xatolarim: savdolarda takrorlanayotgan xatolar
+/dividend: dividend kunlari va taxminiy summasi
 
 <b>Kripto</b>
 /kripto: 18 ta tanga holati · /kripto BTC: grafik, kirish, stop, TP va sabablari
@@ -131,11 +136,13 @@ HELP = """<b>Tahlil</b>
 /kanal @kanalingiz: kanalni ulash · /kanal avto: kunlik post o'zi chiqadi
 /natija: kanalga chiqqan hamma signal, foydasi va zarari bilan
 /sorov: kanalda haftalik so'rovnoma va viktorina
+/rasm: kanal postidan Instagram uchun rasm
 /ilova: portfel, ro'yxat, tahlil va yangiliklar bitta oynada
 Fed qarori va muhim iqtisodiy ma'lumot chiqqanda darhol xabar beraman.
 
 <b>Boshqa</b>
 /maqsad 50000 10: 10 yilda $50 000 uchun oyiga qancha kerak
+/reja: 7 kunlik boshlovchi rejasi · /taklif: do'st taklif qilish
 /zakot 5000 · /dars · /eslatma · /sozlama
 /mehmonlar: botga kim qancha kirgani
 /zaxira: ma'lumotlaringiz nusxasi, tiklash uchun o'sha faylni botga yuboring
@@ -163,6 +170,8 @@ GUEST_HELP = """<b>Tahlil</b>
 /pozitsiya TEVA 10 39.4 37.8 41.1: soni, kirish, stop, TP
 /pozitsiyalar · /yop TEVA 41 5 (narx, soni) · /jurnal
 /stop TEVA 37.8 41.1: stop va TP qo'yish
+/xatolarim: savdolarda takrorlanayotgan xatolar
+/dividend: dividend kunlari va taxminiy summasi
 
 <b>Risk</b>
 /portfel 5000 1: kapital $5000, bitta bitimda 1% risk
@@ -170,6 +179,7 @@ GUEST_HELP = """<b>Tahlil</b>
 
 <b>Boshqa</b>
 /maqsad 50000 10: 10 yilda $50 000 uchun oyiga qancha kerak
+/reja: 7 kunlik boshlovchi rejasi · /taklif: do'st taklif qilish
 /yangiliklar · /zakot 5000 · /dars · /sozlama
 /til: tilni almashtirish
 /xato: bot xato qilsa yoki taklifingiz bo'lsa, egasiga yozing
@@ -178,8 +188,9 @@ Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi
 
 # Mehmon: egasi ruxsat bermagan, lekin bot ochiq bo'lgani uchun foydalanayotgan akkaunt. Ro'yxatda yo'q narsa unga yopiq
 GUEST_COMMANDS = ("ilova", "haftalik", "signal", "texnik", "tahlil", "qiymat", "hisobot", "ai", "royxat", "qosh", "ochir", "skaner", "ogoh", "pozitsiyalar", "pozitsiya",
-                  "stop", "yop", "jurnal", "portfel", "hajm", "zakot", "dars", "yangiliklar", "til", "sozlama", "yordam", "xato", "solishtir", "natija", "soha", "maqsad")
-GUEST_PRESS = ("hafta", "sig", "taqvim", "t", "k", "kapital", "til", "poz", "tf", "nega", "keyin", "demo", "buy", "xarid", "sot", "yangi", "forget", "soha", "maqsad")
+                  "stop", "yop", "jurnal", "portfel", "hajm", "zakot", "dars", "yangiliklar", "til", "sozlama", "yordam", "xato", "solishtir", "natija", "soha", "maqsad",
+                  "reja", "taklif", "xatolarim", "dividend")
+GUEST_PRESS = ("hafta", "sig", "taqvim", "t", "k", "kapital", "til", "poz", "tf", "nega", "keyin", "demo", "buy", "xarid", "sot", "yangi", "forget", "soha", "maqsad", "sovga", "reja", "divsw", "xatol", "divid", "taklif")
 GUESTS_MAX, GUEST_MINUTE, APP_MINUTE, GUEST_DAY = 200, 20, 60, 500      # nechta mehmon; bittasiga daqiqasiga va kuniga nechta so'rov
 AI_USER, AI_ALL, FAULTS = 5, 60, 10     # kuniga: bir mehmonga AI, hamma mehmonga AI, bir mehmondan xato xabari
 SLOW = "Juda tez yozyapsiz yoki bugungi chegara tugadi. Bir ozdan keyin urinib ko'ring."
@@ -280,7 +291,7 @@ def allowed(s: Store, uid: str) -> bool:
 def invited(s: Store, text: str) -> bool:
     """Bir martalik, 1 soatlik havola. 5 marta xato kiritilsa, bekor bo'ladi."""
     code, _, until = s.get("invite").partition(" ")
-    if not code or not text.startswith("/start ") or time.time() > float(until):
+    if not code or not text.startswith("/start ") or text[7:].startswith(imkon.asos.REF) or time.time() > float(until):
         return False
     ok = secrets.compare_digest(text[7:].strip().encode(), code.encode())
     wrong = int(s.get("invite_wrong", "0")) + 1
@@ -444,6 +455,7 @@ async def guard(update: Update, ctx: Ctx) -> None:
         raise ApplicationHandlerStop
     s = ctx.bot_data["store"]
     owner, uid = s.get("owner"), str(user.id)
+    new = not guest_file(ctx.bot_data, uid).exists()
     refused = admit(ctx.bot_data, uid)
     if allowed(s, uid):
         if update.message and (update.message.text or "").startswith("/"):
@@ -462,6 +474,10 @@ async def guard(update: Update, ctx: Ctx) -> None:
         return
     if owner and s.get("open", "1") == "1":
         await receive(update, ctx, refused)
+        if new and guest():
+            imkon.arrive(ctx.bot_data, uid, text)
+        elif not text.startswith("/start"):
+            await imkon.alive(ctx.bot, ctx.bot_data, uid)
         return
     if not owner and text.startswith("/start "):
         ctx.bot_data["wrong"] += 1
@@ -541,6 +557,7 @@ async def forget(update: Update, ctx: Ctx, x: str) -> None:
     ctx.bot_data["guests"].pop(uid, None)
     guest_file(ctx.bot_data, uid).unlink(missing_ok=True)
     ctx.bot_data["store"].run("DELETE FROM visits WHERE uid=?", uid)
+    imkon.asos.ref_forget(ctx.bot_data["store"], uid)
     ctx.user_data.clear()
     await say(update, "✅ Hamma ma'lumotingiz o'chirildi. Qaytadan boshlash: /start")
 
@@ -1313,6 +1330,7 @@ async def offer(bot: Bot, s: Store, chat: str, text: str, png: object = None, ag
         m = await bot.send_photo(chat, png, caption=text, **kw)
     else:
         m = await bot.send_message(chat, text, disable_web_page_preview=True, **kw)
+    imkon.keep_draft(s, key, text, m.photo[-1].file_id if m.photo else "")
     return key, m.message_id
 
 
@@ -1348,6 +1366,7 @@ async def release(bot: Bot, s: Store, key: str, chat: object, message: int) -> s
         return f"❌ Kanalga chiqmadi: {qoshimcha.reason(e)}. Tuzatish: /kanal, keyin post ostidagi tugmani qayta bosing."
     qoshimcha.mark(s)
     await bot.edit_message_reply_markup(chat, message)
+    await imkon.after_draft(bot, s, key)
     return f"✅ {esc(s.get('channel_name'))} kanaliga chiqdi."
 
 
@@ -1638,6 +1657,7 @@ def channel_buttons(s: Store) -> Kb | None:
                [Btn(tr("💡 Kunlik bilim: o'chirish" if xizmat.tips_on(s) else "💡 Kunlik bilim: yoqish"), callback_data="m:kanbil:")],
                [Btn(tr("🗳 So'rovnoma va viktorina"), callback_data="m:sorsee:")],
                [Btn(tr("📊 Kanal natijalari"), callback_data="m:kannat:")],
+               [imkon.insta_button(s)],
                [Btn(tr("📝 Hozir post tayyorlash"), callback_data="m:post:")]])
 
 
@@ -1722,7 +1742,7 @@ async def autopost(ctx: Ctx) -> None:
 async def newsroom(ctx: Ctx) -> None:
     if not store(ctx).get("owner"):
         return
-    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.weekly, qoshimcha.review, qoshimcha.follow_job, qoshimcha.channel_week, xizmat.tip_job, qulaylik.backup_job, qulaylik.spread_job, qulaylik.poll_job):
+    for job in (fed_watch, data_watch, morning, autopost, qoshimcha.weekly, qoshimcha.review, qoshimcha.follow_job, qoshimcha.channel_week, xizmat.tip_job, qulaylik.backup_job, qulaylik.spread_job, qulaylik.poll_job, sevimli.remind_job, *imkon.JOBS):
         try:
             await job(ctx)
         except Exception:       # bittasi ishlamasa, qolganlari to'xtamasin
@@ -1773,7 +1793,7 @@ async def stop(update: Update, ctx: Ctx) -> None:
 
 def position_buttons(some: bool) -> Kb | None:
     """some: ochiq pozitsiya bor."""
-    rows = [[Btn(tr("🧩 Diversifikatsiya"), callback_data="m:soha:")]] if some else []
+    rows = [[Btn(tr("🧩 Diversifikatsiya"), callback_data="m:soha:"), Btn(tr("💵 Dividendlar"), callback_data="m:divid:")]] if some else []
     if not guest():
         rows.append([Btn(tr("🏦 IBKR savdolari" if ibkr.keys() else "🏦 IBKR'ni ulash"), callback_data="m:ibkr:")])
     return Kb(rows) if rows else None
@@ -1898,7 +1918,7 @@ async def jurnal(update: Update, ctx: Ctx) -> None:
         L.append(f"Foyda/zarar nisbati: {s['payoff']:.2f}" + (" ⚠️ zararlar foydadan katta, stopni erta qo'ying" if s["payoff"] < 1 else ""))
     L += [f"Bitta bitimdan o'rtacha: {s['expect']:+,.2f} $", ""]
     L += [f"{r['closed']} {r['ticker']} {r['qty']:g} ta: {r['qty'] * (r['exit'] - r['entry']):+,.2f} $" for r in s["last"]]
-    await say(update, "\n".join(L))
+    await say(update, "\n".join(L), reply_markup=Kb([[Btn(tr("🧠 Takrorlanayotgan xatolarim"), callback_data="m:xatol:")]]))
 
 
 # ---------- risk ----------
@@ -1997,6 +2017,9 @@ async def lesson_file(update: Update, ctx: Ctx) -> None:
     doc = update.message.document
     if (doc.file_size or 0) > darslik.MAX:
         await say(update, "Fayl 20 MB dan katta, Telegram uni botga bermaydi. Darslarni bittalab yuboring.")
+        return
+    if imkon.is_logo(update, ctx):
+        await imkon.logo_save(update, ctx, doc)
         return
     blob = bytes(await (await doc.get_file()).download_as_bytearray())
     if (doc.file_name or "").lower().endswith(".json") and qulaylik.is_owner(update, ctx):
@@ -2112,28 +2135,45 @@ async def ilova(update: Update, ctx: Ctx) -> None:
                   "3. Chiqqan manzilni nusxalab, shu yerga yuboring.")
         return
     await menu(ctx.bot, s, uid)
-    await say(update, "Portfel, ro'yxat, tahlil, yangiliklar va AI bitta oynada. Tugma yozish joyi yonida ham turadi.",
+    await say(update, "Bozor, yangiliklar, sevimlilar, portfel, demo savdo va AI bitta oynada. Tugma yozish joyi yonida ham turadi.",
               reply_markup=Kb([[Btn(tr("📱 Ilovani ochish"), web_app=WebAppInfo(link))]]))
 
 
 async def start(update: Update, ctx: Ctx) -> None:
     if ctx.args and ctx.args[0] in ("natija", "dars"):       # kanaldagi havoladan keldi
-        await say(update, "👋 Salom! Men TrendIQ.", reply_markup=tugma.keyboard())
+        await say(update, "👋 Assalomu alaykum! Men TrendIQ.", reply_markup=tugma.keyboard())
         await {"natija": xizmat.natija, "dars": dars}[ctx.args[0]](update, ctx)
         return
     await menu(ctx.bot, store(ctx), str(update.effective_user.id))
-    await say(update, "👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n"
-              "Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: <code>AAPL</code>\n\n"
-              "<i>Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring.</i>", reply_markup=tugma.keyboard())
+    new = not store(ctx).get("capital")
+    text = ("👋 <b>Assalomu alaykum!</b>\nMen TrendIQ, aksiya tahlilida yordamchingizman. Aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman.\n\n")
+    if new:
+        text += ("Ikki qadamda boshlaymiz:\n1. Portfelingizning taxminiy hajmini tanlaysiz.\n"
+                 "2. Bitta aksiyani aytasiz, men uni tekshirib, natijasini tushuntiraman.\n\n")
+    text += "<i>Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring.</i>"
     if guest():
-        await say(update, "🧪 Bot sinov rejimida. Ro'yxat va pozitsiyalaringiz boshqalarga ko'rinmaydi. Karta, parol yoki hisob raqamini yozmang. "
-                          "Xato topsangiz, \"🐞 Xato haqida yozish\" tugmasini bosing.")
-    if not store(ctx).get("capital"):
-        await tugma.ask_capital(update, ctx)
+        text += ("\n\n🧪 Bot sinov rejimida. Ro'yxat va pozitsiyalaringiz boshqalarga ko'rinmaydi. Karta, parol yoki hisob raqamini yozmang. "
+                 "Xato topsangiz, \"🐞 Xato haqida yozish\" tugmasini bosing.")
+    await say(update, text, reply_markup=tugma.keyboard())
+    await (tugma.ask_capital if new else tugma.ask_ticker)(update, ctx)
 
 
 def new_code() -> str:
     return str(secrets.randbelow(900000) + 100000)
+
+
+async def introduce(bot: Bot, s: Store) -> None:
+    """START bosilmagan suhbatda chiqadigan "Bu bot nima qila oladi?" matni. Har matn bir marta qo'yiladi,
+    egasi keyin @BotFather'da o'zgartirsa, uning matni qoladi."""
+    for lang, text in ABOUT.items():
+        mark = hashlib.sha256(text.encode()).hexdigest()[:12]
+        if s.get(f"about:{lang}") == mark:
+            continue
+        try:
+            await bot.set_my_description(text, None if lang == "uz" else lang)      # o'zbekchasi: qolgan hamma til uchun ham
+            s.set(f"about:{lang}", mark)
+        except TelegramError as e:
+            log.warning("bot tavsifi qo'yilmadi (%s): %s", lang, e)
 
 
 async def setup(app: Application) -> None:
@@ -2144,6 +2184,7 @@ async def setup(app: Application) -> None:
         print(f"Botni o'zingizga bog'lash uchun Telegramda yuboring:  /start {app.bot_data['code']}")
     s = app.bot_data["store"]
     s.set("bot_name", me.username)
+    await introduce(app.bot, s)
     await xizmat.know_channel(app.bot, s)
     for uid in (s.get("owner"), *members(s)):
         if uid:
@@ -2188,7 +2229,9 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     if app.bot_data["store"].get("cards_v") != CARDS:
         signallar.expire(app.bot_data["store"])
     app.add_handler(TypeHandler(Update, guard), group=-1)
-    table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik, "solishtir": xizmat.solishtir, "natija": xizmat.natija} | {"ibkr": ibkr_cmd} | {c: globals()[c] for c, _ in COMMANDS if c not in ("ai", "ibkr", "texnik", "solishtir", "natija")}
+    table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik, "solishtir": xizmat.solishtir, "natija": xizmat.natija, "reja": imkon.reja, "taklif": imkon.taklif, "xatolarim": imkon.xatolarim,
+             "dividend": imkon.dividend, "rasm": imkon.rasm_cmd, "ibkr": ibkr_cmd}
+    table |= {c: globals()[c] for c, _ in COMMANDS if c not in table}
     for name, fn in table.items():
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(on_button))
@@ -2235,7 +2278,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import qoshimcha, tugma, xizmat, qulaylik  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, tugma, xizmat, qulaylik, sevimli, imkon  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 from .qulaylik import maqsad, mehmonlar, soha, sorov, zaxira  # noqa: E402,F401
 
 if __name__ == "__main__":

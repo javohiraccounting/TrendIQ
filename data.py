@@ -158,6 +158,15 @@ def quote(ticker: str) -> float:
     return p
 
 
+def dividend(ticker: str) -> dict:
+    """Dividend tarixi (oxirgi 12 ta) va Yahoo taqvimidagi kunlar. Dividend to'lamaydiganida tarix bo'sh."""
+    import yfinance as yf
+    y = yf.Ticker(ticker)
+    paid, cal = y.dividends, get(y, "calendar") or {}
+    return {"paid": [[str(d.date()), float(v)] for d, v in paid.tail(12).items() if v > 0],
+            "ex": str(cal.get("Ex-Dividend Date") or ""), "pay": str(cal.get("Dividend Date") or "")}
+
+
 def risk_free() -> Num:
     """10 yillik AQSH obligatsiyasi, soatiga bir marta so'raladi."""
     import yfinance as yf

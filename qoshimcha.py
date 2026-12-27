@@ -198,6 +198,9 @@ Foydalanuvchi izohi: {savol}"""
 
 async def photo(update: Update, ctx: A.Ctx) -> None:
     m = update.message
+    if A.imkon.is_logo(update, ctx):
+        await A.imkon.logo_save(update, ctx, m.photo[-1])
+        return
     what, at = ctx.user_data.pop("wait", None) or ("", 0.0)
     if what == "xato" and time.monotonic() - at < 900 or (m.caption or "").startswith("/xato"):
         await A.send_fault(update, ctx, (m.caption or "").removeprefix("/xato").strip(), m.photo[-1].file_id)
@@ -321,7 +324,6 @@ async def to_channel(bot: Bot, s: Store, text: str, png: bytes = b"", reply: int
         else:
             m = await bot.send_message(s.get("channel"), text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, **link)
         mark(s)
-        return m.message_id
     except TelegramError as e:
         A.log.warning("kanalga chiqmadi: %s", e)
         mark(s, reason(e))
@@ -332,6 +334,8 @@ async def to_channel(bot: Bot, s: Store, text: str, png: bytes = b"", reply: int
             s.set("chan_fail", today)
             await A.tell(bot, s, f"Kanalga chiqmadi: {reason(e)}. Tuzatish: /kanal")
         return 0
+    await A.imkon.after_post(bot, s, text, png)
+    return m.message_id
 
 
 # ---------- tahlilni kanalga chiqarish ----------

@@ -17,7 +17,7 @@ from .storage import Store
 from .til import LANGS, tr
 
 MENU = [["🤖 TrendIQ AI: savol bering"], ["📡 Signallar"], ["📈 Tahlil", "🔍 Skaner"], ["⭐ Kuzatuv", "📓 Jurnal"], ["💼 Pozitsiyalar", "⚙️ Sozlama"],
-        ["📊 Demo savdo", "📅 Taqvim", "🎯 Maqsad"], ["📚 Darslik", "📰 Yangiliklar"], ["❓ Yordam", "📱 Ilova"]]
+        ["📊 Demo savdo", "📅 Taqvim", "🎯 Maqsad"], ["📚 Darslik", "📰 Yangiliklar"], ["🚀 7 kunlik reja", "🎁 Do'st taklif qilish"], ["❓ Yordam", "📱 Ilova"]]
 APP, CRYPTO = "📱 Ilova", "🪙 Kripto"      # egasida Ilova o'rnida Kripto turadi, mehmonda Ilova
 REPORT = "🐞 Xato haqida yozish"        # faqat mehmonda
 PICK = "📢 Kanalni tanlash"             # faqat kanal ulanmagan paytda
@@ -116,6 +116,8 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await Q.unshare(update, ctx, x)
     elif act == "ber":
         await run(update, ctx, *x.split(":"))
+    elif act in A.imkon.PRESS:
+        await A.imkon.PRESS[act](update, ctx, x)
     elif act == "kanbil":
         await A.xizmat.tip_switch(update, ctx)
     elif act in ("soha", "zaxira", "mehmon", "sorsee"):
@@ -159,12 +161,17 @@ async def ask_capital(update: Update, ctx: A.Ctx) -> None:
     risk = A.store(ctx).get("risk", "1")
     await A.say(update, "🎯 <b>Portfelingiz hajmi</b>\n\nNechta aksiya olish va risk shu raqamga qarab hisoblanadi "
                 f"(bitta bitimda risk {risk}%).\nTaxminiy summani tanlang, keyin Sozlama orqali o'zgartirasiz.",
-                reply_markup=Kb([[Btn(f"${x:,}".replace(",", " "), callback_data=f"m:k:{x}") for x in SIZES], [Btn(tr("✏️ Boshqa summa"), callback_data="m:k:")]]))
+                reply_markup=Kb([[Btn(f"${x:,}".replace(",", " "), callback_data=f"m:k:{x}") for x in SIZES], [Btn(tr("✏️ Boshqa summa"), callback_data="m:k:")],
+                                 [Btn(tr("🚀 Yangi boshlovchiman: 7 kunlik reja"), callback_data="m:reja:go")]]))
 
 
 async def set_capital(update: Update, ctx: A.Ctx) -> None:
-    ctx.args = [ctx.args[0], A.store(ctx).get("risk", "1")]
+    s = A.store(ctx)
+    first = not s.get("capital")
+    ctx.args = [ctx.args[0], s.get("risk", "1")]
     await A.portfel(update, ctx)
+    if first and s.get("capital"):      # /start dagi ikkinchi qadam
+        await ask_ticker(update, ctx)
 
 
 # ---------- menyu bo'limlari ----------
@@ -236,15 +243,19 @@ async def calendar(update: Update, ctx: A.Ctx) -> None:
     shut = [d for d in (day + dt.timedelta(days=i) for i in range(8)) if d.weekday() < 5 and not scan.trading_day(d)]
     if shut:
         L += ["", "Birja yopiq kunlar: " + ", ".join(f"{d:%d.%m}" for d in shut)]
-    await A.say(update, "\n".join(L))
+    await A.say(update, "\n".join(L), reply_markup=Kb([[Btn(tr("💵 Dividendlar"), callback_data="m:divid:")]]))
 
 
 # ---------- demo savdo: har akkauntniki alohida, haqiqiy pozitsiyalarga tegmaydi ----------
-def demo_db(update: Update, ctx: A.Ctx) -> tuple[Store, str]:
-    s, uid = A.store(ctx), str(update.effective_user.id)
+def demo_open(s: Store, uid: str) -> None:
     s.run(DEMO)
     if not s.run("SELECT 1 FROM demo WHERE uid=?", uid):       # bitim ochilguncha demo hisob kiritilgan kapitalga teng
         s.set(f"demo:{uid}", s.get("capital") or START)
+
+
+def demo_db(update: Update, ctx: A.Ctx) -> tuple[Store, str]:
+    s, uid = A.store(ctx), str(update.effective_user.id)
+    demo_open(s, uid)
     return s, uid
 
 
@@ -404,9 +415,13 @@ COMMANDS = {        # nomi: (nima qiladi, aksiya kerakmi). AI ham faqat shu ro'y
     "sozlama": ("sozlamalar", False), "til": ("tilni almashtirish", False), "ilova": ("ilovani ochish", False), "ibkr": ("IBKR bilan aloqa", False), "yordam": ("bot nima qila olishi", False),
     "maqsad": ("pul yig'ish maqsadi: oyiga qancha qo'yish kerak", False), "soha": ("portfel qaysi sohalarga yig'ilgani, diversifikatsiya", False),
     "sorov": ("kanaldagi so'rovnoma va viktorina", False), "mehmonlar": ("botga kirgan mehmonlar statistikasi", False), "zaxira": ("ma'lumotlar zaxira nusxasi", False),
+    "reja": ("7 kunlik boshlovchi rejasi", False), "taklif": ("do'st taklif qilish havolasi", False), "xatolarim": ("savdolardagi takrorlanadigan xatolar", False),
+    "dividend": ("dividend kunlari va summasi", False), "rasm": ("kanal postidan Instagram uchun rasm", False),
     "natija": ("kanalga chiqqan signallar natijasi, foyda va zarar", False), "post": ("kanal uchun post qoralamasi", False), "kanal": ("kanal holati, ulash, nega post chiqmayotgani", False), "kanalga": ("aksiya tahlilini kanalga chiqarish", True), "kanalyangi": ("kanalga bugungi yangilikni chiqarish", False)}
 
 RULES = [(re.compile(p), name) for p, name in (
+    (r"7 kunlik|yetti kunlik|boshlovchi reja", "reja"), (r"dost\w* taklif|taklif havola|taklif qil|referal", "taklif"), (r"xatolarim|xatoyim|savdo\w* xato|xato\w* tahlil", "xatolarim"),
+    (r"dividend", "dividend"), (r"instagram|insta\b", "rasm"),
     (r"diversifik|qaysi soha|soha\w* boyicha", "soha"), (r"mehmonlar|nechta odam kir|statistika\w* mehmon", "mehmonlar"), (r"zaxira nusxa|\bbackup\b|rezervn", "zaxira"),
     (r"sorovnoma|viktorina|\bopros", "sorov"), (r"maqsad hisob|maqsadim\b", "maqsad"),
     (r"nima qila ol|buyruqlar|yordam|pomosh|chto ti umeesh|what can you|\bhelp\b", "yordam"),
@@ -441,7 +456,7 @@ async def run(update: Update, ctx: A.Ctx, name: str, t: str = "") -> None:
     else:
         if name not in ("signal", "kripto"):
             ctx.args = []
-        await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now, "natija": A.xizmat.natija}.get(name) or getattr(A, name))(update, ctx)
+        await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now, "natija": A.xizmat.natija, "reja": A.imkon.reja, "taklif": A.imkon.taklif, "xatolarim": A.imkon.xatolarim, "dividend": A.imkon.dividend, "rasm": A.imkon.rasm_cmd}.get(name) or getattr(A, name))(update, ctx)
 
 
 POLLS = re.compile(r"sorovnoma|viktorina|\bopros|\bquiz|\bpoll\b")
@@ -574,7 +589,7 @@ async def understand(update: Update, ctx: A.Ctx, text: str) -> bool:
             name, t = "kripto", coin
         elif name == "kripto":
             t = ""
-        if ASK.search(q) and name not in ("signal", "yangiliklar", "taqvim", "haftalik", "yordam", "soha", "mehmonlar"):
+        if ASK.search(q) and name not in ("signal", "yangiliklar", "taqvim", "haftalik", "yordam", "soha", "mehmonlar", "xatolarim", "dividend"):
             return False
         if ASK.search(q) and name == "signal" and "signal" not in q and not t:
             return False
@@ -617,4 +632,4 @@ ORDER = re.compile(r"\b(?:qil|ber|och|kor|korsat|chiqar|yubor|top|tekshir|ayt|qo
 
 
 ACTIONS = dict(zip((b for row in MENU for b in row),
-                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, lambda u, c: A.maqsad(u, c), A.dars, A.yangiliklar, A.yordam, A.ilova))) | {REPORT: A.xato, CRYPTO: A.kripto}
+                   (ask_ai, A.signal, ask_ticker, last_scan, A.royxat, A.jurnal, A.pozitsiyalar, A.sozlama, demo, calendar, lambda u, c: A.maqsad(u, c), A.dars, A.yangiliklar, lambda u, c: A.imkon.reja(u, c), lambda u, c: A.imkon.taklif(u, c), A.yordam, A.ilova))) | {REPORT: A.xato, CRYPTO: A.kripto}

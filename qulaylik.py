@@ -31,13 +31,13 @@ def is_owner(update: Update, ctx: A.Ctx) -> bool:
 # ---------- 1. zaxira nusxa ----------
 # Nusxaga faqat shu sozlamalar tushadi. Yangi sozlama qo'shilsa, KEEP yoki SKIP ga yozing (test tekshiradi)
 KEEP = ("capital", "risk", "least", "daily", "news", "news_time", "review", "auto", "chan_signals", "chan_tip", "chan_poll", "channel", "channel_name", "channel_user", "chan_off",
-        "tip_n", "lesson", "members", "open", "app_host", "crypto_capital", "seeded", "qayta19", "poll_n", "quiz_n", "poll_kind", "polls", "backup")
-KEEP_LIKE = ("royxat", "lang:", "quiz:", "demo:")
+        "tip_n", "lesson", "members", "open", "app_host", "crypto_capital", "seeded", "qayta19", "poll_n", "quiz_n", "poll_kind", "polls", "backup", "fav", "fav_note", "insta", "div_note")
+KEEP_LIKE = ("royxat", "lang:", "quiz:", "demo:", "reja:")
 # Maxfiy (taklif kodi, IBKR hisob raqami), vaqtinchalik yoki qayta tiklansa xabar va postlarni takrorlab yuboradigan belgilar
 SKIP = ("owner", "invite", "invite_wrong", "ibkr_accounts", "ibkr_error", "ibkr_told", "ibkr_try", "asks", "bot_name", "cards_v", "chan_count", "chan_daily", "chan_err", "chan_fail",
         "chan_last", "chan_week", "fed_seen", "news_day", "no_data", "post_day", "post_fail", "post_note", "post_try", "scanned", "tip_day", "tip_try", "told_data", "web_rows",
-        "week_plan", "yahoo_told", "backup_day", "backup_try", "soha_day", "soha_told", "visits_from", "poll_live", "poll_day", "poll_try")
-SKIP_LIKE = ("ask:", "coin_told:", "draft:", "ibkr_day:", "ibkr_other:", "last:", "menu", "name:", "share:", "shared:", "ai", "fault:")
+        "week_plan", "yahoo_told", "backup_day", "backup_try", "soha_day", "soha_told", "visits_from", "poll_live", "poll_day", "poll_try", "fav_day", "insta_last", "ref_salt", "reja_day", "xato_day", "xato_told", "div_day", "div_told")
+SKIP_LIKE = ("ask:", "coin_told:", "draft:", "ibkr_day:", "ibkr_other:", "last:", "menu", "about:", "insta:", "name:", "share:", "shared:", "ai", "fault:")
 REPLACE, UNITE = ("lists", "positions", "journal", "alerts", "demo"), ("trades", "posted")
 
 
@@ -328,11 +328,11 @@ VISITS = "CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, uid TEXT NOT NULL
 PARTS = {"tahlil": "Aksiya tahlili", "signal": "Signallar", "texnik": "Texnik tahlil", "solishtir": "Solishtirish", "qiymat": "DCF", "hisobot": "AI hisobot", "ai": "AI savol-javob", "royxat": "Kuzatuv ro'yxati",
          "skaner": "Skaner", "haftalik": "Haftalik reja", "ogoh": "Narx ogohlantirishi", "pozitsiyalar": "Pozitsiyalar", "soha": "Diversifikatsiya", "jurnal": "Jurnal", "portfel": "Kapital va hajm",
          "zakot": "Zakot", "dars": "Darslik va testlar", "yangiliklar": "Yangiliklar", "natija": "Signallar natijasi", "demo": "Demo savdo", "taqvim": "Taqvim", "maqsad": "Maqsad hisoblagichi",
-         "ilova": "Ilova", "grafik": "Grafik skrinshoti"}
+         "ilova": "Ilova", "grafik": "Grafik skrinshoti", "reja": "7 kunlik reja", "taklif": "Do'st taklif qilish", "xatolarim": "Savdo xatolari", "dividend": "Dividend taqvimi"}
 SAME = {"qosh": "royxat", "ochir": "royxat", "pozitsiya": "pozitsiyalar", "yop": "pozitsiyalar", "stop": "pozitsiyalar", "hajm": "portfel", "kapital": "portfel", "nega": "tahlil"}
 PRESS = {"g": "tahlil", "w": "royxat", "r": "hisobot", "s": "signal", "d": "dars", "m:t": "tahlil", "m:tf": "texnik", "m:nega": "tahlil", "m:keyin": "tahlil", "m:hafta": "haftalik", "m:sig": "signal",
-         "m:taqvim": "taqvim", "m:poz": "pozitsiyalar", "m:k": "portfel", "m:kapital": "portfel", "m:soha": "soha", "m:maqsad": "maqsad", **dict.fromkeys(("m:demo", "m:buy", "m:xarid", "m:sot", "m:yangi"), "demo")}
-MENU = dict(zip((b for row in tugma.MENU for b in row), ("ai", "signal", "tahlil", "skaner", "royxat", "jurnal", "pozitsiyalar", "", "demo", "taqvim", "maqsad", "dars", "yangiliklar", "", "ilova")))
+         "m:taqvim": "taqvim", "m:poz": "pozitsiyalar", "m:k": "portfel", "m:kapital": "portfel", "m:soha": "soha", "m:maqsad": "maqsad", "m:reja": "reja", "m:taklif": "taklif", "m:sovga": "taklif", "m:xatol": "xatolarim", "m:divid": "dividend", "m:divsw": "dividend", **dict.fromkeys(("m:demo", "m:buy", "m:xarid", "m:sot", "m:yangi"), "demo")}
+MENU = dict(zip((b for row in tugma.MENU for b in row), ("ai", "signal", "tahlil", "skaner", "royxat", "jurnal", "pozitsiyalar", "", "demo", "taqvim", "maqsad", "dars", "yangiliklar", "reja", "taklif", "", "ilova")))
 FROM_CHANNEL = "kanaldan"
 
 
@@ -394,7 +394,7 @@ def stats_text(bd: dict, today: dt.date) -> str:
     came = s.run("SELECT count(DISTINCT uid) AS c FROM visits WHERE day>=? AND what=?", since(30), FROM_CHANNEL)[0]["c"]
     if start < since(7):        # hisob endi boshlangan bo'lsa, eski mehmon ham yangi ko'rinadi
         L.append(f"7 kunda birinchi marta kelganlar: {first}")
-    L += [f"30 kunda bir necha kun qaytganlar: {back}", f"30 kunda kanaldagi havoladan kelganlar: {came}"]
+    L += [f"30 kunda bir necha kun qaytganlar: {back}", f"30 kunda kanaldagi havoladan kelganlar: {came}", *A.imkon.stats_lines(s)]
     rows = [r for r in s.run("SELECT what, count(DISTINCT uid) AS c, sum(n) AS n FROM visits WHERE day>=? GROUP BY what ORDER BY c DESC, n DESC, what", since(30)) if r["what"] in PARTS]
     L += ["", "<b>Bo'limlar, 30 kun</b>"] + [f"{i}. {PARTS[r['what']]}: {r['c']} kishi, {r['n']} marta" for i, r in enumerate(rows[:12], 1)] if rows else ["", "Hali mehmon kirmagan."]
     if rows:

@@ -12,6 +12,46 @@ from functools import lru_cache
 LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "🇬🇧 English"}
 LANG: ContextVar[str] = ContextVar("til", default="uz")
 
+# START bosishdan oldin ko'rinadigan matn, Telegram chegarasi 512 belgi. O'zgartirsangiz, bot qayta ishga tushganda o'zi qo'yadi
+ABOUT = {
+    "uz": """Men TrendIQ, aksiya tahlilida yordamchingizman:
+✅ aksiyani 7 mezon bo'yicha tekshiraman
+✅ kirish, stop va TP narxlarini hisoblayman
+✅ halollikka dastlabki tekshiruv qilaman (AAOIFI)
+✅ siz aytgan narxga yetganda xabar beraman
+✅ yangiliklar va hisobot kunlarini ko'rsataman
+✅ demo hisobda pulsiz mashq qildiraman
+✅ 9 ta darsda asoslarni o'rgataman
+
+«Start»ni bosing: birinchi aksiyangizni birga tekshiramiz.
+
+Foyda va'da qilmayman, qaror doim sizniki.""",
+    "ru": """Я TrendIQ, ваш помощник в анализе акций:
+✅ проверяю акцию по 7 критериям
+✅ считаю цены входа, стопа и TP
+✅ провожу первичную проверку на халяль (AAOIFI)
+✅ сообщаю, когда цена дошла до вашего уровня
+✅ показываю новости и даты отчётов
+✅ даю потренироваться на демо-счёте без денег
+✅ учу основам в 9 уроках
+
+Нажмите «Старт»: вместе проверим вашу первую акцию.
+
+Прибыль не обещаю, решение всегда за вами.""",
+    "en": """I'm TrendIQ, your stock analysis assistant:
+✅ I check a stock against 7 criteria
+✅ I work out entry, stop and TP prices
+✅ I run a preliminary halal screen (AAOIFI)
+✅ I tell you when a price reaches your level
+✅ I show news and earnings dates
+✅ I let you practise on a demo account, no money needed
+✅ I teach the basics in 9 lessons
+
+Press Start and we'll check your first stock together.
+
+I promise no profit, and the decision is always yours.""",
+}
+
 MATN = r"""
 Demo savdo | Демо-торговля | Demo trading
 {} so'm | {} сум | {} UZS
@@ -153,7 +193,7 @@ Kanal signallari natijasi | Результаты сигналов канала |
 Darslik: 9 ta dars va test | Учебник: 9 уроков и тесты | Course: 9 lessons and quizzes
 /solishtir KO PEP: ikki aksiya yonma-yon | /solishtir KO PEP: две акции рядом | /solishtir KO PEP: two stocks side by side
 /natija: kanalga chiqqan hamma signal, foydasi va zarari bilan | /natija: все сигналы канала, с прибылью и убытками | /natija: every channel signal, wins and losses
-👋 Salom! Men TrendIQ. | 👋 Здравствуйте! Я TrendIQ. | 👋 Hi! I am TrendIQ.
+👋 Assalomu alaykum! Men TrendIQ. | 👋 Здравствуйте! Я TrendIQ. | 👋 Hello! I'm TrendIQ.
 💡 Har kuni 13:00 da bitta bilim posti chiqadi. | 💡 Каждый день в 13:00 выходит один обучающий пост. | 💡 One learning post goes out every day at 13:00.
 💡 Kunlik bilim: o'chirish | 💡 Знание дня: выключить | 💡 Daily lesson: turn off
 💡 Kunlik bilim: yoqish | 💡 Знание дня: включить | 💡 Daily lesson: turn on
@@ -713,7 +753,11 @@ Ilova uchun bir marta internet manzili ochish kerak: | Для приложени
 1. Railway'da bot xizmatini oching: Settings > Networking > Public Networking. | 1. Откройте сервис бота в Railway: Settings > Networking > Public Networking. | 1. Open the bot service in Railway: Settings > Networking > Public Networking.
 2. Generate Domain tugmasini bosing. Port so'ralsa, taklif qilinganini qoldiring. | 2. Нажмите Generate Domain. Если спросит порт, оставьте предложенный. | 2. Press Generate Domain. If it asks for a port, keep the suggested one.
 3. Chiqqan manzilni nusxalab, shu yerga yuboring. | 3. Скопируйте полученный адрес и отправьте сюда. | 3. Copy the address you get and send it here.
-Portfel, ro'yxat, tahlil, yangiliklar va AI bitta oynada. Tugma yozish joyi yonida ham turadi. | Портфель, списки, анализ, новости и ИИ в одном окне. Кнопка есть и рядом с полем ввода. | Portfolio, lists, analysis, news and AI in one window. The button is also next to the message field.
+Bozor, yangiliklar, sevimlilar, portfel, demo savdo va AI bitta oynada. Tugma yozish joyi yonida ham turadi. | Рынок, новости, избранное, портфель, демо-торговля и ИИ в одном окне. Кнопка есть и рядом с полем ввода. | Market, news, favorites, portfolio, demo trading and AI in one window. The button is also next to the message field.
+Sevimlilarda {} tagacha aksiya turadi. Keraksizini olib tashlang. | В избранном помещается до {} акций. Уберите лишнее. | Favorites hold up to {} stocks. Remove what you don't need.
+Demo hisobda bo'sh pul yetmaydi. Avval biror aksiyani soting. | На демо-счёте не хватает денег. Сначала продайте что-нибудь. | Not enough cash in the demo account. Sell something first.
+📅 <b>Ertaga hisobot chiqaradi</b> | 📅 <b>Завтра выходит отчёт</b> | 📅 <b>Earnings tomorrow</b>
+Hisobot kuni narx keskin o'zgarishi mumkin. Sana Yahoo taqvimidan, o'zgarishi mumkin. | В день отчёта цена может резко измениться. Дата из календаря Yahoo, она может сдвинуться. | The price can move sharply on earnings day. The date is from the Yahoo calendar and may change.
 Boshqa akkauntimga ruxsat berish | Доступ для другого моего аккаунта | Give my other account access
 Tilni almashtirish | Сменить язык | Change language
 Joriy sozlamalar | Текущие настройки | Current settings
@@ -804,8 +848,11 @@ Bunday akkaunt yo'q. Ro'yxat: /ruxsat | Такого аккаунта нет. С
 📰 Yangiliklar | 📰 Новости | 📰 News
 ❓ Yordam | ❓ Помощь | ❓ Help
 📱 Ilova | 📱 Приложение | 📱 App
-👋 Salom! Men TrendIQ, aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | 👋 Здравствуйте! Я TrendIQ, проверяю акции по 7 критериям из уроков курса. | 👋 Hello! I'm TrendIQ. I check stocks against the 7 gates from the course.
-Pastdagi tugmalardan birini bosing yoki ticker yozing, masalan: | Нажмите одну из кнопок внизу или напишите тикер, например: | Press a button below or type a ticker, for example:
+👋 <b>Assalomu alaykum!</b> | 👋 <b>Здравствуйте!</b> | 👋 <b>Hello!</b>
+Men TrendIQ, aksiya tahlilida yordamchingizman. Aksiyani kurs darslaridagi 7 darvoza bo'yicha tekshiraman. | Я TrendIQ, ваш помощник в анализе акций. Проверяю акции по 7 критериям из уроков курса. | I'm TrendIQ, your stock analysis assistant. I check stocks against the 7 gates from the course.
+Ikki qadamda boshlaymiz: | Начнём с двух шагов: | We start with two steps:
+1. Portfelingizning taxminiy hajmini tanlaysiz. | 1. Вы выбираете примерный размер портфеля. | 1. You choose the rough size of your portfolio.
+2. Bitta aksiyani aytasiz, men uni tekshirib, natijasini tushuntiraman. | 2. Вы называете одну акцию, а я проверяю её и объясняю результат. | 2. You name one stock, and I check it and explain the result.
 Bot yordamchi vosita. Har bir qarorni o'zingiz tekshiring. | Бот только помогает. Каждое решение проверяйте сами. | The bot is only a helper. Check every decision yourself.
 🎯 <b>Portfelingiz hajmi</b> | 🎯 <b>Размер вашего портфеля</b> | 🎯 <b>Your portfolio size</b>
 Nechta aksiya olish va risk shu raqamga qarab hisoblanadi (bitta bitimda risk {}%). | По этой сумме считаются количество акций и риск (риск на сделку {}%). | Share counts and risk are worked out from this number (risk per trade {}%).
@@ -910,6 +957,10 @@ KUTING | ЖДИТЕ | WAIT
 CHETLANG | ИЗБЕГАЙТЕ | AVOID
 Sog'lik | Здоровье | Health
 Rentabellik | Рентабельность | Profitability
+rentabellik | рентабельность | profitability
+sog'lik | здоровье | health
+aqlli pul | умные деньги | smart money
+texnik | техника | technical
 O'sish | Рост | Growth
 o'sish | рост | growth
 Narx | Цена | Price
@@ -1379,6 +1430,177 @@ Ko'p qizil belgi bo'lsa, o'tkazib yuborish eng yaxshi qaror. Bitta darvoza yopiq
 Sabr | Терпение | Patience
 10% yillik bilan $10 000 30 yilda $174 000 bo'ladi. Compounding faqat vaqt bilan ishlaydi. | При 10% годовых $10 000 за 30 лет станут $174 000. Сложный процент работает только со временем. | At 10% a year, $10,000 becomes $174,000 in 30 years. Compounding only works with time.
 yo'q | нет | n/a
+7 kunlik boshlovchi rejasi | 7-дневный план для начинающих | 7-day plan for beginners
+Do'st taklif qilish va sovg'a darslar | Приглашение друзей и уроки в подарок | Invite friends and get gift lessons
+Do'st taklif qilish | Пригласить друга | Invite a friend
+do'st taklif qilish | приглашение друзей | invite friends
+do'st taklif qilish havolasi | ссылка-приглашение для друзей | friend invite link
+Savdolarimdagi takrorlanadigan xatolar | Повторяющиеся ошибки в моих сделках | Repeated mistakes in my trades
+savdolardagi takrorlanadigan xatolar | повторяющиеся ошибки в сделках | repeated mistakes in trades
+savdolarda takrorlanayotgan xatolar | повторяющиеся ошибки в сделках | repeated mistakes in trades
+Dividend taqvimi | Календарь дивидендов | Dividend calendar
+dividend kunlari va taxminiy summasi | даты и примерная сумма дивидендов | dividend dates and approximate amounts
+dividend kunlari va summasi | даты и сумма дивидендов | dividend dates and amounts
+Instagram uchun rasm | Картинка для Instagram | Picture for Instagram
+kanal postidan Instagram uchun rasm | картинка для Instagram из поста канала | a picture for Instagram from a channel post
+7 kunlik reja | План на 7 дней | 7-day plan
+Savdo xatolari | Ошибки в сделках | Trading mistakes
+💵 Dividendlar | 💵 Дивиденды | 💵 Dividends
+🧠 Takrorlanayotgan xatolarim | 🧠 Мои повторяющиеся ошибки | 🧠 My repeated mistakes
+🚀 Yangi boshlovchiman: 7 kunlik reja | 🚀 Я новичок: план на 7 дней | 🚀 I'm a beginner: 7-day plan
+Instagram uchun rasm tayyor | Картинка для Instagram готова | The picture for Instagram is ready
+{} ta rasm: karusel qilib, shu tartibda yuklang. | Картинок: {}. Загрузите их каруселью в этом порядке. | {} pictures: upload them as a carousel in this order.
+📋 Izoh, bosib nusxalang: | 📋 Подпись, нажмите, чтобы скопировать: | 📋 Caption, tap to copy:
+🖼 Rasmni o'chirib qo'yish | 🖼 Отключить картинки | 🖼 Turn pictures off
+✅ Logotip olib tashlandi, rasmda faqat TrendIQ yozuvi qoladi. | ✅ Логотип убран, на картинке останется только надпись TrendIQ. | ✅ Logo removed, only the TrendIQ name stays on the picture.
+Kanalga post chiqqanda rasmi va tayyor izohi sizga ham keladi. | Когда в канале выходит пост, вам приходят картинка и готовая подпись. | When a post goes to the channel, you also get its picture and a ready caption.
+Rasm o'chirilgan: kanal postidan keyin o'zi kelmaydi. | Картинки отключены: после поста в канале они сами не приходят. | Pictures are off: they do not come by themselves after a channel post.
+O'z matningizdan: <code>/rasm Sarlavha</code>, keyingi qatordan matnni yozing. | Из своего текста: <code>/rasm Sarlavha</code>, со следующей строки напишите текст. | From your own text: <code>/rasm Sarlavha</code>, then write the text from the next line.
+Logotip: rasmini <b>logo</b> degan izoh bilan shu yerga yuboring. Hozir: | Логотип: отправьте сюда его картинку с подписью <b>logo</b>. Сейчас: | Logo: send its picture here with the caption <b>logo</b>. Now:
+qo'yilgan. Olib tashlash: | установлен. Убрать: | set. Remove:
+yo'q, faqat TrendIQ yozuvi. | нет, только надпись TrendIQ. | none, only the TrendIQ name.
+🖼 Oxirgi postdan rasm | 🖼 Картинка из последнего поста | 🖼 Picture from the last post
+🖼 Instagram rasmi: o'chirish | 🖼 Картинка для Instagram: отключить | 🖼 Instagram picture: turn off
+🖼 Instagram rasmi: yoqish | 🖼 Картинка для Instagram: включить | 🖼 Instagram picture: turn on
+🖼 Instagram rasmi yoqildi: har kanal postidan keyin keladi. | 🖼 Картинки для Instagram включены: приходят после каждого поста в канале. | 🖼 Instagram pictures are on: they come after every channel post.
+🖼 Instagram rasmi o'chirildi. Kerak bo'lganda: | 🖼 Картинки для Instagram отключены. Когда понадобится: | 🖼 Instagram pictures are off. When you need one:
+Bu fayldan rasm ochilmadi. PNG yoki JPG yuboring. | Не удалось открыть картинку из этого файла. Отправьте PNG или JPG. | Could not open a picture from this file. Send a PNG or JPG.
+✅ Logotip saqlandi. Ko'rinishi: /rasm Namuna | ✅ Логотип сохранён. Посмотреть: /rasm Test | ✅ Logo saved. See how it looks: /rasm Test
+🎁 Bot hozir yopiq, shuning uchun taklif havolasi ishlamaydi. | 🎁 Бот сейчас закрыт, поэтому ссылка-приглашение не работает. | 🎁 The bot is closed now, so the invite link does not work.
+Ochish: /ruxsat | Открыть: /ruxsat | Open it: /ruxsat
+Do'stlaringizni taklif qiling | Пригласите друзей | Invite your friends
+Sizning havolangiz: | Ваша ссылка: | Your link:
+Havola bilan kirganlar: | Пришли по ссылке: | Came by your link:
+Botdan foydalana boshlaganlar: | Начали пользоваться ботом: | Started using the bot:
+Bu havolani kanal va Instagram'ga ham qo'ysangiz bo'ladi: nechta odam kelgani ko'rinadi. | Эту ссылку можно поставить и в канал, и в Instagram: будет видно, сколько человек пришло. | You can put this link in the channel and on Instagram too: you will see how many people came.
+Eng ko'p taklif qilganlar | Больше всех пригласили | Top inviters
+{} faol, {} kirgan | {} активных, {} пришло | {} active, {} came
+Botdan foydalana boshlagan har bir do'stingiz uchun bitta sovg'a dars ochiladi, jami {} ta. | За каждого друга, который начал пользоваться ботом, открывается один урок в подарок, всего {}. | One gift lesson opens for every friend who starts using the bot, {} in total.
+Ismingiz va natijangiz bot egasiga ko'rinadi, do'stlaringizning ismi esa sizga ko'rinmaydi. | Ваше имя и результат видит владелец бота, а имена друзей вам не показываются. | The bot's owner sees your name and result; your friends' names are not shown to you.
+📤 Do'stga yuborish | 📤 Отправить другу | 📤 Send to a friend
+Aksiyalarni tekshirish va investitsiyani o'rganish uchun bepul bot: | Бесплатный бот для проверки акций и изучения инвестиций: | A free bot to check stocks and learn investing:
+🔒 Bu dars {} ta do'stingiz botdan foydalana boshlagach ochiladi. Hozir: {}. Havolangiz: /taklif | 🔒 Урок откроется, когда ботом начнут пользоваться ваши друзья, нужно: {}. Сейчас: {}. Ваша ссылка: /taklif | 🔒 This lesson opens once {} of your friends use the bot. Now: {}. Your link: /taklif
+🎉 Havolangiz bilan kelgan odam botdan foydalana boshladi. Jami: {}. Batafsil: /taklif | 🎉 Человек, пришедший по вашей ссылке, начал пользоваться ботом. Всего: {}. Подробнее: /taklif | 🎉 Someone who came by your link started using the bot. Total: {}. Details: /taklif
+🎉 Do'stingiz botdan foydalana boshladi. Jami: {}. | 🎉 Ваш друг начал пользоваться ботом. Всего: {}. | 🎉 Your friend started using the bot. Total: {}.
+Sizga yangi dars ochildi: | Вам открыт новый урок: | A new lesson is open for you:
+Rahmat! | Спасибо! | Thank you!
+{}-kun / 7: | День {} из 7: | Day {} of 7:
+Investor kabi o'ylash | Думать как инвестор | Thinking like an investor
+Hisobotni o'qish | Чтение отчётности | Reading the reports
+Kompaniya sog'ligi | Здоровье компании | Company health
+Foydasi haqiqiymi | Настоящая ли прибыль | Is the profit real
+O'sish sifati | Качество роста | Quality of growth
+Qiymat va narx | Стоимость и цена | Value and price
+Xavf va ulushlar | Риск и доли | Risk and position sizes
+📖 Dars: {}-dars, 5-10 daqiqa | 📖 Урок: № {}, 5-10 минут | 📖 Lesson: No. {}, 5-10 minutes
+Test: 5 ta savol | Тест: 5 вопросов | Test: 5 questions
+, eng yaxshi ball {} | , лучший балл {} | , best score {}
+Mashq: | Упражнение: | Exercise:
+Demo savdo o'yin puli bilan, haqiqiy buyurtma berilmaydi. | Демо-торговля на игровые деньги, настоящие заявки не отправляются. | Demo trading uses play money, no real orders are sent.
+Demo savdoda bitta aksiyani 3% ga oling. Avval nega aynan shu kompaniya ekanini bir gapda yozib qo'ying. | Купите в демо-торговле одну акцию на 3%. Сначала запишите одним предложением, почему именно эту компанию. | Buy one stock for 3% in demo trading. First write down in one sentence why this company.
+Demo hisobga boshqa kompaniyani qo'shing. Tanlashdan oldin /tahlil bilan hisobotidagi raqamlarni ko'ring. | Добавьте на демо-счёт другую компанию. Перед выбором посмотрите цифры её отчётности через /tahlil. | Add another company to the demo account. Before choosing, look at its report numbers with /tahlil.
+Demo hisobdagi har bir aksiyani /tahlil bilan tekshiring. Sog'lik qizil bo'lsa, uni demo hisobda soting. | Проверьте каждую акцию на демо-счёте через /tahlil. Если здоровье красное, продайте её на демо-счёте. | Check every stock in the demo account with /tahlil. If its health is red, sell it in the demo account.
+Demo hisobda bitta aksiyani soting va natijasini ko'ring. Foyda ham, zarar ham shu mashqda bepul. | Продайте одну акцию на демо-счёте и посмотрите результат. И прибыль, и убыток здесь бесплатны. | Sell one stock in the demo account and look at the result. Both profit and loss are free here.
+/solishtir bilan ikki kompaniyani solishtiring va yaxshirog'ini demo hisobda 3% ga oling. | Сравните две компании через /solishtir и купите лучшую на демо-счёте на 3%. | Compare two companies with /solishtir and buy the better one for 3% in the demo account.
+Demo hisobdagi bitta aksiyaning narxini /tahlil dagi model qiymati bilan solishtiring. Qimmat chiqsa, nega ushlab turganingizni yozing. | Сравните цену одной акции на демо-счёте с модельной стоимостью в /tahlil. Если дорого, запишите, почему держите её. | Compare the price of one stock in the demo account with the model value in /tahlil. If it is expensive, write down why you hold it.
+Demo portfelni tartibga keltiring: kamida 2 ta aksiya bo'lsin, birortasi 10% dan oshmasin. | Приведите демо-портфель в порядок: минимум 2 акции, ни одна не больше 10%. | Tidy up the demo portfolio: at least 2 stocks, none above 10%.
+✅ Mashqni bajardim | ✅ Упражнение сделано | ✅ I did the exercise
+📖 Dars | 📖 Урок | 📖 Lesson
+📝 Test | 📝 Тест | 📝 Test
+⏹ Rejani to'xtatish | ⏹ Остановить план | ⏹ Stop the plan
+7 kunlik reja tugadi | План на 7 дней завершён | The 7-day plan is finished
+Testlar: {} | Тесты: {} | Tests: {}
+Mashqlar: {} | Упражнения: {} | Exercises: {}
+Keyingi qadamlar: | Следующие шаги: | Next steps:
+Qolgan ikki dars: 7 va 9, | Оставшиеся два урока: 7 и 9, | The two remaining lessons: 7 and 9,
+Maqsad va oylik summa: | Цель и сумма в месяц: | Goal and monthly amount:
+Demo hisobda kamida bir oy mashq qiling, haqiqiy pulga shoshilmang. | Потренируйтесь на демо-счёте хотя бы месяц, не спешите с настоящими деньгами. | Practise in the demo account for at least a month, do not rush into real money.
+Keyingi kun topshirig'i ertaga 10:00 dan keyin keladi. | Задание следующего дня придёт завтра после 10:00. | The next day's task comes tomorrow after 10:00.
+Keyingi kunlar har kuni 10:00 dan keyin keladi. | Следующие дни приходят ежедневно после 10:00. | The next days come daily after 10:00.
+⏸ Rejangiz {}-kunda to'xtab turibdi. | ⏸ Ваш план остановлен, день {}. | ⏸ Your plan is paused at day {}.
+Har kuni bitta qisqa dars, 5 savollik test va demo savdoda bitta mashq. Kuniga 15-20 daqiqa, bepul. | Каждый день один короткий урок, тест из 5 вопросов и одно упражнение в демо-торговле. 15-20 минут в день, бесплатно. | One short lesson, a 5-question test and one demo trading exercise every day. 15-20 minutes a day, free.
+{}-kun: | День {}: | Day {}:
+🚀 Boshlash | 🚀 Начать | 🚀 Start
+▶️ Davom ettirish | ▶️ Продолжить | ▶️ Continue
+🔄 Qaytadan | 🔄 Заново | 🔄 Start over
+⏹ Reja to'xtatildi, endi topshiriq kelmaydi. | ⏹ План остановлен, задания больше не приходят. | ⏹ The plan is stopped, no more tasks will come.
+Hali bajarilmagan. | Ещё не выполнено. | Not done yet.
+Demo hisobda hali xarid yo'q. | На демо-счёте ещё нет покупок. | There are no purchases in the demo account yet.
+Demo hisobda ikki xil aksiya olingan bo'lishi kerak. | На демо-счёте должны быть куплены две разные акции. | Two different stocks must be bought in the demo account.
+Demo hisobda hali sotilgan aksiya yo'q. | На демо-счёте ещё нет проданных акций. | No stock has been sold in the demo account yet.
+Demo hisobda jami uchta xarid bo'lishi kerak. | На демо-счёте должно быть всего три покупки. | There must be three purchases in total in the demo account.
+Demo hisobda kamida 2 ta aksiya bo'lsin va birortasi 10% dan oshmasin. | На демо-счёте должно быть минимум 2 акции, и ни одна не больше 10%. | The demo account must hold at least 2 stocks, none above 10%.
+✅ {}-kun mashqi bajarildi. Mashqlar: {} | ✅ Упражнение дня {} выполнено. Упражнения: {} | ✅ Day {} exercise is done. Exercises: {}
+7 kunlik reja: {} kishi boshlagan, {} kishi tugatgan | План на 7 дней: начали {}, закончили {} | 7-day plan: {} started, {} finished
+Taklif havolasi bilan: {} kishi kirgan, {} kishi faol. | По приглашениям: пришли {}, активны {}. | By invite links: {} came, {} active.
+⏸ Ikki kundan beri dars va mashqqa vaqt bo'lmadi, shuning uchun rejani to'xtatib turaman. Tayyor bo'lsangiz, shu joyidan davom etamiz. | ⏸ Два дня не было времени на урок и упражнение, поэтому ставлю план на паузу. Когда будете готовы, продолжим с этого места. | ⏸ There was no time for the lesson and exercise for two days, so I am pausing the plan. When you are ready, we will go on from here.
+Takrorlanayotgan xatolar | Повторяющиеся ошибки | Repeated mistakes
+Oxirgi 6 oyda yopilgan savdo {} ta. Xulosa uchun kamida {} ta kerak. | Закрытых сделок за последние 6 месяцев: {}. Для выводов нужно минимум {}. | Closed trades in the last 6 months: {}. At least {} are needed for conclusions.
+Savdolarni yozib boring: | Записывайте сделки: | Record your trades:
+, yopganda /yop | , при закрытии /yop | , when closing /yop
+IBKR ulangan bo'lsa, ular o'zi tushadi. | Если подключён IBKR, они попадают сами. | If IBKR is connected, they come in by themselves.
+Oxirgi 6 oy: {} ta yopilgan savdo, natija | Последние 6 месяцев: закрытых сделок {}, результат | Last 6 months: {} closed trades, result
+Stop yozilmagan | Стоп не записан | No stop recorded
+{} ta savdoda botga stop yozilmagan ({} tadan). | В боте не записан стоп: {} сделок из {}. | No stop recorded in the bot in {} trades out of {}.
+Kirishdan oldin stopni belgilang va /stop bilan yozing. IBKR'da stop qo'ygan bo'lsangiz ham, botga yozing: aks holda bot uni ko'rmaydi. | Определите стоп до входа и запишите его через /stop. Даже если стоп стоит в IBKR, запишите его в бот: иначе бот его не видит. | Set the stop before entering and record it with /stop. Even if your stop is in IBKR, record it in the bot: otherwise the bot does not see it.
+Stopdan keyin ham ushlab turish | Удержание после стопа | Holding past the stop
+{} ta savdo stopdan 1% dan ham pastda yopilgan ({} tadan). | Закрыты более чем на 1% ниже стопа: {} сделок из {}. | {} trades out of {} were closed more than 1% below the stop.
+Stopni IBKR'da haqiqiy buyurtma qilib qo'ying, shunda qarorni qaytadan qilishga to'g'ri kelmaydi. | Поставьте стоп в IBKR настоящей заявкой, тогда решение не придётся принимать заново. | Place the stop in IBKR as a real order, so you do not have to decide again.
+Foydani erta olish | Ранняя фиксация прибыли | Taking profit too early
+{} ta foydali savdo TP gacha bo'lgan yo'lning yarmiga yetmay yopilgan ({} tadan). | Прибыльные сделки, закрытые раньше половины пути до TP: {} из {}. | {} winning trades out of {} were closed before half of the way to TP.
+Yarmini soting, qolganining stopini kirish narxiga ko'taring. | Продайте половину, а стоп остатка поднимите до цены входа. | Sell half and raise the stop of the rest to the entry price.
+Zarar foydadan katta | Убыток больше прибыли | Losses bigger than gains
+O'rtacha zarar {}, o'rtacha foyda {}. | Средний убыток {}, средняя прибыль {}. | Average loss {}, average gain {}.
+Foyda/risk 1.5 dan past bo'lgan savdoga kirmang va stopni kengaytirmang. | Не входите в сделки с прибылью/риском ниже 1.5 и не отодвигайте стоп. | Do not enter trades with reward/risk below 1.5 and do not widen the stop.
+Bitta aksiyaga juda ko'p pul | Слишком много денег в одной акции | Too much money in one stock
+{} ta savdo hozirgi kapitalning 10% idan katta bo'lgan ({} tadan). | Сделки больше 10% текущего капитала: {} из {}. | {} trades out of {} were larger than 10% of your current capital.
+Kirishdan oldin /hajm bilan nechta aksiya olishni hisoblang. | Перед входом посчитайте количество акций через /hajm. | Before entering, work out the number of shares with /hajm.
+Tushayotganda qo'shib olish | Докупка на падении | Adding while it falls
+{} marta o'rtacha narxdan 3% dan ko'p pastda yana sotib olingan. | Докупали более чем на 3% ниже средней цены: {} раз. | Bought more at over 3% below the average price: {} times.
+Qo'shib olishni oldindan rejalang. Rejada bo'lmasa, stop ishlashi kerak. | Планируйте докупку заранее. Если её нет в плане, должен сработать стоп. | Plan any adding in advance. If it is not in the plan, the stop must work.
+Zarardan keyin darrov qaytish | Быстрый возврат после убытка | Going back right after a loss
+{} marta zarar bilan yopilgan aksiyaga 3 kun ichida yana kirilgan. | Повторный вход в течение 3 дней в акцию, закрытую с убытком: {} раз. | Re-entered within 3 days a stock closed at a loss: {} times.
+Zarardan keyin shu aksiyaga kamida bir hafta kirmang yoki yangi signal kuting. | После убытка не входите в эту акцию хотя бы неделю или ждите новый сигнал. | After a loss, stay out of that stock for at least a week or wait for a new signal.
+Zararni uzoq ushlash | Долгое удержание убытка | Holding losers too long
+Zarardagi savdo o'rtacha {} kun, foydadagi {} kun ushlangan. | Убыточную сделку держали в среднем {} дн., прибыльную {} дн. | Losing trades were held {} days on average, winning ones {} days.
+Muddat ham belgilang: reja ishlamasa, belgilangan kunda yoping. | Задайте и срок: если план не сработал, закройте в назначенный день. | Set a time limit too: if the plan does not work, close on the set day.
+Juda ko'p savdo | Слишком много сделок | Too many trades
+Oxirgi 30 kunda {} ta savdo yopilgan. | За последние 30 дней закрыто сделок: {}. | {} trades were closed in the last 30 days.
+Haftasiga nechta savdo qilishingizga chegara qo'ying. Har savdo komissiya va shoshilinch qaror degani. | Ограничьте число сделок в неделю. Каждая сделка это комиссия и поспешное решение. | Limit how many trades you make a week. Every trade means a fee and a rushed decision.
+Misol: | Пример: | Example:
+Shu savdolardagi zarar jami: | Общий убыток в этих сделках: | Total loss in these trades:
+Birinchisidan boshlang: keyingi 5 ta savdoda faqat shuni tuzating. | Начните с первой: в следующих 5 сделках исправляйте только её. | Start with the first one: in your next 5 trades fix only that.
+Yana {} ta kichikroq xato bor. | Есть ещё ошибки поменьше: {}. | There are {} smaller mistakes too.
+Takrorlanadigan xato topilmadi. | Повторяющихся ошибок не найдено. | No repeated mistakes found.
+{} ta savdoning stop va TP darajasi noma'lum, stop haqidagi xulosaga ular kirmadi. Yangi savdolarda /stop bilan yozib boring. | Уровни стопа и TP неизвестны у {} сделок, в выводы о стопе они не вошли. В новых сделках записывайте их через /stop. | Stop and TP levels are unknown for {} trades, so they are not in the conclusions about stops. In new trades record them with /stop.
+Bir savdo bir nechta xatoga kirishi mumkin. Chegaralar taxminiy, bu moliyaviy maslahat emas. | Одна сделка может попасть в несколько ошибок. Пороги условные, это не финансовый совет. | One trade can count in several mistakes. The limits are approximate; this is not financial advice.
+Pozitsiyalaringiz va sevimlilar bo'yicha. | По вашим позициям и избранному. | For your positions and favourites.
+Puli yo'lda | Деньги в пути | Payment on the way
+E'lon qilingan ex-dividend kunlari | Объявленные экс-дивидендные даты | Announced ex-dividend dates
+Taxminiy, hali e'lon qilinmagan | Примерно, ещё не объявлено | Estimated, not announced yet
+bitta aksiyaga | на одну акцию | per share
+{} ta × {} = | {} шт. × {} = | {} × {} =
+, to'lov {} | , выплата {} | , paid {}
+Pozitsiyalardan yillik taxmin: | Оценка за год по позициям: | Yearly estimate from positions:
+, soliqqacha | , до налога | , before tax
+Dividend to'lamaydi: | Не платят дивиденды: | Pay no dividend:
+Ma'lumoti hali olinmadi: | Данные ещё не получены: | No data yet:
+Dividend olish uchun aksiyani ex-kundan oldin olgan bo'lish kerak. | Чтобы получить дивиденд, акцию нужно купить до экс-даты. | To get the dividend you must have bought the stock before the ex-date.
+Summa oxirgi to'lovga qarab olingan, yangisi boshqacha bo'lishi mumkin. | Сумма взята по последней выплате, новая может отличаться. | The amount is based on the last payment, the new one may differ.
+AQSH odatda 30% gacha soliq ushlaydi. | США обычно удерживают налог до 30%. | The US usually withholds up to 30% tax.
+O'sha kuni narx ham shunga yaqin tushadi, shuning uchun faqat dividend uchun olish foyda bermaydi. | В этот день и цена падает примерно на столько же, поэтому покупать только ради дивиденда невыгодно. | The price drops by about the same that day, so buying only for the dividend brings no gain.
+Ochiq pozitsiya ham, sevimli aksiya ham yo'q. Pozitsiya qo'shing: | Нет ни открытых позиций, ни избранных акций. Добавьте позицию: | There are no open positions or favourite stocks. Add a position:
+yoki ilovada yulduzchani bosing. | или нажмите звёздочку в приложении. | or tap the star in the app.
+⏳ Dividend ma'lumoti yuklanyapti, yarim daqiqa kuting. | ⏳ Загружаю данные о дивидендах, подождите полминуты. | ⏳ Loading dividend data, please wait half a minute.
+🔕 Eslatmani o'chirish | 🔕 Отключить напоминание | 🔕 Turn the reminder off
+🔔 Eslatmani yoqish | 🔔 Включить напоминание | 🔔 Turn the reminder on
+🔔 Dividend eslatmasi yoqildi: ex-kundan {} kun oldin xabar beraman. | 🔔 Напоминание о дивидендах включено: сообщу за {} дня до экс-даты. | 🔔 Dividend reminder is on: I will tell you {} days before the ex-date.
+🔕 Dividend eslatmasi o'chirildi. | 🔕 Напоминание о дивидендах отключено. | 🔕 Dividend reminder is off.
+Dividend yaqin | Скоро дивиденды | Dividend coming up
+Ex-kun {}: | Экс-дата {}: | Ex-date {}:
+· 💼 sizda bor | · 💼 есть у вас | · 💼 you hold it
+· ⭐ sevimli | · ⭐ избранное | · ⭐ favourite
+Ex-kundan oldin egasi bo'lganlar oladi. Summa oxirgi to'lovga qarab, soliqqacha. Hammasi: | Получат те, кто владеет акцией до экс-даты. Сумма по последней выплате, до налога. Всё: | Those who own it before the ex-date get it. Amount based on the last payment, before tax. All:
 """
 HOLE = re.compile(r"\{(\d?)\}")
 

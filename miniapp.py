@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 from telegram import Bot
 
-from . import ai, app as A, data, news, report, scan, webdata
+from . import ai, app as A, data, news, report, scan, sevimli, webdata
 from .lessons import LESSONS
 from .storage import Store, position_size
 from .til import LANG, LANGS, tr
@@ -91,17 +91,20 @@ def session(now: dt.datetime) -> dict:
 
 # ---------- portfel ----------
 async def prices(bd: dict, tickers: list[str]) -> dict:
-    """Pozitsiyalar uchun 1 yillik kunlik narx, 3 daqiqa saqlanadi."""
-    at, have, hist = bd.get("port") or (0.0, [], {})
-    if have != tickers or time.monotonic() - at > 180:
+    """1 yillik kunlik narx. Har aksiya 3 daqiqa saqlanadi, shuning uchun bir nechta odam birga ochsa ham Yahoo'ga ortiqcha so'rov ketmaydi."""
+    kept, now = bd.setdefault("px", {}), time.monotonic()
+    for t in [t for t, (till, _) in kept.items() if till < now]:
+        del kept[t]
+    need = [t for t in tickers if t not in kept]
+    if need:
         try:
-            hist = await asyncio.to_thread(data.histories, tickers, "1y") if tickers else {}
+            got = await asyncio.to_thread(data.histories, need, "1y")
         except Exception as e:      # Yahoo cheklasa ham ilova ochilsin
-            log.warning("portfel narxlari olinmadi: %s", e)
-            hist = {}
-        if len(hist) == len(tickers):
-            bd["port"] = (time.monotonic(), tickers, hist)
-    return hist
+            log.warning("ilova narxlari olinmadi: %s", e)
+            got = {}
+        now = time.monotonic()
+        kept.update({t: (now + (180 if t in got else 30), got.get(t)) for t in need})      # kelmagani yarim daqiqadan keyin qayta so'raladi
+    return {t: kept[t][1] for t in tickers if t in kept and kept[t][1] is not None}
 
 
 def portfolio(rows: list, hist: dict, names: dict[str, str]) -> dict:
@@ -135,15 +138,25 @@ def portfolio(rows: list, hist: dict, names: dict[str, str]) -> dict:
 async def state(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     s: Store = A.view(bd)
     i = dt.date.today().toordinal() % len(LESSONS)
-    rows = s.positions()
-    hist = await prices(bd, sorted({r["ticker"] for r in rows}))
-    names = {r["ticker"]: r["name"] for r in s.run("SELECT ticker, json_extract(body,'$.name') AS name FROM companies WHERE ticker IN "
-                                                   "(SELECT ticker FROM positions)")}
-    j = s.stats()
+    rows, favs, own = s.positions(), sevimli.favs(s), sevimli.own(s)
+    hist = await prices(bd, own)
+    names = {r["ticker"]: r["name"] for r in s.run(f"SELECT ticker, json_extract(body,'$.name') AS name FROM companies WHERE ticker IN ({','.join('?' * len(own))})", *own)}
+    j, day = s.stats(), dt.datetime.now(NEW_YORK).date()
+    held = {r["ticker"] for r in rows}
+    spread = A.qulaylik.spread(s, bd, {t: float(h["Close"].iloc[-1]) for t, h in hist.items()}) if held else {}
     return {"lang": A.lang_of(s, uid), "market": session(dt.datetime.now(dt.timezone.utc)), "port": portfolio(rows, hist, names),
             "journal": j and {**{k: v for k, v in j.items() if k != "last"},
                               "last": [{"t": r["ticker"], "q": r["qty"], "d": r["closed"], "pnl": r["qty"] * (r["exit"] - r["entry"])} for r in j["last"]]},
-            "capital": float(s.get("capital", "0")), "risk": float(s.get("risk", "1")), "lesson": [tr(x) for x in LESSONS[i]]}
+            "capital": float(s.get("capital", "0")), "risk": float(s.get("risk", "1")), "lesson": [tr(x) for x in LESSONS[i]],
+            "lessons": [[tr(x) for x in l] for l in LESSONS], "favs": [quote_row(t, names.get(t, ""), hist.get(t)) for t in favs], "alerts": sevimli.alerts(s), "remind": sevimli.reminded(s),
+            "reports": [r | {"held": r["t"] in held} for r in sevimli.reports(s, own, day, day + dt.timedelta(days=sevimli.AHEAD))],
+            "spread": [[tr(k), sum(v.values()), list(v)] for k, v in spread.items()], "results": bool(A.xizmat.results(bd["store"]))}
+
+
+def quote_row(t: str, name: str, h: object) -> dict:
+    """Sevimlilar qatori: narx, kunlik o'zgarish va kichik grafik."""
+    c = [] if h is None else [round(float(x), 2) for x in h["Close"].tail(30)]
+    return {"t": t, "n": name, "p": c[-1] if c else None, "chg": round(c[-1] / c[-2] - 1, 4) if len(c) > 1 else None, "hist": c}
 
 
 async def rows(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
@@ -153,6 +166,10 @@ async def rows(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     if A.guest():
         seen = {r["ticker"] for r in s.run(s.scope)}
         done["rows"] = [r for r in done.get("rows", []) if r["t"] in seen]
+    more = {r["ticker"]: r for r in s.run("SELECT ticker, json_extract(body,'$.sector') AS s, json_extract(body,'$.market_cap') AS cap, json_extract(body,'$.div_yield') AS div FROM companies")}
+    for r in done.get("rows", []):
+        if x := more.get(r["t"]):
+            r.update(s=x["s"], cap=x["cap"] and round(x["cap"]), div=x["div"] and round(x["div"], 4))
     return {"lists": {n: s.watchlist(n) for n in scan.LISTS}, "busy": bd["scan_lock"].locked(), "at": done.get("at"), "rows": done.get("rows", []),
             "least": int(s.get("least", str(scan.LEAST)))}
 
@@ -164,7 +181,9 @@ async def stock(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     t, p, cap, size = x["t"], x["plan"], float(s.get("capital", "0")), None
     if cap and p and p["stop"] < p["entry"]:
         size = position_size(cap, float(s.get("risk", "1")), p["entry"], p["stop"], a.max_position)
-    return x | {"why": tr(x["why"]), "halal": x["halal"] | {"why": tr(x["halal"]["why"]), "checks": [[st, tr(w)] for st, w in x["halal"]["checks"]]}, "pro": [tr(w) for w in x["pro"]], "con": [tr(w) for w in x["con"]], "size": size, "cap": tr(report.big(a.company.market_cap)),
+    h = a.company.history
+    days = [] if h is None else [[str(d.date()), round(float(v), 2)] for d, v in h["Close"].tail(504).items()]
+    return x | {"days": days, "sector": tr(A.qulaylik.SECTORS.get(x["s"], x["s"])), "div": a.company.div_yield, "why": tr(x["why"]), "halal": x["halal"] | {"why": tr(x["halal"]["why"]), "checks": [[st, tr(w)] for st, w in x["halal"]["checks"]]}, "pro": [tr(w) for w in x["pro"]], "con": [tr(w) for w in x["con"]], "size": size, "cap": tr(report.big(a.company.market_cap)),
                 "verdict": a.verdict, "gate_text": [tr(report.gate_text(a, g)) for g in a.gates], "notes": [tr(w) for w in report.warnings(a)],
                 "lists": [n for n in scan.LISTS if t in s.watchlist(n)]}
 
@@ -228,11 +247,20 @@ async def ask(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     return {"a": await ai.ask(text)}
 
 
+TOPIC = re.compile(r"\bfed\b|federal reserve|powell|interest rate|rate (?:cut|hike)|inflation|\bcpi\b|\bpce\b|jobs report|payroll|unemployment|\bgdp\b|tariff|treasury|recession|econom", re.I)
+
+
+def headline(i: news.Item, title: str) -> dict:
+    """Bitta xabar. kind: firm - yirik kompaniya haqida, econ - iqtisodiyot va Fed, bozor - qolgani."""
+    return {"t": title, "who": i.who, "url": i.url, "at": i.at.timestamp(), "firm": i.firm,
+            "kind": "firm" if i.firm else "econ" if i.who == "Federal Reserve" or TOPIC.search(i.title) else "bozor"}
+
+
 async def feed(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     s = A.view(bd)
     p, lang, end = A.open_pack(await A.get_pack(bd), s), LANG.get(), dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=8)
     return {"market": [[tr(n), v, c] for n, v, c in p.market],
-            "items": [{"t": t, "who": i.who, "url": i.url, "at": i.at.timestamp()} for i, t in news.headlines(p, lang)],
+            "items": [headline(i, t) for i, t in news.headlines(p, lang)], "all": [headline(i, i.title) for i in p.items],
             "events": [{"at": e.at.timestamp(), "n": tr(e.name), "last": e.show(e.last)} for e in p.events if e.at < end][:10],
             "earnings": [{"at": at.timestamp(), "t": t, "n": n} for at, t, n in sorted(p.earnings)[:15]],
             "calendar_ok": p.calendar_ok, "error": tr(p.error)}
@@ -256,7 +284,7 @@ async def lang(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     return {}
 
 
-API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)}
+API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)} | sevimli.API
 
 
 async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple[int, dict]:

@@ -30,12 +30,18 @@ CREATE TABLE IF NOT EXISTS cards(ticker TEXT PRIMARY KEY, st TEXT NOT NULL, rank
 CREATE TABLE IF NOT EXISTS posted(id INTEGER PRIMARY KEY AUTOINCREMENT, chan TEXT NOT NULL, ticker TEXT NOT NULL, at TEXT NOT NULL, price REAL NOT NULL,
   stop REAL NOT NULL, tp1 REAL NOT NULL, msg INTEGER NOT NULL, seen TEXT NOT NULL, state TEXT NOT NULL DEFAULT '', closed TEXT, exit REAL, r REAL,
   told INTEGER NOT NULL DEFAULT 0, week TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS dividends(ticker TEXT PRIMARY KEY, day TEXT NOT NULL, body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS takliflar(uid TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS kelganlar(who TEXT PRIMARY KEY, code TEXT NOT NULL, at TEXT NOT NULL, live INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS halal(ticker TEXT PRIMARY KEY, status TEXT NOT NULL, day TEXT NOT NULL);
 """
 # halal: egasiga oxirgi aytilgan holat va kuni
 # posted: kanalga chiqqan signallar. at va seen: UTC vaqt, narx shu paytgacha tekshirilgan; state: '' ochiq, tp, stop, vaqt; week: hisobotga kirgan kuni
+# takliflar: kimning havolasi; kelganlar: shu havoladan birinchi marta kelganlar, who akkaunt raqamining xeshi, live: botdan foydalana boshlagan
+# journal.plan: 1 bo'lsa, stop va tp savdo yopilgan paytda yozib olingan (24-versiyadan), 0 bo'lsa, noma'lum
 # acct: 0 qo'lda kiritilgan, 1 va 2 IBKR hisoblari; ibkr=1: jurnalga IBKR'dan tushgan
-ADDED = (("positions", "acct"), ("journal", "ibkr"))
+FLAG = "INTEGER NOT NULL DEFAULT 0"
+ADDED = (("positions", "acct", FLAG), ("journal", "ibkr", FLAG), ("journal", "plan", FLAG), ("journal", "stop", "REAL"), ("journal", "tp", "REAL"))
 
 
 class Store:
@@ -48,9 +54,9 @@ class Store:
         if cols and "green" not in cols:        # rejalar har kuni qayta hisoblanadi, eski jadvalni saqlash shart emas
             self.run("DROP TABLE signals")
         self.db.executescript(SCHEMA)
-        for table, col in ADDED:
+        for table, col, kind in ADDED:
             if col not in [r["name"] for r in self.run(f"PRAGMA table_info({table})")]:
-                self.run(f"ALTER TABLE {table} ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+                self.run(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
         if self.run("SELECT 1 FROM sqlite_master WHERE name='watch'"):      # 1-versiyadagi bitta ro'yxat
             self.run("INSERT OR IGNORE INTO lists SELECT 1, ticker FROM watch")
             self.run("DROP TABLE watch")
@@ -147,8 +153,8 @@ class Store:
                 if q <= 1e-9:
                     break
                 pnl += q * (price - r["entry"])
-                self.db.execute("INSERT INTO journal(ticker,qty,entry,exit,opened) VALUES(?,?,?,?,?)",
-                                (ticker, q, r["entry"], price, r["opened"]))
+                self.db.execute("INSERT INTO journal(ticker,qty,entry,exit,opened,stop,tp,plan) VALUES(?,?,?,?,?,?,?,1)",
+                                (ticker, q, r["entry"], price, r["opened"], r["stop"], r["tp"]))
                 if r["qty"] - q <= 1e-9:
                     self.db.execute("DELETE FROM positions WHERE id=?", (r["id"],))
                 else:
@@ -171,7 +177,7 @@ class Guest(Store):
     """Mehmonning o'z bazasi, alohida faylda. Umumiy bazadan faqat ommaviy qismi (kartalar, hisobotlar, 1-ro'yxat) o'qiladi, unga yozib bo'lmaydi.
     Egasining pozitsiya, jurnal, savdo va sozlamalariga so'rov SQLite darajasida rad etiladi."""
     scope = "SELECT ticker FROM shared.lists WHERE list=1"
-    PUBLIC = ("cards", "companies", "lists")
+    PUBLIC = ("cards", "companies", "lists", "dividends")
     KEYS = ("web_rows", "app_host")          # umumiy sozlamalardan ko'rinadiganlari
     LIMITS = {"alerts": 10, "positions": 30, "lists": 60}
 
@@ -180,11 +186,11 @@ class Guest(Store):
         self.path, self.main = path, main
         self.db = sqlite3.connect(path, check_same_thread=False, uri=True)
         self.db.row_factory = sqlite3.Row
-        own = [x for x in SCHEMA.split(";") if x.strip() and not re.search(r"EXISTS (cards|companies)\(", x)]
+        own = [x for x in SCHEMA.split(";") if x.strip() and not re.search(r"EXISTS (cards|companies|dividends|takliflar|kelganlar)\(", x)]
         self.db.executescript(";".join(own))
-        for table, col in ADDED:
+        for table, col, kind in ADDED:
             if col not in [r["name"] for r in self.run(f"PRAGMA table_info({table})")]:
-                self.run(f"ALTER TABLE {table} ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+                self.run(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
         for t, n in self.LIMITS.items():
             self.run(f"CREATE TRIGGER IF NOT EXISTS cap_{t} BEFORE INSERT ON {t} WHEN (SELECT count(*) FROM {t}) >= {n} BEGIN SELECT RAISE(ABORT, 'chegara'); END")
         self.run("ATTACH ? AS shared", main.resolve().as_uri() + "?mode=ro")
