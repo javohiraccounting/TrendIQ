@@ -39,7 +39,7 @@ if not __package__:     # "python app.py" deb, fayllar papkasiz yuklangan holda 
     main()
     sys.exit()
 
-from . import ai, calc, charts, darslik, data, gates, ibkr, miniapp, news, report, royxat as royxat524, scan, signallar, taymfreym, webdata
+from . import ai, birja, calc, charts, darslik, data, gates, ibkr, miniapp, news, report, royxat as royxat524, scan, signallar, taymfreym, webdata
 from .lessons import LESSONS
 from .model import Company
 from .report import usd
@@ -82,7 +82,7 @@ COMMANDS = [
     ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 27
+VERSION = 29
 CARDS = "8"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -2284,6 +2284,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     app.job_queue.run_repeating(watch_prices, interval=180, first=15)
     app.job_queue.run_repeating(crypto_job, interval=60, first=40)
     app.job_queue.run_repeating(newsroom, interval=300, first=30)
+    app.job_queue.run_repeating(birja.job, interval=birja.STEP, first=60)
     app.job_queue.run_repeating(ibkr_job, interval=900, first=45)
     app.job_queue.run_repeating(first_cards, interval=600, first=20)
     app.job_queue.run_daily(daily, dt.time(18, 0, tzinfo=TASHKENT), job_kwargs={"misfire_grace_time": 3600})

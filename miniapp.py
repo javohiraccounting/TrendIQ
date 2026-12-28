@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 from telegram import Bot
 
-from . import ai, app as A, bolim, data, news, report, scan, sevimli, webdata
+from . import ai, app as A, birja, bolim, data, news, report, scan, sevimli, webdata
 from .lessons import LESSONS
 from .storage import Store, position_size
 from .til import LANG, LANGS, tr
@@ -284,7 +284,7 @@ async def lang(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     return {}
 
 
-API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)} | sevimli.API | bolim.API
+API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)} | sevimli.API | bolim.API | birja.API
 
 
 async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple[int, dict]:
@@ -299,7 +299,7 @@ async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple
     bolim.ME.set(json.loads(dict(parse_qsl(init))["user"]))
     if A.guest():
         A.qulaylik.visit(s, uid, "ilova", once=True)
-        if name not in ("state", "rows", "feed", "signals", "events"):       # ilovani ochishning o'zi emas, biror ish qilgani hisoblanadi
+        if name not in ("state", "rows", "feed", "signals", "events", "uz"):       # ilovani ochishning o'zi emas, biror ish qilgani hisoblanadi
             await A.imkon.alive(bot, bd, uid)
     if name not in API:
         return 404, {"error": "404"}
