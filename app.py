@@ -82,8 +82,8 @@ COMMANDS = [
     ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 25
-CARDS = "5"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
+VERSION = 27
+CARDS = "7"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
@@ -2258,11 +2258,13 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     app.bot_data.update(store=Store(db), db=db, guests=OrderedDict(), code=new_code(), wrong=0, files=db.parent / "darslar",
                         scan_lock=asyncio.Lock(), news_lock=asyncio.Lock(), ibkr_lock=asyncio.Lock(), crypto_lock=asyncio.Lock(), week_lock=asyncio.Lock(), pause=1.0, seen={})
     if seed:
-        for folder in dict.fromkeys((seed, ROOT / "seed", ROOT, HERE)):      # fayllar papkali ham, papkasiz ham yuklangan bo'lishi mumkin
-            app.bot_data["store"].seed(folder)
         app.bot_data["store"].add_once("royxat524", royxat524.TICKERS)
         app.bot_data["store"].add_once("royxat665", royxat524.HALOL)
         app.bot_data["store"].add_once("royxat679", royxat524.YUBORGAN)
+        app.bot_data["store"].add_once("royxat1000", royxat524.MINGTA)
+        app.bot_data["store"].add_once("royxat1314", royxat524.KICHIK + royxat524.CHETEL)
+        for folder in dict.fromkeys((seed, ROOT / "seed", ROOT, HERE)):      # fayllar papkali ham, papkasiz ham yuklangan bo'lishi mumkin. Ro'yxatdan keyin: yangilarining hisoboti ham shu yerda
+            app.bot_data["store"].seed(folder)
         app.bot_data["store"].recheck("qayta19")
     qulaylik.prepare(app.bot_data["store"])
     if app.bot_data["store"].get("cards_v") != CARDS:

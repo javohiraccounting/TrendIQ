@@ -1251,6 +1251,7 @@ Ikkinchi hisobingiz alohida login bilan ochilsa, xuddi shu ishni o'sha loginda q
 <b>dastlab mos</b> | <b>предварительно подходит</b> | <b>passes first check</b>
 <b>tekshirish kerak</b> | <b>нужно проверить</b> | <b>needs checking</b>
 <b>mos emas</b> | <b>не подходит</b> | <b>does not pass</b>
+Foizli qarz: kapitalizatsiyaning {} qismi, chegara 30%. Yillik hisobotda esa {}, raqamlar bir-biriga mos emas | Процентный долг: {} капитализации, предел 30%. Но в годовом отчёте {}, цифры не сходятся | Interest-bearing debt: {} of market cap, limit 30%. The annual report shows {}, the figures do not match
 Foizli qarz: kapitalizatsiyaning {} qismi, chegara 30% | Процентный долг: {} капитализации, предел 30% | Interest-bearing debt: {} of market cap, limit 30%
 . O'rtacha kapitalizatsiya bo'yicha {}, ya'ni chegara atrofida | . По средней капитализации {}, то есть около предела | . On average market cap it is {}, so close to the limit
 . Ijara majburiyatisiz chegaradan past | . Без арендных обязательств ниже предела | . Below the limit without lease obligations
@@ -1289,6 +1290,22 @@ xarid kreditlari va o'yinlar | кредиты на покупки и игры | 
 banklar uchun dasturlar | программы для банков | software for banks
 banklar uchun kredit dasturlari | кредитные программы для банков | loan software for banks
 sug'urta kompaniyalari uchun dasturlar | программы для страховых компаний | software for insurers
+tanishuv ilovasi | приложение для знакомств | dating app
+kruiz kemalari va kurortlardagi xizmatlar | услуги на круизных лайнерах и курортах | services on cruise ships and at resorts
+aeroportlardagi mehmonxona va do'konlar | гостиницы и магазины в аэропортах | hotels and shops at airports
+uy xaridorlariga kredit va sug'urta | кредиты и страхование для покупателей домов | loans and insurance for home buyers
+ijarachilar uchun sug'urta xizmati | страхование для арендаторов | insurance for renters
+uy jihozlari uchun sug'urtaga o'xshash kafolat | гарантия на домашнюю технику, похожая на страхование | home warranties similar to insurance
+sug'urta kompaniyalari uchun xizmatlar | услуги для страховых компаний | services for insurers
+pul o'tkazmasi mijozlariga avans | авансы клиентам денежных переводов | advances to money transfer customers
+reklama tarmog'i | рекламная сеть | ad network
+sug'urta va kredit kompaniyalari uchun reklama | реклама для страховых и кредитных компаний | advertising for insurers and lenders
+alkogolli shokoladlar ham sotadi | продаёт и шоколад с алкоголем | also sells chocolate with alcohol
+qarz beruvchilar uchun kredit tarixi xizmati | кредитные истории для кредиторов | credit data for lenders
+o'yinlar va multfilmlar | игры и мультфильмы | games and animation
+kannabis | каннабис | cannabis
+kriptovalyuta qazish uskunalari | оборудование для майнинга криптовалют | cryptocurrency mining equipment
+mahsulotlarida jelatin bo'lishi mumkin | в продуктах может быть желатин | its products may contain gelatin
 Soha: {}. Taqiqlangan sohalar ro'yxatida emas | Отрасль: {}. Не входит в список запретных | Industry: {}. Not on the prohibited list
 Soha: ma'lumot yo'q | Отрасль: нет данных | Industry: no data
 Soha va moliyaviy nisbatlar chegarada | Отрасль и финансовые показатели в пределах нормы | Industry and financial ratios are within limits

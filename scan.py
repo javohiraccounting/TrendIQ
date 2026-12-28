@@ -14,7 +14,7 @@ from .report import usd
 
 LISTS = (1, 2)
 NEAR, MIN_RR = 1.03, technical.MIN_RR
-MAX_AGE, DAILY_REFRESH, TOP, LEAST = 7, 120, 10, 4
+MAX_AGE, DAILY_REFRESH, TOP, LEAST = 7, 330, 10, 4
 FUND = "fond"
 HALAL = {halal.OK: "☪️ AAOIFI: dastlab mos", halal.CHECK: "☪️ AAOIFI: tekshirish kerak", halal.NO: "☪️ AAOIFI: mos emas"}
 

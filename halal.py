@@ -27,7 +27,19 @@ KNOWN = {
     "ARKO": "do'konlarida alkogol va tamaki sotiladi", "SRAD": "qimor kompaniyalari uchun ma'lumot xizmati", "DAVE": "bank xizmatlari va qarz berish",
     "TOST": "savdogarlarga avans va kreditlar", "ADP": "mijozlar pulidan foiz daromadi", "PAYC": "mijozlar pulidan foiz daromadi", "PAYX": "mijozlar pulidan foiz daromadi",
     "AGYS": "mehmonxona va kazinolar uchun dasturlar", "JOE": "mehmonxona va dam olish joylari", "HBNB": "mehmonxona va dam olish joylari", "CCEP": "alkogolli ichimliklar ham sotadi",
-    "SNA": "asbob xaridorlariga kredit berish", "PLUS": "uskunalarni kreditga berish"}
+    "SNA": "asbob xaridorlariga kredit berish", "PLUS": "uskunalarni kreditga berish",
+    "TTMI": "mudofaa buyurtmalari", "LASR": "mudofaa buyurtmalari", "OPLN": "avtokreditlar", "IDT": "savdogarlarga avans va kreditlar",
+    "GRND": "tanishuv ilovasi", "OSW": "kruiz kemalari va kurortlardagi xizmatlar", "OMAB": "aeroportlardagi mehmonxona va do'konlar", "CVCO": "uy xaridorlariga kredit va sug'urta",
+    "APPF": "ijarachilar uchun sug'urta xizmati", "FTDR": "uy jihozlari uchun sug'urtaga o'xshash kafolat", "EXLS": "sug'urta kompaniyalari uchun xizmatlar", "RELY": "pul o'tkazmasi mijozlariga avans",
+    "MGNI": "reklama tarmog'i", "TR": "mahsulotlarida jelatin bo'lishi mumkin",
+    "QNST": "sug'urta va kredit kompaniyalari uchun reklama", "CRTO": "reklama tarmog'i", "PUBM": "reklama tarmog'i", "TH": "mehmonxona va dam olish joylari",
+    "LSPD": "savdogarlarga avans va kreditlar", "FEIM": "mudofaa buyurtmalari", "AMSC": "mudofaa buyurtmalari",
+    "LVMUY": "alkogolli ichimliklar ham sotadi", "CHLSY": "alkogolli shokoladlar ham sotadi", "MHVIY": "mudofaa buyurtmalari", "IHICY": "mudofaa buyurtmalari",
+    "NECPY": "mudofaa buyurtmalari", "MIELY": "mudofaa buyurtmalari", "GHM": "mudofaa buyurtmalari", "XTND": "mudofaa buyurtmalari",
+    "TLS": "mudofaa buyurtmalari", "SIEGY": "uskunalarni kreditga berish", "EXPGY": "qarz beruvchilar uchun kredit tarixi xizmati", "NRILY": "banklar uchun dasturlar",
+    "MITK": "banklar uchun dasturlar", "OSPN": "banklar uchun dasturlar", "NCBDY": "o'yinlar va multfilmlar", "ACB": "kannabis",
+    "LEGH": "uy xaridorlariga kredit va sug'urta", "DSP": "reklama tarmog'i", "PUBGY": "reklama tarmog'i", "MLSPF": "mudofaa buyurtmalari",
+    "OLCLY": "mehmonxona va dam olish joylari", "ANYYY": "aeroportlardagi mehmonxona va do'konlar", "DRPRY": "avtokreditlar", "BGIN": "kriptovalyuta qazish uskunalari"}
 
 
 def caps(c: Company) -> list[float]:
@@ -47,6 +59,9 @@ def debt_check(c: Company, cap: list[float]) -> tuple[str, str]:
     text = f"Foizli qarz: kapitalizatsiyaning {now:.1%} qismi, chegara 30%"
     if min(core) > LIMIT:
         return NO, text
+    year = next((x for x in reversed(c.annual.get("debt") or []) if x is not None), None)
+    if year and debt < year / 2 and year / cap[0] > LIMIT:      # Yahoo choraklikda qarzning bir qismini tashlab ketadi (masalan VONOY, VFS)
+        return CHECK, text + f". Yillik hisobotda esa {year / cap[0]:.1%}, raqamlar bir-biriga mos emas"
     if max(core) > LIMIT:
         return CHECK, text + f". O'rtacha kapitalizatsiya bo'yicha {debt / cap[1]:.1%}, ya'ni chegara atrofida"
     if max(debt / x for x in cap) > LIMIT:

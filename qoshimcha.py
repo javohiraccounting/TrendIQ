@@ -20,6 +20,7 @@ from telegram.error import TelegramError
 from . import ai, app as A, charts, data, halal, news, report, scan, signallar, taymfreym, technical
 from .model import Company
 from .report import HICON, usd
+from .royxat import CHETEL
 from .storage import Store
 from .til import LANG, tr
 
@@ -486,8 +487,9 @@ def signal_post(n: int, x: dict, r: dict, price: float) -> str:
 
 
 def lawful(x: dict) -> bool:
-    """Kanal qoidasi: faqat AAOIFI bo'yicha dastlab mos aksiyalar. Tekshirish kerak va mos emaslar chiqmaydi."""
-    return x["halal"] == halal.OK and not x["fund"]
+    """Kanal qoidasi: faqat AAOIFI bo'yicha dastlab mos aksiyalar. Tekshirish kerak va mos emaslar chiqmaydi.
+    OTC'dagi chet el kompaniyalari ham chiqmaydi: sinovda ularning signali zarar ko'rsatgan."""
+    return x["halal"] == halal.OK and not x["fund"] and x["t"] not in CHETEL
 
 
 def firms(s: Store) -> dict[str, tuple[str, bool]]:
