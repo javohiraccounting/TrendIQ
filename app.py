@@ -83,7 +83,7 @@ COMMANDS = [
 ]
 
 VERSION = 27
-CARDS = "7"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
+CARDS = "8"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP
@@ -1272,7 +1272,7 @@ async def watch_prices(ctx: Ctx) -> None:
     if hits:
         cards = {r["ticker"]: signallar.load(s, r["ticker"]) for r, _ in hits}
         conf = await qoshimcha.confirmed([r["ticker"] for r, _ in hits])
-        await kunlik.entry_note(ctx.bot, ctx.bot_data, scan.alert(hits, {t: x["pro"] for t, x in cards.items() if x}, conf), hits, conf)
+        await kunlik.entry_note(ctx.bot, ctx.bot_data, scan.alert(hits, {t: x["pro"] for t, x in cards.items() if x}, conf, {t: x["con"] for t, x in cards.items() if x}), hits, conf)
         for r, _ in hits:
             s.run("UPDATE signals SET told=? WHERE ticker=?", 1 if conf.get(r["ticker"], {"ok": False})["ok"] else 2, r["ticker"])
         await qoshimcha.channel_alert(ctx.bot, s, hits, cards, conf)
@@ -2267,6 +2267,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
             app.bot_data["store"].seed(folder)
         app.bot_data["store"].recheck("qayta19")
     qulaylik.prepare(app.bot_data["store"])
+    data.saved = app.bot_data["store"].company
     if app.bot_data["store"].get("cards_v") != CARDS:
         signallar.expire(app.bot_data["store"])
     app.add_handler(TypeHandler(Update, guard), group=-1)

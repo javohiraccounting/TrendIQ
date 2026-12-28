@@ -133,6 +133,10 @@ class Store:
     def companies(self) -> dict[str, tuple[str, Company]]:
         return {r["ticker"]: (r["day"], Company(**json.loads(r["body"]))) for r in self.run("SELECT * FROM companies")}
 
+    def company(self, ticker: str) -> Company | None:
+        r = self.run("SELECT body FROM companies WHERE ticker=?", ticker)
+        return Company(**json.loads(r[0]["body"])) if r else None
+
     def positions(self) -> list[sqlite3.Row]:
         return self.run("SELECT * FROM positions ORDER BY ticker, id")
 

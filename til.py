@@ -1166,6 +1166,9 @@ Rentabelligi yaxshi | Хорошая рентабельность | Good profita
 Rentabelligi past | Низкая рентабельность | Low profitability
 Kompaniya o'syapti | Компания растёт | The company is growing
 O'sishi sust | Слабый рост | Weak growth
+Yahoo hozir to'liq javob bermadi: oxirgi saqlangan hisobot bugungi narx bilan ko'rsatildi | Yahoo сейчас ответил не полностью: показан последний сохранённый отчёт с сегодняшней ценой | Yahoo did not answer in full just now: the last saved report is shown with today's price
+Hisobot valyutasi aniqlanmadi: chet el kompaniyasi bo'lsa, baholash raqamlariga tayanmang | Валюта отчёта не определена: если компания иностранная, не полагайтесь на оценку | The report currency is unknown: if the company is foreign, do not rely on the valuation
+Xavfi yuqori: xavf bali {}/100, yuqorisi xavfsizroq | Высокий риск: балл {}/100, чем выше, тем безопаснее | High risk: score {}/100, higher is safer
 (tushum yiliga {}) | (выручка {} в год) | (revenue {} a year)
 Sog'lik darvozasidan o'tmadi | Не пройден критерий здоровья | Failed the health gate
 Rentabellik darvozasidan o'tmadi | Не пройден критерий рентабельности | Failed the profitability gate
@@ -1294,6 +1297,8 @@ tanishuv ilovasi | приложение для знакомств | dating app
 kruiz kemalari va kurortlardagi xizmatlar | услуги на круизных лайнерах и курортах | services on cruise ships and at resorts
 aeroportlardagi mehmonxona va do'konlar | гостиницы и магазины в аэропортах | hotels and shops at airports
 uy xaridorlariga kredit va sug'urta | кредиты и страхование для покупателей домов | loans and insurance for home buyers
+uy xaridorlari va dilerlarga kredit | кредиты покупателям домов и дилерам | loans to home buyers and dealers
+hamkor kompaniyalarga kredit berish | кредиты компаниям-партнёрам | loans to partner companies
 ijarachilar uchun sug'urta xizmati | страхование для арендаторов | insurance for renters
 uy jihozlari uchun sug'urtaga o'xshash kafolat | гарантия на домашнюю технику, похожая на страхование | home warranties similar to insurance
 sug'urta kompaniyalari uchun xizmatlar | услуги для страховых компаний | services for insurers

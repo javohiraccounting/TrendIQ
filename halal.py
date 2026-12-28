@@ -38,7 +38,7 @@ KNOWN = {
     "NECPY": "mudofaa buyurtmalari", "MIELY": "mudofaa buyurtmalari", "GHM": "mudofaa buyurtmalari", "XTND": "mudofaa buyurtmalari",
     "TLS": "mudofaa buyurtmalari", "SIEGY": "uskunalarni kreditga berish", "EXPGY": "qarz beruvchilar uchun kredit tarixi xizmati", "NRILY": "banklar uchun dasturlar",
     "MITK": "banklar uchun dasturlar", "OSPN": "banklar uchun dasturlar", "NCBDY": "o'yinlar va multfilmlar", "ACB": "kannabis",
-    "LEGH": "uy xaridorlariga kredit va sug'urta", "DSP": "reklama tarmog'i", "PUBGY": "reklama tarmog'i", "MLSPF": "mudofaa buyurtmalari",
+    "LEGH": "uy xaridorlariga kredit va sug'urta", "SKY": "uy xaridorlari va dilerlarga kredit", "ZTO": "hamkor kompaniyalarga kredit berish", "DSP": "reklama tarmog'i", "PUBGY": "reklama tarmog'i", "MLSPF": "mudofaa buyurtmalari",
     "OLCLY": "mehmonxona va dam olish joylari", "ANYYY": "aeroportlardagi mehmonxona va do'konlar", "DRPRY": "avtokreditlar", "BGIN": "kriptovalyuta qazish uskunalari"}
 
 

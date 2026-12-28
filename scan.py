@@ -119,7 +119,7 @@ def short_day(day: str) -> bool:
 
 
 def levels(p: dict, price: float | None = None) -> str:
-    return f"Kirish {usd(p['entry'])} · Stop {usd(p['stop'])} · TP1 {usd(p['tp1'])} · TP2 {usd(p['tp2'])} · f/r {p['rr'] if price is None else reward(p, price):.1f}"
+    return f"Kirish {usd(p['entry'])} · Stop {usd(p['stop'])} · TP1 {usd(p['tp1'])} · TP2 {usd(p['tp2'])} · f/r {p['rr'] if price is None else reward(p, price):.1f}" + (" (hozirgi narxdan)" if price is not None and in_zone(price, p["entry"], p["stop"]) else "")
 
 
 def stale(saved: dict[str, tuple[str, Company]], tickers: list[str], today: dt.date) -> list[str]:
@@ -211,13 +211,14 @@ def sign(conf: dict) -> str:
     return f"⏳ Hozircha KUTING, tasdiq yo'q ({len(seen)}/3). Kelsa, alohida xabar beraman"
 
 
-def alert(hits: list[tuple[dict, float]], why: dict[str, list[str]] | None = None, conf: dict[str, dict] | None = None) -> str:
-    """Bir vaqtda tushgan signallar bitta xabarda, kuchlisi oldinda. conf: taymfreym.confirm natijalari."""
+def alert(hits: list[tuple[dict, float]], why: dict[str, list[str]] | None = None, conf: dict[str, dict] | None = None, against: dict[str, list[str]] | None = None) -> str:
+    """Bir vaqtda tushgan signallar bitta xabarda, kuchlisi oldinda. conf: taymfreym.confirm natijalari, why va against: kartadagi plyus va minuslar.
+    Qimmatligi izohda (note) bor, shuning uchun minuslarda takrorlanmaydi."""
     hits.sort(key=lambda x: (-x[0]["green"], -reward(*x)))
     yes = any((conf or {}).get(r["ticker"], {}).get("ok") for r, _ in hits)
     L = [("🟢 <b>KIRISH</b>" if yes else "🟡 <b>KUTISH</b>") + " · <b>Narx kirish zonasiga tushdi</b>"]
     for r, p in hits[:TOP]:
-        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}" + ("" if not conf or r["ticker"] not in conf or len(hits) < 2 else " · KIRISH" if conf[r["ticker"]]["ok"] else " · KUTISH"), levels(r, p), *([sign(conf[r["ticker"]])] if conf and r["ticker"] in conf else []), esc(r["note"])] + [f"✅ {esc(x)}" for x in (why or {}).get(r["ticker"], [])[:3]]
+        L += ["", f"<b>{r['ticker']}</b> hozir {usd(p)}" + ("" if not conf or r["ticker"] not in conf or len(hits) < 2 else " · KIRISH" if conf[r["ticker"]]["ok"] else " · KUTISH"), levels(r, p), *([sign(conf[r["ticker"]])] if conf and r["ticker"] in conf else []), esc(r["note"])] + [f"✅ {esc(x)}" for x in (why or {}).get(r["ticker"], [])[:3]] + [f"⚠️ {esc(x)}" for x in [y for y in (against or {}).get(r["ticker"], []) if not y.startswith("Modellar bo'yicha qimmat")][:3]]
     if hits[TOP:]:
         L += ["", "<b>Yana:</b>"] + [f"{r['ticker']} kirish {usd(r['entry'])}, stop {usd(r['stop'])}, TP1 {usd(r['tp1'])}" for r, _ in hits[TOP:]]
     r = hits[0][0]

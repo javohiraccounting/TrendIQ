@@ -19,6 +19,10 @@ _tnx: list = [0.0, None]
 _peers: dict[str, tuple[float, dict | None]] = {}
 
 
+SAVED = "Yahoo hozir to'liq javob bermadi: oxirgi saqlangan hisobot bugungi narx bilan ko'rsatildi"
+UNSURE = "Hisobot valyutasi aniqlanmadi: chet el kompaniyasi bo'lsa, baholash raqamlariga tayanmang"
+
+
 class DataError(Exception):
     """Foydalanuvchiga ko'rsatsa bo'ladigan xato."""
 
@@ -200,6 +204,11 @@ def reprice(c: Company, h: pd.DataFrame) -> Company:
     return replace(c, price=p, market_cap=c.market_cap * p / c.price if c.market_cap else None, history=h)
 
 
+def saved(ticker: str) -> Company | None:
+    """Skaner saqlagan to'liq hisobot. app.build bazaga ulab qo'yadi."""
+    return None
+
+
 def fetch(ticker: str, peers: bool = True, history: bool = True) -> Company:
     import yfinance as yf
     t = norm(ticker)
@@ -215,6 +224,12 @@ def fetch(ticker: str, peers: bool = True, history: bool = True) -> Company:
         price = f(i.get("currentPrice"))
     if not price:
         raise DataError(f"{t}: Yahoo Finance'dan ma'lumot kelmadi. Tickerni tekshiring yoki bir ozdan keyin urinib ko'ring")
+    if partial and (old := saved(t)) and old.sector and old.ttm:
+        # Yahoo cheklaganda hisobot valyutasi ham kelmaydi: ZTO'ning yuanlari dollar deb o'qilib, adolatli qiymat 7 barobar oshib ketardi
+        h = get(y, "history")(period="2y", auto_adjust=False) if history else None
+        h = None if h is None or h.empty else h[["Open", "High", "Low", "Close", "Volume"]].dropna()
+        c = reprice(old, h) if h is not None and len(h) else replace(old, price=price, market_cap=old.market_cap * price / old.price if old.market_cap else None)
+        return replace(c, warnings=[*old.warnings, SAVED])
     if i.get("quoteType") not in (None, "EQUITY"):
         raise NotStock(f"{t} aksiya emas ({i.get('quoteType')}). Bu tahlil faqat kompaniya aksiyalari uchun")
     if i.get("currency") != "USD":
@@ -267,6 +282,7 @@ def fetch(ticker: str, peers: bool = True, history: bool = True) -> Company:
                 c.ttm[key] = v * fx
     if partial:
         c.warnings.append("Yahoo hozir soha, analitik, insayder va tengdoshlar ma'lumotini bermadi: tahlil to'liq emas, keyinroq qaytaring. REIT bo'lsa, sog'lik mezonlari mos kelmaydi")
+        c.warnings.append(UNSURE)
     if partial and c.last("cur_assets") is None:
         raise DataError(f"{t}: Yahoo hozir kompaniya sohasini bermadi (bank yoki REIT bo'lishi mumkin), bir ozdan keyin urinib ko'ring")
     if c.last("fcf") is None and c.last("ocf") is not None and c.last("capex") is not None:

@@ -78,6 +78,8 @@ def reasons(a: gates.Analysis, today: dt.date) -> tuple[list[str], list[str]]:
         con.append(f"Foyda/risk {p['rr']:.1f}: 1.5 dan past, TP1 juda yaqin")
     if t and st["tech"].status != BAD and taymfreym.falling(c.history):
         con.append("Kunlik cho'qqi va tublar pasayyapti: trend pastga")
+    if st["risk"].status == BAD:
+        con.append(f"Xavfi yuqori: xavf bali {a.risk_score:.0f}/100, yuqorisi xavfsizroq")
     days = (dt.date.fromisoformat(c.earnings_date) - today).days if c.earnings_date else -1
     if 0 <= days <= 7:
         con.append(f"Hisobot {days} kundan keyin: narx keskin o'zgarishi mumkin")
