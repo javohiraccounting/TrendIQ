@@ -1,6 +1,12 @@
-"""Ixtiyoriy AI qismi: Google Gemini API. Kalit bo'lmasa, qolgan buyruqlar bemalol ishlaydi.
+"""Ixtiyoriy AI qismi: Google Gemini va DeepSeek API. Kalit bo'lmasa, qolgan buyruqlar bemalol ishlaydi.
 
 Bepul kalitda Google qidiruvi yo'q: bunda so'nggi yangiliklar Yahoo'dan olinib, modelga manba qilib beriladi.
+DeepSeek'da internet qidiruvi ishlatilmaydi, u ham Yahoo manbalariga tayanadi.
+
+Qaysi AI javob beradi (Railway > Variables, AI_PROVIDER):
+  auto (standart) - avval bepul Gemini; uning limiti tugasa yoki ishlamasa, DeepSeek. Bitta kalit bo'lsa, o'sha.
+  deepseek        - avval DeepSeek; ishlamasa, Gemini.
+  gemini          - faqat Gemini.
 """
 from __future__ import annotations
 
@@ -21,6 +27,9 @@ from .til import LANG, tr
 log = logging.getLogger(__name__)
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite")      # birinchisining limiti tugasa, ikkinchisi
+DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
+DEEPSEEK_MODEL = "deepseek-flash"       # DeepSeek V4.1 Flash: arzon, rasm ham o'qiydi
+DEEPSEEK_EFFORT = {"low": "low", "medium": "high", "high": "high"}     # Gemini darajasi -> DeepSeek darajasi
 _search_off_until = 0.0
 SPEND: ContextVar[Callable[[int], None] | None] = ContextVar("spend", default=None)      # mehmon uchun kunlik hisob, chegaradan oshsa AIError
 
@@ -72,9 +81,30 @@ class Refused(Exception):
 
 
 def key() -> str:
+    """Biror AI kaliti bormi (status uchun): Gemini yoki DeepSeek."""
+    return gemini_key() or deepseek_key()
+
+
+def gemini_key() -> str:
     """GEMINI_API_KEY; nomi boshqacharoq yozilgan bo'lsa ham (masalan "API Keys gemini") topadi."""
     names = ["GEMINI_API_KEY", "GOOGLE_API_KEY"] + [n for n in os.environ if "gemini" in n.lower()]
     return next((v for n in names if (v := os.getenv(n, "").strip().strip("\"'"))), "")
+
+
+def deepseek_key() -> str:
+    """DEEPSEEK_API_KEY; nomi boshqacharoq yozilgan bo'lsa ham (masalan "deepseek-flash_api_key") topadi."""
+    names = ["DEEPSEEK_API_KEY"] + sorted(n for n in os.environ if "deepseek" in n.lower() and "key" in n.lower())
+    return next((v for n in names if (v := os.getenv(n, "").strip().strip("\"'"))), "")
+
+
+def providers(image: tuple[str, str] | None = None) -> list[str]:
+    """Navbat: birinchisi asosiy, keyingisi zaxira."""
+    g, d = bool(gemini_key()), bool(deepseek_key())
+    if image and os.getenv("DEEPSEEK_MODEL", DEEPSEEK_MODEL).strip() != DEEPSEEK_MODEL:
+        d = False       # deepseek-v4-pro rasm o'qimaydi
+    mode = os.getenv("AI_PROVIDER", "auto").strip().lower()
+    order = ["deepseek", "gemini"] if mode == "deepseek" else ["gemini"] if mode == "gemini" else ["gemini", "deepseek"]
+    return [p for p in order if {"gemini": g, "deepseek": d}[p]]
 
 
 async def call(model: str, prompt: str, effort: str, search: bool, schema: dict | None = None,
@@ -90,7 +120,7 @@ async def call(model: str, prompt: str, effort: str, search: bool, schema: dict 
     if schema:
         body["generationConfig"] |= {"responseMimeType": "application/json", "responseSchema": schema}
     async with httpx.AsyncClient(timeout=httpx.Timeout(400, connect=20)) as http:
-        r = await http.post(URL.format(model), json=body, headers={"x-goog-api-key": key()})
+        r = await http.post(URL.format(model), json=body, headers={"x-goog-api-key": gemini_key()})
     if r.status_code != 200:
         try:
             text = str(r.json()["error"]["message"])
@@ -100,16 +130,84 @@ async def call(model: str, prompt: str, effort: str, search: bool, schema: dict 
     return r.json()
 
 
+async def call_deepseek(prompt: str, effort: str, schema: dict | None = None, lang: str = "",
+                        image: tuple[str, str] | None = None) -> dict:
+    """DeepSeek (OpenAI formati). Javob Gemini ko'rinishiga keltiriladi, shunda read() va write() o'zgarmaydi."""
+    system = STYLE.replace("{til}", YOZUV[lang or LANG.get()])
+    if schema:
+        system += ("\n\nJavobni faqat bitta JSON obyekt qilib yoz, boshqa hech narsa qo'shma. Uning tuzilishi (JSON Schema, "
+                   "required maydonlar shart):\n" + json.dumps(schema, ensure_ascii=False))
+    content: str | list = prompt
+    if image:
+        content = [{"type": "image_url", "image_url": {"url": f"data:{image[0]};base64,{image[1]}"}}, {"type": "text", "text": prompt}]
+    level = os.getenv("DEEPSEEK_EFFORT", "").strip().lower() or DEEPSEEK_EFFORT.get(effort, "high")
+    body = {"model": os.getenv("DEEPSEEK_MODEL", DEEPSEEK_MODEL).strip() or DEEPSEEK_MODEL,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
+            "max_tokens": 32000, "reasoning_effort": level, "stream": False}
+    if schema:
+        body["response_format"] = {"type": "json_object"}
+    async with httpx.AsyncClient(timeout=httpx.Timeout(400, connect=20)) as http:
+        r = await http.post(DEEPSEEK_URL, json=body, headers={"Authorization": f"Bearer {deepseek_key()}"})
+    if r.status_code != 200:
+        try:
+            text = str(r.json()["error"]["message"])
+        except (ValueError, KeyError, TypeError):
+            text = r.text[:200]
+        raise Refused(r.status_code, text)
+    choice = (r.json().get("choices") or [{}])[0]
+    text = (choice.get("message") or {}).get("content") or ""
+    finish = "MAX_TOKENS" if choice.get("finish_reason") == "length" else "STOP"
+    return {"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": finish}], "provider": "deepseek"}
+
+
 async def generate(prompts: dict[bool, str], effort: str, schema: dict | None = None, lang: str = "",
                    image: tuple[str, str] | None = None) -> tuple[dict, bool]:
-    """Qidiruv bilan urinadi, bo'lmasa qidiruvsiz, limit tugasa yengilroq model bilan. Qaytaradi: (javob, qidiruv bo'ldimi)."""
-    global _search_off_until
-    if not key():
+    """Navbatdagi AI'lar bilan urinadi (providers()). Qaytaradi: (javob, qidiruv bo'ldimi)."""
+    order = providers(image)
+    if not order:
         if SPEND.get():
             raise AIError(CLOSED)
-        raise AIError("AI yoqilmagan. Railway'da Variables bo'limiga GEMINI_API_KEY nomi bilan Gemini kalitini qo'shing")
+        raise AIError("AI yoqilmagan. Railway'da Variables bo'limiga GEMINI_API_KEY yoki DEEPSEEK_API_KEY kalitini qo'shing")
     if SPEND.get():
         SPEND.get()(1)
+    errors: list[AIError] = []
+    for name in order:
+        try:
+            if name == "deepseek":
+                return await deepseek(prompts, effort, schema, lang, image), False
+            return await gemini(prompts, effort, schema, lang, image)
+        except AIError as e:
+            log.warning("%s ishlamadi: %s", name, e)
+            errors.append(e)
+    if SPEND.get():         # kalit va limit tafsiloti faqat egasiga
+        raise AIError(CLOSED)
+    raise AIError("\n".join(str(e) for e in errors)) from errors[-1]
+
+
+async def deepseek(prompts: dict[bool, str], effort: str, schema: dict | None = None, lang: str = "",
+                   image: tuple[str, str] | None = None) -> dict:
+    try:
+        return await call_deepseek(prompts[False], effort, schema, lang, image)
+    except httpx.HTTPError as e:
+        raise AIError("DeepSeek'ga ulanib bo'lmadi yoki javob juda kechikdi, birozdan keyin urinib ko'ring") from e
+    except Refused as e:
+        log.warning("deepseek %s", e)
+        if e.code == 401:
+            raise AIError("DeepSeek kaliti noto'g'ri. platform.deepseek.com > API keys bo'limida yangi kalit oling "
+                          "(sk- bilan boshlanadi) va Railway'da DEEPSEEK_API_KEY ga qo'ying") from e
+        if e.code == 402:
+            raise AIError("DeepSeek balansi tugagan. platform.deepseek.com > Top up bo'limida to'ldiring") from e
+        if e.code == 429:
+            raise AIError("DeepSeek so'rovlari ko'payib ketdi, 1-2 daqiqadan keyin urinib ko'ring") from e
+        if e.code >= 500:
+            raise AIError("DeepSeek serveri hozir band, bir necha daqiqadan keyin urinib ko'ring") from e
+        raise AIError(f"DeepSeek so'rovni qabul qilmadi ({e.code}): {e.text[:200]}") from e
+
+
+async def gemini(prompts: dict[bool, str], effort: str, schema: dict | None = None, lang: str = "",
+                 image: tuple[str, str] | None = None) -> tuple[dict, bool]:
+    """Qidiruv bilan urinadi, bo'lmasa qidiruvsiz, limit tugasa yengilroq model bilan. Qaytaradi: (javob, qidiruv bo'ldimi)."""
+    global _search_off_until
     tries = [(m, False) for m in MODELS]
     if True in prompts and time.monotonic() >= _search_off_until:
         tries.insert(0, (MODELS[0], True))
@@ -121,14 +219,12 @@ async def generate(prompts: dict[bool, str], effort: str, schema: dict | None = 
             raise AIError("Gemini'ga ulanib bo'lmadi yoki javob juda kechikdi, birozdan keyin urinib ko'ring") from e
         except Refused as e:
             log.warning("gemini %s qidiruv=%s: %s", model, search, e)
-            if "api key" in e.text.lower() and not SPEND.get():
+            if "api key" in e.text.lower():
                 raise AIError("Gemini kaliti noto'g'ri. aistudio.google.com/apikey sahifasidan kalitni qayta nusxalab, "
                               "Railway'da GEMINI_API_KEY ga qo'ying") from e
             if search and e.code < 500:
                 _search_off_until = time.monotonic() + 6 * 3600     # bepul kalit: har safar limitni behuda sarflamaymiz
             last = e
-    if SPEND.get():         # kalit va limit tafsiloti faqat egasiga
-        raise AIError(CLOSED)
     if last.code == 429:
         raise AIError("Gemini limiti tugadi. Daqiqalik limit bo'lsa, 1-2 daqiqadan keyin ishlaydi, kunlik limit bo'lsa, ertaga. "
                       "Limitingiz: aistudio.google.com/rate-limit")
@@ -207,6 +303,8 @@ def read(r: dict) -> str:
     cand = (r.get("candidates") or [{}])[0]
     parts = [p.get("text", "") for p in (cand.get("content") or {}).get("parts", []) if not p.get("thought")]
     if not "".join(parts).strip():
+        if r.get("provider") == "deepseek":
+            raise AIError("DeepSeek bu savolga javob bermadi, boshqacharoq so'rab ko'ring")
         raise AIError("Gemini bu savolga javob bermadi, boshqacharoq so'rab ko'ring")
     meta = cand.get("groundingMetadata") or {}
     chunks = [c.get("web") or {} for c in meta.get("groundingChunks", [])]

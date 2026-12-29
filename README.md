@@ -15,7 +15,7 @@ Bu usulda bot oyna ochiq turganda ishlaydi. Doim ishlashi uchun uni serverga qo'
 ## Railway'da ishlatish
 
 1. GitHub repozitoriyingizga shu papka ichidagi hamma narsani yuklang. `bot` va `seed` papka bo'lib qolishi kerak.
-2. Railway'da xizmat > Variables: `TELEGRAM_BOT_TOKEN` ni qo'shing. AI kerak bo'lsa, `ANTHROPIC_API_KEY` ham.
+2. Railway'da xizmat > Variables: `TELEGRAM_BOT_TOKEN` ni qo'shing. AI kerak bo'lsa, `GEMINI_API_KEY` va/yoki `DEEPSEEK_API_KEY` ham (pastda).
 3. Start command: `python app.py`.
 4. Volume ulangan bo'lsa, ma'lumotlar o'sha yerda saqlanadi (yo'li avtomatik topiladi).
 5. Deploy Logs'da `/start 123456` kodi chiqadi, uni botga yuboring.
@@ -37,13 +37,23 @@ Siz yuborgan 524 ta ticker 1-ro'yxatga oldindan joylangan (`seed/watchlist.txt`)
 - Moliyaviy ma'lumot saqlanadi va haftada bir yoki hisobot chiqqanda yangilanadi, narx har safar yangi olinadi.
 - Bot 18:00 da o'chiq bo'lsa, o'sha kuni yoqilganda tekshiradi. O'chiq paytda kirish xabarlari kelmaydi.
 
-## AI hisobot (ixtiyoriy, pullik)
+## AI (ixtiyoriy): Gemini va DeepSeek
 
-`/hisobot` va `/ai` Claude API bilan ishlaydi (model `claude-opus-5-6`, so'rovlar Anthropic'da 30 kun saqlanadi).
+`/hisobot`, `/ai`, yangiliklar va grafik tahlili AI bilan ishlaydi. Qolgan buyruqlarga AI kerak emas.
 
-    ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+Railway > Variables:
 
-Kalitni `.env` faylidagi `ANTHROPIC_API_KEY=` qatoriga yozish ham mumkin. Qolgan buyruqlarga kerak emas.
+| Nomi | Qiymati |
+|---|---|
+| `GEMINI_API_KEY` | aistudio.google.com/apikey dan bepul kalit |
+| `DEEPSEEK_API_KEY` | platform.deepseek.com > API keys dan kalit (`sk-` bilan boshlanadi), balans to'ldiriladi |
+| `AI_PROVIDER` (ixtiyoriy) | `auto`: avval bepul Gemini, uning limiti tugasa yoki ishlamasa DeepSeek. `deepseek`: avval DeepSeek, ishlamasa Gemini. `gemini`: faqat Gemini |
+| `DEEPSEEK_MODEL` (ixtiyoriy) | `deepseek-flash` (standart, arzon, rasm o'qiydi) yoki `deepseek-v4-pro` (rasm o'qimaydi) |
+| `DEEPSEEK_EFFORT` (ixtiyoriy) | o'ylash darajasi: `none` (eng arzon), `low`, `high`, `max` |
+
+Bitta kalit bo'lsa, faqat o'sha ishlaydi. DeepSeek internetdan qidirmaydi: hisobotda bot raqamlari va Yahoo yangiliklariga tayanadi, manbalar oxirida yoziladi.
+
+DeepSeek V4.1 Flash narxi (2026-yil dekabr): 1 mln token kirish $0.15-0.30, chiqish $0.60-1.20. Toshkent vaqti bilan 06:00-09:00 va 11:00-15:00 (dushanba-juma) narx ikki baravar. Uzun `/hisobot` taxminan $0.01-0.03, qisqa savol $0.001 atrofida. DeepSeek o'z maxfiylik siyosatida ma'lumotni Xitoyda saqlashini yozgan.
 
 ## Qoidalar
 
