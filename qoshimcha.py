@@ -214,7 +214,7 @@ async def photo(update: Update, ctx: A.Ctx) -> None:
     ok = out["grafik"] and data.TICKER_RE.fullmatch(t)
     if ok:
         remember(update, ctx, t)
-    await A.say(update, tr("🖼 <b>Grafik tahlili (AI)</b>" if out["grafik"] else "🖼 <b>Rasm</b>") + (f" · {t}" if ok else "") + f"\n\n{esc(out['tahlil'])}\n\n"
+    await A.say(update, tr("🖼 <b>Grafik tahlili (AI)</b>" if out["grafik"] else "🖼 <b>Rasm</b>") + (f" · {t}" if ok else "") + f"\n\n{esc(out['tahlil'])}\n\n{ai.badge()}\n"
                 + tr("<i>AI rasmdan taxminan o'qiydi, darajalarni o'zingiz tekshiring.</i>"), raw=True,
                 reply_markup=Kb([[Btn(tr("📡 Bot hisobi"), callback_data=f"s:t:{t}"), Btn(tr("📐 4 taymfreym"), callback_data=f"m:tf:{t}")]]) if ok else None)
 
