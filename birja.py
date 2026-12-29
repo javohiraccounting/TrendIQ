@@ -1,4 +1,4 @@
-"""29-versiya: "Toshkent" respublika fond birjasi bo'limi. Ilovadagi "UZ birja" tugmasi shu yerdan ma'lumot oladi.
+"""29 va 30-versiya: "Toshkent" respublika fond birjasi bo'limi. Ilovadagi "UZ birja" tugmasi shu yerdan ma'lumot oladi.
 
 AQSH aksiyalaridan butunlay alohida: o'z bazasi (birja.db), o'z signali, o'z ish vaqti. Kunlik skanerga, portfelga va
 Telegram kanalga hech narsa bermaydi. Manba: uzse.uz (saytning sharti: manbasi ko'rsatilsin) va u orqali ochiladigan openinfo.uz hisobotlari.
@@ -48,7 +48,7 @@ DIV_NAMES = {"ozsanoatqurilishbank": "SQBN", "ozmetkombinat": "UZMK", "olmaliqkm
 BANK = "AGBA ALKB BRBN DRBK GRBK HMKB INFB IPKY IPTB KPBA MCBA OALB ORFI SQBN TGBK TNBN TRSB UNVB XKBK"
 KIND = {**dict.fromkeys(BANK.split(), "bank"), **dict.fromkeys("CRMTN IMKF3 IQMK".split(), "credit"), **dict.fromkeys("ALSM ARST INSN KASU KFSK TMYS UZIN".split(), "insurance"),
         "BIOK": "alcohol", **dict.fromkeys("UZAL UZML".split(), "leasing"), "UZNF": "fund", "UPOS": "post", "CBSK": "rent", "RLSG": "hotel", "URTS": "exchange", **dict.fromkeys("CLIK PLTG".split(), "pay"),
-        **dict.fromkeys("AGMK BECM BNGP BTRL DORI EQQU FRAZ JASM KSCM KVTS METQ MXUS NGQS OHDN ORGS QATT QZSM TGMQ TGPG UPAT UQEQ URGK USMK UTGA UTGR UTHK UTYK UVGT UZGF UZIR UZMK UZMT UZNG UZPN UZTL YRFS".split(), "work")}
+        **dict.fromkeys("AGMK BECM BNGP BTRL DORI EQQU FRAZ JASM KSCM KVTS METQ MXUS NGQS OHDN ORGS PLST QATT QZSM TGMQ TGPG UPAT UQEQ URGK USMK UTGA UTGR UTHK UTYK UVGT UZGF UZIR UZMK UZMT UZNG UZPN UZTL YRFS".split(), "work")}
 FORBIDDEN = ("bank", "credit", "insurance", "alcohol")
 DEBT, INCOME = 0.30, 0.05       # AAOIFI 21, 3/4: bot/halal.py dagi chegaralar bilan bir xil
 
@@ -332,10 +332,10 @@ def due(b: Base, now: dt.datetime, skip: dict[str, float] | None = None) -> tupl
     if old("divs", DAY):
         return "divs", ""
     end = settled(now)
-    papers = b.run("SELECT t FROM papers WHERE price IS NOT NULL ORDER BY last DESC, t")       # narxi yo'q qog'oz ilovada ko'rinmaydi, u uchun so'rov yuborilmaydi
+    papers = b.run("SELECT t, price FROM papers ORDER BY price IS NULL, last DESC, t")
     done = {r["key"]: r["at"] for r in b.run("SELECT * FROM jobs")}
-    for r in papers:
-        if done.get("days:" + r["t"], 0) < end and skip.get("days:" + r["t"], 0) < t0:
+    for r in papers:            # savdosi borlari oldin; savdosi yo'qlari haftada bir
+        if done.get("days:" + r["t"], 0) < (end if r["price"] else t0 - WEEK) and skip.get("days:" + r["t"], 0) < t0:
             return "days", r["t"]
     for r in papers:
         t = r["t"]
@@ -392,7 +392,12 @@ def save_quotes(b: Base, page: str) -> None:
 
 def load_report(b: Base, t: str) -> None:
     """Oxirgi choraklik va yillik hisobot. Bank shaklida o'tgan yil yo'q, shuning uchun o'sha chorak alohida olinadi."""
-    found = fetch(REPORTS + "/reports/main/", search=t).json()["results"]
+    look = lambda text: fetch(REPORTS + "/reports/main/", search=text).json()["results"]  # noqa: E731
+    found = look(t)
+    if not found:               # ayrim kompaniyada birja belgisi yozilmagan, u nomining eng uzun bo'lagi bilan topiladi
+        name = next((r["name"] for r in b.run("SELECT name FROM papers WHERE t IN (?,?) ORDER BY t", t, t + "P")), "")
+        time.sleep(STEP / 2)
+        found = [x for x in look(max(re.split(r"[^\w-]+", name), key=len)) if same(x.get("organization_name") or "") == same(name)] if name else []
     if not found:
         return
     org = found[0]["organization"]
@@ -431,6 +436,7 @@ async def job(ctx: object) -> None:
         st.update(fails=0, error="")
     except Busy as e:
         st["fails"] += 1
+        st["skip"][":".join(x for x in what if x)] = now.timestamp() + 900      # bitta sahifa doim 502 bersa, navbatni to'sib qo'ymasin
         st.update(wait=now.timestamp() + min(3600, 60 * 2 ** (st["fails"] - 1)), error=str(e))
         log.warning("birja %s: %s, tanaffus", " ".join(what), e)
     except (KeyError, ValueError, IndexError, TypeError, AttributeError) as e:      # bitta sahifa boshqacha bo'lsa, qolganlari davom etsin
@@ -450,6 +456,7 @@ def base(bd: dict) -> Base:
 def cap_of(rows: list) -> float | None:
     """Bozor qiymati: oddiy va imtiyozli aksiyalar birga. Imtiyozlisining narxi yo'q bo'lsa, oddiysiniki olinadi. Oddiysi savdoda bo'lmasa
     qiymat noma'lum: AGMKP narxi butun Olmaliq KMK bahosi emas."""
+    rows = [r | {"price": r["price"] if r["fresh"] else None} for r in rows]        # eski narx bozor bahosi emas
     main = next((r for r in rows if firm_of(r["t"]) == r["t"]), None)
     if not main or not main["price"] or not main["qty"]:
         return None
@@ -482,19 +489,21 @@ def money(rep: dict | None, paid: float, cap: float | None) -> dict:
     return out
 
 
-def halal(firm: str, m: dict) -> dict:
-    """AAOIFI bo'yicha dastlabki saralash. Eng yaxshi natija "mos" (dastlab mos), "halol" degan xulosa emas."""
+def halal(firm: str, m: dict, ready: bool = True, cap: float | None = None) -> dict:
+    """AAOIFI 21-standarti bo'yicha avtomatik saralash: mos = "Halol", tekshir = "Mavhum", nomos = "Halol emas" (ilovadagi so'zlar).
+    why: natijaning sabablari. Ma'lumot yetmasa hech qachon "mos" emas. load: hisobot hali yig'ilmagan."""
     kind = KIND.get(firm)
     if kind in FORBIDDEN:
-        return {"st": "nomos", "kind": kind, "checks": []}
+        return {"st": "nomos", "kind": kind, "checks": [], "why": ["kind"]}
+    if not ready:
+        return {"st": "load", "kind": kind or "", "checks": [], "why": []}
     checks = [(k, None if v is None else round(v, 4), lim) for k, v, lim in (("debt", m.get("debt_cap"), DEBT), ("cash", m.get("cash_cap"), DEBT), ("interest", m.get("interest"), INCOME))]
-    if any(v is not None and v > lim for k, v, lim in checks if k != "cash"):
-        st = "nomos"
-    elif kind != "work" or m.get("old") or any(v is None or v > lim for _, v, lim in checks):
-        st = "tekshir"
-    else:
-        st = "mos"
-    return {"st": st, "kind": kind or "", "checks": checks}
+    if why := [k for k, v, lim in checks if k != "cash" and v is not None and v > lim]:
+        return {"st": "nomos", "kind": kind or "", "checks": checks, "why": why}
+    gaps = {"norep": not m, "old": m.get("old"), "noprice": m and not cap and m.get("fits", True), "nofit": m and not m.get("fits", True), "cash": (m.get("cash_cap") or 0) > DEBT,
+            "nokind": not kind, "ask": kind and kind != "work", "nodata": m and cap and any(v is None for _, v, _ in checks)}
+    why = [k for k, v in gaps.items() if v]
+    return {"st": "tekshir" if why else "mos", "kind": kind or "", "checks": checks, "why": why}
 
 
 def paid_years(rows: list[dict], pref: bool) -> list[dict]:
@@ -526,42 +535,60 @@ def checks(sig: dict, m: dict, divs: list[dict]) -> list[list]:
             ["trend", {"go": "ok", "wait": "ok", "no": "bad"}.get(sig["st"], "na"), None]]
 
 
-def card(b: Base, t: str, papers: dict[str, sqlite3.Row], full: bool = False) -> dict:
+def market(b: Base) -> dict[str, dict]:
+    """Birjadagi hamma qog'oz. Tepadagi qatorda yo'g'iga tarixdagi oxirgi bitim narxi qo'yiladi. Umuman savdo bo'lmaganining narxi bo'sh:
+    sayt unga nominalni ko'rsatadi, u bozor narxi emas. fresh: oxirgi bitim 90 kundan eski emas."""
+    out = {r["t"]: dict(r) for r in b.run("SELECT * FROM papers")}
+    old = {r["t"]: r for r in b.run("SELECT t, close, max(d) AS d FROM days WHERE vol > 0 GROUP BY t")}
+    for t, r in out.items():
+        if not r["price"] or not r["last"]:
+            x = old.get(t)
+            r |= {"price": x and x["close"], "prev": None, "last": x and x["d"]}
+    today = max((r["last"] or "" for r in out.values()), default="")
+    since = str(dt.date.fromisoformat(today) - dt.timedelta(days=90)) if today else ""
+    for r in out.values():
+        r["fresh"] = bool(r["last"] and r["last"] >= since)
+    return out
+
+
+def card(b: Base, t: str, papers: dict[str, dict], full: bool = False) -> dict:
     r, firm = papers[t], firm_of(t)
     both = [papers[x] for x in (firm, firm + "P") if x in papers]
     days, cap = b.days(t), cap_of(both)
     sig = signal(days)
+    if sig["st"] == "load" and b.at("days:" + t):       # tarixi yig'ilgan, lekin saytda bo'sh
+        sig["st"] = "thin"
     m = money(b.body("reports", firm), sum((x["qty"] or 0) * (x["nominal"] or 0) for x in both), cap)
     if not m.get("fits", True):
         cap = None
     today = max((x["last"] or "" for x in papers.values()), default="")
     if m and today:                             # 10 oydan eski hisobot bo'yicha "mos" deyilmaydi
         m["old"] = (dt.date.fromisoformat(today) - dt.date.fromisoformat(m["pub"])).days > 300
+    hal = halal(firm, m, b.at("report:" + firm) > 0 and b.at("paper:" + t) > 0, cap)
     divs = paid_years(b.body("dividends", firm), t != firm)
     g = checks(sig, m, divs)
     c = [x[1] for x in days]
-    live = r["price"] or (c[-1] if c else None)
+    live = r["price"]
     out = {"t": t, "n": r["name"] if r["name"] != t else papers[firm]["name"] if firm in papers else t, "pref": t != firm, "p": live, "chg": round(live / r["prev"] - 1, 4) if live and r["prev"] else None, "last": r["last"],
-           "hist": c[-30:], "vol": days[-1][3] if days else 0, "usual": sig["usual"], "cap": cap, "st": sig["st"], "g": [x[1] for x in g], "green": sum(x[1] == "ok" for x in g), "halal": halal(firm, m)["st"], "div": divs[0]["v"] if divs else None}
+           "hist": c[-30:], "vol": days[-1][3] if days else 0, "usual": sig["usual"], "cap": cap, "st": sig["st"], "g": [x[1] for x in g], "green": sum(x[1] == "ok" for x in g), "halal": hal["st"], "div": divs[0]["v"] if divs else None}
     if not full:
         return out
     year = c[-250:]
-    return out | {"isin": r["isin"], "sig": sig, "checks": g, "m": m, "hal": halal(firm, m), "divs": divs[:7], "days": [[d, p] for d, p, _, _ in days], "low": min(year, default=None), "high": max(year, default=None),
+    return out | {"isin": r["isin"], "sig": sig, "checks": g, "m": m, "hal": hal, "divs": divs[:7], "days": [[d, p] for d, p, _, _ in days], "low": min(year, default=None), "high": max(year, default=None),
                   "facts": [dict(x) for x in b.run("SELECT at, no, title, url FROM facts WHERE org=? ORDER BY at DESC LIMIT 6", r["org"] or (papers[firm]["org"] if firm in papers else None) or 0)], "link": f"{SITE}/isu_infos/STK?isu_cd={r['isin']}"}
 
 
 # ---------- ilova so'rovlari ----------
 def overview(b: Base, st: dict, now: dt.datetime) -> dict:
-    papers = {r["t"]: r for r in b.run("SELECT * FROM papers")}
-    rows = [card(b, t, papers) for t, r in papers.items() if r["price"]]
+    papers = market(b)
+    rows = [card(b, t, papers) for t in papers]
     at = {r["key"]: r["at"] for r in b.run("SELECT * FROM jobs")}
-    live = [t for t, r in papers.items() if r["price"]]
     org = {r["org"]: t for t, r in sorted(papers.items(), reverse=True) if r["org"]}
     named = {same(r["name"]): t for t, r in sorted(papers.items(), reverse=True)}      # hisobotlar yig'ilguncha kompaniya nomidan topiladi
     who = lambda r: org.get(r["org"]) or named.get(same(r["name"]))  # noqa: E731
-    facts = [{"t": who(r) if who(r) in live else "", "n": r["name"], "at": r["at"], "no": r["no"], "title": r["title"], "url": r["url"]} for r in b.run("SELECT * FROM facts ORDER BY at DESC LIMIT 400") if who(r)]
-    return {"market": session(now), "at": at.get("quotes"), "rows": sorted(rows, key=lambda x: -x["usual"]), "facts": facts[:60], "news": [dict(r) for r in b.run("SELECT * FROM news ORDER BY d DESC, url DESC LIMIT 12")],
-            "ready": sum("days:" + t in at for t in live), "all": len(live), "error": st.get("error", ""), "test": TEST}
+    facts = [{"t": who(r), "n": r["name"], "at": r["at"], "no": r["no"], "title": r["title"], "url": r["url"]} for r in b.run("SELECT * FROM facts ORDER BY at DESC LIMIT 400") if who(r)]
+    return {"market": session(now), "at": at.get("quotes"), "rows": sorted(rows, key=lambda x: (x["p"] is None, -x["usual"], x["t"])), "facts": facts[:60], "news": [dict(r) for r in b.run("SELECT * FROM news ORDER BY d DESC, url DESC LIMIT 12")],
+            "ready": sum("days:" + t in at and "report:" + firm_of(t) in at for t in papers), "all": len(papers), "error": st.get("error", ""), "test": TEST}
 
 
 async def uz(bot: object, bd: dict, uid: str, q: dict) -> dict:
@@ -577,7 +604,7 @@ async def uz_stock(bot: object, bd: dict, uid: str, q: dict) -> dict:
     b, t = base(bd), str(q["t"]).upper()
 
     def work() -> dict:
-        papers = {r["t"]: r for r in b.run("SELECT * FROM papers")}
+        papers = market(b)
         if t not in papers:
             raise ValueError(t)
         return card(b, t, papers, full=True)
