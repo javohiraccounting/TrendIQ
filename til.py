@@ -1405,14 +1405,7 @@ Nega muhim: | Почему это важно: | Why it matters:
 Bu ma'lumot, moliyaviy maslahat emas. | Это информация, не финансовый совет. | Information only, not financial advice.
 Gemini so'rovni qabul qilmadi ({}): | Gemini отклонил запрос ({}): | Gemini rejected the request ({}):
 AI javobi to'liq kelmadi, qayta urinib ko'ring | Ответ ИИ пришёл не полностью, попробуйте ещё раз | The AI answer was incomplete, try again
-AI yoqilmagan. Railway'da Variables bo'limiga GEMINI_API_KEY yoki DEEPSEEK_API_KEY kalitini qo'shing | ИИ не включён. Добавьте в Railway, раздел Variables, ключ GEMINI_API_KEY или DEEPSEEK_API_KEY | AI is off. Add GEMINI_API_KEY or DEEPSEEK_API_KEY in Railway under Variables
-DeepSeek so'rovni qabul qilmadi ({}): | DeepSeek отклонил запрос ({}): | DeepSeek rejected the request ({}):
-DeepSeek'ga ulanib bo'lmadi yoki javob juda kechikdi, birozdan keyin urinib ko'ring | Нет связи с DeepSeek или ответ слишком долгий, попробуйте позже | Could not reach DeepSeek or it took too long, try again later
-DeepSeek kaliti noto'g'ri. platform.deepseek.com > API keys bo'limida yangi kalit oling (sk- bilan boshlanadi) va Railway'da DEEPSEEK_API_KEY ga qo'ying | Ключ DeepSeek неверный. Создайте новый ключ на platform.deepseek.com > API keys (начинается с sk-) и вставьте в DEEPSEEK_API_KEY в Railway | The DeepSeek key is wrong. Create a new key at platform.deepseek.com > API keys (it starts with sk-) and put it in DEEPSEEK_API_KEY in Railway
-DeepSeek balansi tugagan. platform.deepseek.com > Top up bo'limida to'ldiring | Баланс DeepSeek исчерпан. Пополните его на platform.deepseek.com > Top up | The DeepSeek balance is used up. Top it up at platform.deepseek.com > Top up
-DeepSeek so'rovlari ko'payib ketdi, 1-2 daqiqadan keyin urinib ko'ring | Слишком много запросов к DeepSeek, попробуйте через 1-2 минуты | Too many DeepSeek requests, try again in 1-2 minutes
-DeepSeek serveri hozir band, bir necha daqiqadan keyin urinib ko'ring | Сервер DeepSeek занят, попробуйте через несколько минут | The DeepSeek server is busy, try again in a few minutes
-DeepSeek bu savolga javob bermadi, boshqacharoq so'rab ko'ring | DeepSeek не ответил на этот вопрос, спросите иначе | DeepSeek did not answer this question, try rephrasing it
+AI yoqilmagan. Railway'da Variables bo'limiga GEMINI_API_KEY nomi bilan Gemini kalitini qo'shing | ИИ не включён. Добавьте ключ Gemini в Railway, раздел Variables, под именем GEMINI_API_KEY | AI is off. Add your Gemini key in Railway under Variables as GEMINI_API_KEY
 Gemini limiti tugadi. Daqiqalik limit bo'lsa, 1-2 daqiqadan keyin ishlaydi, kunlik limit bo'lsa, ertaga. Limitingiz: | Лимит Gemini исчерпан. Минутный снимется через 1-2 минуты, дневной завтра. Ваш лимит: | The Gemini limit is used up. A per-minute limit clears in 1-2 minutes, a daily one tomorrow. Your limit:
 Gemini serveri hozir band, bir necha daqiqadan keyin urinib ko'ring | Сервер Gemini занят, попробуйте через несколько минут | The Gemini server is busy, try again in a few minutes
 Gemini'ga ulanib bo'lmadi yoki javob juda kechikdi, birozdan keyin urinib ko'ring | Нет связи с Gemini или ответ слишком долгий, попробуйте позже | Could not reach Gemini or it took too long, try again later
@@ -1691,11 +1684,22 @@ boshqa muhim voqea | другое важное событие | another material
 🚨 <b>Muhim yangilik</b> | 🚨 <b>Важная новость</b> | 🚨 <b>Important news</b>
 Oq uy | Белый дом | White House
 📱 Ilovada ko'rish | 📱 Открыть в приложении | 📱 View in the app
-✅ <b>Bot yangilandi (25-versiya)</b> | ✅ <b>Бот обновлён (версия 25)</b> | ✅ <b>Bot updated (version 25)</b>
-• Pastki tugmalar olib tashlandi, hamma bo'lim endi ilovada | • Нижние кнопки убраны, все разделы теперь в приложении | • The bottom buttons are gone, every section is now in the app
-• Har birja kuni 18:00 dan keyin kunlik signallar: KIRISH va KUTISH, grafigi bilan | • Каждый торговый день после 18:00 сигналы дня: ВХОД и ЖДАТЬ, с графиком | • Every trading day after 18:00, daily signals: ENTER and WAIT, with charts
-• Muhim yangilik, kompaniya hisoboti, SEC, Fed va boshqa qarorlar haqida o'zim xabar beraman | • Сам сообщаю о важных новостях, отчётах компаний, решениях SEC, ФРС и других | • I message you about important news, earnings, SEC, Fed and other decisions
-Qaysi xabar kelishini ilovadagi Sozlama bo'limida tanlaysiz. Ilova ochilmasa, /panel tugmalarni qaytaradi. | Какие сообщения получать, выберите в приложении, раздел «Настройки». Если приложение не открывается, /panel вернёт кнопки. | Choose which messages you get in the app under Settings. If the app does not open, /panel brings the buttons back.
+✅ <b>Bot yangilandi ({}-versiya)</b> | ✅ <b>Бот обновлён (версия {})</b> | ✅ <b>Bot updated (version {})</b>
+• Grafikda g'oyalar: bot trend chiziqlari va kanallarni o'zi chizadi, yuqoriga va pastga qaysi narx muhimligini yozadi | • Идеи на графике: бот сам проводит линии тренда и каналы и пишет, какие цены важны сверху и снизу | • Ideas on the chart: the bot draws trend lines and channels itself and writes which prices matter above and below
+• Bozor xaritasi: S&amp;P 500 dagi 500 kompaniya Finviz'dagidek bitta rasmda. Maydon kapital, rang kunlik o'zgarish | • Карта рынка: 500 компаний S&amp;P 500 на одной картинке, как на Finviz. Площадь: капитализация, цвет: изменение за день | • Market map: the 500 companies of the S&amp;P 500 in one picture, as on Finviz. Area is market cap, colour is the daily change
+• Soha nomini bossangiz kattalashadi, aksiyani bossangiz tahlili ochiladi, faqat dastlab moslarini ham ajratish mumkin | • Нажмите на отрасль, чтобы увеличить, на акцию, чтобы открыть анализ. Можно оставить только прошедшие предварительный отбор | • Tap a sector to zoom in, tap a stock to open its analysis. You can also show only the ones that passed the first screening
+• /xarita: xaritani chatga rasm qilib yuboradi | • /xarita: пришлёт карту картинкой в чат | • /xarita: sends the map to the chat as a picture
+Xarita ilovada: Xarita tugmasi. Ilova ochilmasa, /panel tugmalarni qaytaradi. | Карта в приложении: кнопка «Карта». Если приложение не открывается, /panel вернёт кнопки. | The map is in the app: the Map button. If the app does not open, /panel brings the buttons back.
+/xarita: bozor xaritasi rasmi · /xarita halol: faqat dastlab moslar | /xarita: карта рынка картинкой · /xarita halol: только прошедшие отбор | /xarita: market map picture · /xarita halol: only the screened ones
+Bozor xaritasi: S&P 500 | Карта рынка: S&P 500 | Market map: S&P 500
+S&P 500 bozor xaritasi, Finviz kabi | карта рынка S&P 500, как на Finviz | S&P 500 market map, like Finviz
+🗺 <b>Bozor xaritasi: S&amp;P 500</b> | 🗺 <b>Карта рынка: S&amp;P 500</b> | 🗺 <b>Market map: S&amp;P 500</b>
+O'sgan: {} ta, tushgan: {} ta | Выросли: {}, упали: {} | Up: {}, down: {}
+🌐 Finviz'da ochish | 🌐 Открыть на Finviz | 🌐 Open on Finviz
+🗺 Ilovada ochish | 🗺 Открыть в приложении | 🗺 Open in the app
+Maydon: kapital, rang: kunlik o'zgarish | Площадь: капитализация, цвет: изменение за день | Area: market cap, colour: daily change
+Xarita narxlari olinmadi, birozdan keyin urinib ko'ring | Не удалось получить цены для карты, попробуйте чуть позже | Could not get prices for the map, try again shortly
+Dastlab mos aksiyalar ro'yxati skanerdan keyin tayyor bo'ladi. | Список прошедших отбор будет готов после сканера. | The list of screened stocks will be ready after the scan.
 📢 Kanal avtomatik rejimga o'tkazildi: post va signallar tasdiqsiz chiqadi, faqat dastlab mos aksiyalar. Tasdiqli rejimga qaytish: /kanal tasdiq | 📢 Канал переведён в автоматический режим: посты и сигналы выходят без подтверждения, только акции, прошедшие предварительный отбор. Вернуть подтверждение: /kanal tasdiq | 📢 The channel is now automatic: posts and signals go out without approval, only stocks that pass the first screen. Back to approval: /kanal tasdiq
 Boshlash uchun ilovani oching: | Чтобы начать, откройте приложение: | Open the app to begin:
 Signallar, tahlil, portfel, demo savdo, darslar va AI bitta oynada: | Сигналы, анализ, портфель, демо-торговля, уроки и ИИ в одном окне: | Signals, analysis, portfolio, demo trading, lessons and AI in one place:

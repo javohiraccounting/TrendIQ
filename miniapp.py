@@ -24,13 +24,14 @@ from zoneinfo import ZoneInfo
 
 from telegram import Bot
 
-from . import ai, app as A, birja, bolim, data, news, report, scan, sevimli, webdata
+from . import ai, app as A, birja, bolim, data, grafik, news, report, scan, sevimli, webdata, xarita
 from .lessons import LESSONS
 from .storage import Store, position_size
 from .til import LANG, LANGS, tr
 
 log = logging.getLogger(__name__)
 PAGE = Path(__file__).resolve().parent / "web.html"
+CHARTS = PAGE.with_name("lightweight-charts.js")       # TradingView Lightweight Charts 5.4.0, o'zgartirilmagan
 NEW_YORK = ZoneInfo("America/New_York")
 MAX_AGE, MAX_BODY = 86400, 20_000
 HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}")
@@ -247,6 +248,7 @@ async def ask(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     return {"a": await ai.ask(text + A.qoshimcha.context(A.view(bd), text))}
 
 
+SYMBOL = {n: t for t, n in news.MARKET.items()}
 TOPIC = re.compile(r"\bfed\b|federal reserve|powell|interest rate|rate (?:cut|hike)|inflation|\bcpi\b|\bpce\b|jobs report|payroll|unemployment|\bgdp\b|tariff|treasury|recession|econom", re.I)
 
 
@@ -259,7 +261,7 @@ def headline(i: news.Item, title: str) -> dict:
 async def feed(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     s = A.view(bd)
     p, lang, end = A.open_pack(await A.get_pack(bd), s), LANG.get(), dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=8)
-    return {"market": [[tr(n), v, c] for n, v, c in p.market],
+    return {"market": [[tr(n), v, c, SYMBOL.get(n)] for n, v, c in p.market],
             "items": [headline(i, t) for i, t in news.headlines(p, lang)], "all": [headline(i, i.title) for i in p.items],
             "events": [{"at": e.at.timestamp(), "n": tr(e.name), "last": e.show(e.last)} for e in p.events if e.at < end][:10],
             "earnings": [{"at": at.timestamp(), "t": t, "n": n} for at, t, n in sorted(p.earnings)[:15]],
@@ -284,7 +286,7 @@ async def lang(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     return {}
 
 
-API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)} | sevimli.API | bolim.API | birja.API
+API = {f.__name__: f for f in (state, rows, stock, watch, pos_add, pos_close, pos_del, capital, ask, feed, rescan, lang)} | sevimli.API | bolim.API | birja.API | grafik.API | xarita.API
 
 
 async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple[int, dict]:
@@ -292,14 +294,14 @@ async def handle(bot: Bot, bd: dict, name: str, init: str, body: bytes) -> tuple
     uid = user_of(init, bot.token, time.time())
     if uid is None:
         return 401, {"error": "Ilovani yopib, botdan qayta oching."}
-    refused = A.admit(bd, uid, app=True)
+    refused = A.admit(bd, uid, app="tick" if name == "tick" else True)
     LANG.set(A.lang_of(A.view(bd), uid))
     if refused:
         return (429 if refused == A.SLOW else 403), {"error": tr(refused)}
     bolim.ME.set(json.loads(dict(parse_qsl(init))["user"]))
     if A.guest():
         A.qulaylik.visit(s, uid, "ilova", once=True)
-        if name not in ("state", "rows", "feed", "signals", "events", "uz"):       # ilovani ochishning o'zi emas, biror ish qilgani hisoblanadi
+        if name not in ("state", "rows", "feed", "signals", "events", "uz", "tick", "xarita"):       # ilovani ochishning o'zi emas, biror ish qilgani hisoblanadi
             await A.imkon.alive(bot, bd, uid)
     if name not in API:
         return 404, {"error": "404"}
@@ -355,6 +357,8 @@ def handler(bot: Bot, bd: dict, loop: asyncio.AbstractEventLoop) -> type[BaseHTT
                 self.send(200, "application/json", json.dumps({"bot": bot.id}).encode())
             elif path.rstrip("/") == "/natija":
                 self.send(200, "text/html; charset=utf-8", results(bd, loop), Content_Security_Policy="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+            elif path == "/lightweight-charts.js" and CHARTS.exists():
+                self.send(200, "text/javascript; charset=utf-8", CHARTS.read_bytes(), Cache_Control="public, max-age=604800")
             elif path == "/":
                 nonce = secrets.token_urlsafe(16)
                 self.send(200, "text/html; charset=utf-8", PAGE.read_bytes().replace(b"<script>", f'<script nonce="{nonce}">'.encode()),

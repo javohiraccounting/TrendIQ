@@ -397,13 +397,14 @@ def once(s: Store) -> bool:
     return was
 
 
-WHATS_NEW = """✅ <b>Bot yangilandi (25-versiya)</b>
+WHATS_NEW = f"""✅ <b>Bot yangilandi ({A.VERSION}-versiya)</b>
 
-• Pastki tugmalar olib tashlandi, hamma bo'lim endi ilovada
-• Har birja kuni 18:00 dan keyin kunlik signallar: KIRISH va KUTISH, grafigi bilan
-• Muhim yangilik, kompaniya hisoboti, SEC, Fed va boshqa qarorlar haqida o'zim xabar beraman
+• Grafikda g'oyalar: bot trend chiziqlari va kanallarni o'zi chizadi, yuqoriga va pastga qaysi narx muhimligini yozadi
+• Bozor xaritasi: S&amp;P 500 dagi 500 kompaniya Finviz'dagidek bitta rasmda. Maydon kapital, rang kunlik o'zgarish
+• Soha nomini bossangiz kattalashadi, aksiyani bossangiz tahlili ochiladi, faqat dastlab moslarini ham ajratish mumkin
+• /xarita: xaritani chatga rasm qilib yuboradi
 
-Qaysi xabar kelishini ilovadagi Sozlama bo'limida tanlaysiz. Ilova ochilmasa, /panel tugmalarni qaytaradi."""
+Xarita ilovada: Xarita tugmasi. Ilova ochilmasa, /panel tugmalarni qaytaradi."""
 CHANNEL_AUTO = "\n\n📢 Kanal avtomatik rejimga o'tkazildi: post va signallar tasdiqsiz chiqadi, faqat dastlab mos aksiyalar. Tasdiqli rejimga qaytish: /kanal tasdiq"
 
 

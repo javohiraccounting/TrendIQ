@@ -79,10 +79,10 @@ COMMANDS = [
     ("mehmonlar", "Mehmonlar statistikasi"), ("zaxira", "Zaxira nusxa olish va tiklash"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
     ("reja", "7 kunlik boshlovchi rejasi"), ("taklif", "Do'st taklif qilish va sovg'a darslar"), ("xatolarim", "Savdolarimdagi takrorlanadigan xatolar"), ("dividend", "Dividend taqvimi"),
-    ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
+    ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 30
+VERSION = 33
 CARDS = "8"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -91,6 +91,7 @@ HELP = """<b>Tahlil</b>
 /texnik TEVA: 4 taymfreymli texnik tahlil
 /qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy)
 /solishtir KO PEP: ikki aksiya yonma-yon
+/xarita: bozor xaritasi rasmi · /xarita halol: faqat dastlab moslar
 /hisobot TEVA: AI bilan 3000+ so'zli tahlil (Gemini kaliti kerak)
 /ai savolingiz
 
@@ -157,6 +158,7 @@ GUEST_HELP = """<b>Tahlil</b>
 /signal TEVA: kirish, stop, TP1 va nima uchun · /signal: hamma kompaniyalar
 /texnik TEVA: 4 taymfreymli texnik tahlil
 /solishtir KO PEP: ikki aksiya yonma-yon
+/xarita: bozor xaritasi rasmi · /xarita halol: faqat dastlab moslar
 /qiymat TEVA 8 9 2200: o'sish 8%, WACC 9%, FCF $2200 mln (oxirgi ikkitasi ixtiyoriy)
 /ai savolingiz
 /natija: kanalga chiqqan hamma signal, foydasi va zarari bilan
@@ -189,7 +191,7 @@ Ticker yoki kompaniya nomini yozsangiz ham tahlil qilaman. Bot buyurtma bermaydi
 # Mehmon: egasi ruxsat bermagan, lekin bot ochiq bo'lgani uchun foydalanayotgan akkaunt. Ro'yxatda yo'q narsa unga yopiq
 GUEST_COMMANDS = ("ilova", "haftalik", "signal", "texnik", "tahlil", "qiymat", "hisobot", "ai", "royxat", "qosh", "ochir", "skaner", "ogoh", "pozitsiyalar", "pozitsiya",
                   "stop", "yop", "jurnal", "portfel", "hajm", "zakot", "dars", "yangiliklar", "til", "sozlama", "yordam", "xato", "solishtir", "natija", "soha", "maqsad",
-                  "reja", "taklif", "xatolarim", "dividend", "panel")
+                  "reja", "taklif", "xatolarim", "dividend", "panel", "xarita")
 GUEST_PRESS = ("hafta", "sig", "taqvim", "t", "k", "kapital", "til", "poz", "tf", "nega", "keyin", "demo", "buy", "xarid", "sot", "yangi", "forget", "soha", "maqsad", "sovga", "reja", "divsw", "xatol", "divid", "taklif")
 GUESTS_MAX, GUEST_MINUTE, APP_MINUTE, GUEST_DAY = 200, 20, 60, 500      # nechta mehmon; bittasiga daqiqasiga va kuniga nechta so'rov
 AI_USER, AI_ALL, FAULTS = 5, 60, 10     # kuniga: bir mehmonga AI, hamma mehmonga AI, bir mehmondan xato xabari
@@ -332,7 +334,8 @@ def open_guest(bd: dict, uid: str) -> Guest | None:
     return have[uid]
 
 
-def too_fast(bd: dict, uid: str, app: bool) -> bool:
+def too_fast(bd: dict, uid: str, app: bool | str) -> bool:
+    """app: ilovadanmi. "tick" jonli grafikning o'zi yuboradigan so'rovi, alohida sanaladi: grafik ochiq tursa, odamning kunlik chegarasi tugab qolmasin."""
     now, day = time.monotonic(), dt.datetime.now(TASHKENT).date()
     if bd.get("rate_day") != day:
         bd["rate_day"], bd["rate"], bd["rate_sum"] = day, {}, {}
@@ -340,14 +343,14 @@ def too_fast(bd: dict, uid: str, app: bool) -> bool:
     while q and now - q[0] > 60:
         q.popleft()
     total = bd["rate_sum"].get((uid, app), 0)
-    if len(q) >= (APP_MINUTE if app else GUEST_MINUTE) or total >= GUEST_DAY * (3 if app else 1):
+    if len(q) >= (APP_MINUTE if app else GUEST_MINUTE) or total >= GUEST_DAY * (8 if app == "tick" else 3 if app else 1):
         return True
     q.append(now)
     bd["rate_sum"][uid, app] = total + 1
     return False
 
 
-def admit(bd: dict, uid: str, app: bool = False) -> str:
+def admit(bd: dict, uid: str, app: bool | str = False) -> str:
     """Kim yozayotganini aniqlaydi. Egasi va ruxsatli akkaunt umumiy bazani ko'radi, mehmon faqat o'zinikini. Kira olmasa, sababini qaytaradi."""
     s: Store = bd["store"]
     WHO.set(None)
@@ -2246,7 +2249,7 @@ async def setup(app: Application) -> None:
 def handlers() -> dict[str, Callable]:
     """Buyruq -> funksiyasi. Ilova ham shu jadvaldan foydalanadi."""
     table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik, "solishtir": xizmat.solishtir, "natija": xizmat.natija, "reja": imkon.reja, "taklif": imkon.taklif, "xatolarim": imkon.xatolarim,
-             "dividend": imkon.dividend, "rasm": imkon.rasm_cmd, "ibkr": ibkr_cmd}
+             "dividend": imkon.dividend, "rasm": imkon.rasm_cmd, "ibkr": ibkr_cmd, "xarita": xarita.xarita_cmd}
     return table | {c: globals()[c] for c, _ in COMMANDS if c not in table}
 
 
@@ -2318,7 +2321,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import qoshimcha, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, xarita, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 from .qulaylik import maqsad, mehmonlar, soha, sorov, zaxira  # noqa: E402,F401
 
 if __name__ == "__main__":
