@@ -1166,6 +1166,9 @@ Rentabelligi yaxshi | Хорошая рентабельность | Good profita
 Rentabelligi past | Низкая рентабельность | Low profitability
 Kompaniya o'syapti | Компания растёт | The company is growing
 O'sishi sust | Слабый рост | Weak growth
+Tushum o'syapti (yiliga {}), lekin foyda va marja pasaygan | Выручка растёт ({} в год), но прибыль и маржа снизились | Revenue is growing ({} a year), but profit and margin fell
+Narx deyarli qimirlamayapti: kompaniya sotib olinayotgan bo'lishi mumkin, signal berilmaydi | Цена почти не движется: возможно, компанию покупают, сигнал не даётся | The price barely moves: the company may be being acquired, no signal is given
+Kirish va TP1 orasida tushuvchi trend chizig'i bor: {} | Между входом и TP1 проходит нисходящая линия тренда: {} | A falling trend line lies between entry and TP1: {}
 Yahoo hozir to'liq javob bermadi: oxirgi saqlangan hisobot bugungi narx bilan ko'rsatildi | Yahoo сейчас ответил не полностью: показан последний сохранённый отчёт с сегодняшней ценой | Yahoo did not answer in full just now: the last saved report is shown with today's price
 Hisobot valyutasi aniqlanmadi: chet el kompaniyasi bo'lsa, baholash raqamlariga tayanmang | Валюта отчёта не определена: если компания иностранная, не полагайтесь на оценку | The report currency is unknown: if the company is foreign, do not rely on the valuation
 Xavfi yuqori: xavf bali {}/100, yuqorisi xavfsizroq | Высокий риск: балл {}/100, чем выше, тем безопаснее | High risk: score {}/100, higher is safer

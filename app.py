@@ -82,8 +82,8 @@ COMMANDS = [
     ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 33
-CARDS = "8"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
+VERSION = 34
+CARDS = "9"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
 /tahlil TEVA: 7 darvoza, ball, qiymat, kirish/stop/TP

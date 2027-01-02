@@ -47,11 +47,21 @@ def rejected(a: gates.Analysis) -> bool:
     return a.verdict == "CHETLANG" and a.company.source != FUND
 
 
+def pinned(c: Company) -> bool:
+    """Narxi qotib qolgan aksiya: odatda kompaniya kelishilgan narxda sotib olinayotgan bo'ladi (LNTH, PEN). Texnik reja bunda ma'nosiz.
+    Chegaralar bizning tanlov: kunlik tebranish 0.75% dan kam yoki 20 kunlik yopilishlar 1% ichida. Fondga qo'llanmaydi."""
+    h = c.history
+    if c.source == FUND or h is None or len(h) < 40:
+        return False
+    x = h["Close"].tail(20)
+    return bool(technical.atr(h).iloc[-1] < 0.0075 * x.iloc[-1] or x.max() < 1.01 * x.min())
+
+
 def armed(a: gates.Analysis) -> bool:
     """Kirish xabari beriladigan reja: sifati tekshirilgan va o'tgan, trend pastga emas, foyda/risk yetarli."""
     p, c = a.tech and a.tech["plan"], a.company
     known = a.gate("health").status != gates.NA or c.is_financial or c.source == FUND
-    return bool(p and known and not rejected(a) and a.gate("tech").status != gates.BAD and p["rr"] >= MIN_RR and not taymfreym.falling(c.history))
+    return bool(p and known and not rejected(a) and a.gate("tech").status != gates.BAD and p["rr"] >= MIN_RR and not taymfreym.falling(c.history) and not pinned(c))
 
 
 def entry_state(a: gates.Analysis) -> str:

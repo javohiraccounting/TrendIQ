@@ -5,6 +5,8 @@ import datetime as dt
 import json
 from html import escape as esc
 
+import pandas as pd
+
 from . import calc, gates, halal, scan, taymfreym
 from .calc import cagr, div
 from .gates import BAD, OK, WARN, pct
@@ -26,6 +28,13 @@ def place(price: float, plan: dict | None, armed: bool, avoid: bool, conf: dict 
     if scan.in_zone(price, plan["entry"], plan["stop"]):
         return ZONE if conf and conf["ok"] else CONF
     return NEAR if price <= plan["entry"] * scan.NEAR else FAR
+
+
+def falling_line(h: pd.DataFrame, a: float) -> float | None:
+    """Cho'qqilardan o'tgan tushuvchi chiziqning bugungi qiymati, grafikdagi g'oyalar bilan bir xil oynadan."""
+    x = h.tail(taymfreym.LINE_DAYS)
+    ln = taymfreym.trendline(x, taymfreym.swings(x)[1], a, False)
+    return ln["now"] if ln and ln["k"] < 0 else None
 
 
 def reasons(a: gates.Analysis, today: dt.date) -> tuple[list[str], list[str]]:
@@ -50,7 +59,7 @@ def reasons(a: gates.Analysis, today: dt.date) -> tuple[list[str], list[str]]:
         if st["growth"].status == OK:
             pro.append("Kompaniya o'syapti" + (f" (tushum yiliga {g:+.0%})" if g is not None else ""))
         elif st["growth"].status == BAD:
-            con.append("O'sishi sust" + (f" (tushum yiliga {g:+.0%})" if g is not None else ""))
+            con.append(f"Tushum o'syapti (yiliga {g:+.0%}), lekin foyda va marja pasaygan" if g is not None and g >= 0.04 else "O'sishi sust" + (f" (tushum yiliga {g:+.0%})" if g is not None else ""))
         if fair and st["price"].status == OK:
             pro.append(f"Modellar bo'yicha arzon: adolatli qiymat {usd(fair)}")
         elif st["price"].status == BAD:
@@ -78,6 +87,10 @@ def reasons(a: gates.Analysis, today: dt.date) -> tuple[list[str], list[str]]:
         con.append(f"Foyda/risk {p['rr']:.1f}: 1.5 dan past, TP1 juda yaqin")
     if t and st["tech"].status != BAD and taymfreym.falling(c.history):
         con.append("Kunlik cho'qqi va tublar pasayyapti: trend pastga")
+    if c.history is not None and scan.pinned(c):
+        con.append("Narx deyarli qimirlamayapti: kompaniya sotib olinayotgan bo'lishi mumkin, signal berilmaydi")
+    if p and (top := falling_line(c.history, t["atr"])) and p["entry"] <= top < p["tp1"]:
+        con.append(f"Kirish va TP1 orasida tushuvchi trend chizig'i bor: {usd(top)}")
     if st["risk"].status == BAD:
         con.append(f"Xavfi yuqori: xavf bali {a.risk_score:.0f}/100, yuqorisi xavfsizroq")
     days = (dt.date.fromisoformat(c.earnings_date) - today).days if c.earnings_date else -1
