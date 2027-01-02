@@ -35,7 +35,7 @@ KEEP = ("capital", "risk", "least", "daily", "news", "news_time", "review", "aut
 KEEP_LIKE = ("royxat", "lang:", "quiz:", "demo:", "reja:")
 # Maxfiy (taklif kodi, IBKR hisob raqami), vaqtinchalik yoki qayta tiklansa xabar va postlarni takrorlab yuboradigan belgilar
 SKIP = ("owner", "invite", "invite_wrong", "ibkr_accounts", "ibkr_error", "ibkr_told", "ibkr_try", "asks", "bot_name", "cards_v", "chan_count", "chan_daily", "chan_err", "chan_fail",
-        "chan_last", "chan_week", "fed_seen", "news_day", "no_data", "post_day", "post_fail", "post_note", "post_try", "scanned", "tip_day", "tip_try", "told_data", "web_rows",
+        "chan_last", "chan_week", "fed_seen", "news_day", "no_data", "post_day", "post_fail", "post_note", "post_try", "scanned", "tip_day", "tip_try", "told_data", "web_rows", "proboy",
         "week_plan", "yahoo_told", "backup_day", "backup_try", "soha_day", "soha_told", "visits_from", "poll_live", "poll_day", "poll_try", "fav_day", "insta_last", "ref_salt", "reja_day", "xato_day", "xato_told", "div_day", "div_told", "sig_day", "darak_soni")
 SKIP_LIKE = ("ask:", "coin_told:", "draft:", "ibkr_day:", "ibkr_other:", "last:", "menu", "about:", "insta:", "name:", "share:", "shared:", "ai", "fault:")
 REPLACE, UNITE = ("lists", "positions", "journal", "alerts", "demo"), ("trades", "posted")

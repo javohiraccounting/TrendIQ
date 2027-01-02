@@ -186,7 +186,7 @@ class Guest(Store):
     Egasining pozitsiya, jurnal, savdo va sozlamalariga so'rov SQLite darajasida rad etiladi."""
     scope = "SELECT ticker FROM shared.lists WHERE list=1"
     PUBLIC = ("cards", "companies", "lists", "dividends", "voqea")
-    KEYS = ("web_rows", "app_host")          # umumiy sozlamalardan ko'rinadiganlari
+    KEYS = ("web_rows", "app_host", "proboy")          # umumiy sozlamalardan ko'rinadiganlari
     LIMITS = {"alerts": 10, "positions": 30, "lists": 60}
 
     def __init__(self, path: Path, main: Path) -> None:

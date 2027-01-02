@@ -17,7 +17,7 @@ from types import SimpleNamespace as NS
 
 from telegram import Bot, InlineKeyboardMarkup, ReplyKeyboardMarkup, User
 
-from . import app as A, darak, data, miniapp as M, news, scan, sevimli
+from . import app as A, darak, data, miniapp as M, news, proboy, scan, sevimli
 from .storage import Store
 from .til import LANG, tr
 
@@ -224,7 +224,7 @@ async def run(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
 # ---------- signallar, xabarlar, taqvim ----------
 async def signals(bot: Bot, bd: dict, uid: str, q: dict) -> dict:
     s, least = A.view(bd), int(bd["store"].get("least", str(scan.LEAST)))
-    return darak.signals(s, 200, least) | {"least": least, "busy": bd["scan_lock"].locked(), "at": json.loads(s.get("web_rows", "{}")).get("at")}
+    return darak.signals(s, 200, least) | {"pb": proboy.view(s), "least": least, "busy": bd["scan_lock"].locked(), "at": json.loads(s.get("web_rows", "{}")).get("at")}
 
 
 async def events(bot: Bot, bd: dict, uid: str, q: dict) -> dict:

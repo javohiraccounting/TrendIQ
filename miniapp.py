@@ -31,6 +31,7 @@ from .til import LANG, LANGS, tr
 
 log = logging.getLogger(__name__)
 PAGE = Path(__file__).resolve().parent / "web.html"
+FONT = PAGE.with_name("manrope.ttf")                   # Google Fonts o'rniga o'zimizdan beriladi, tashrifchining IP manzili Google'ga ketmasin (OFL 1.1)
 CHARTS = PAGE.with_name("lightweight-charts.js")       # TradingView Lightweight Charts 5.4.0, o'zgartirilmagan
 NEW_YORK = ZoneInfo("America/New_York")
 MAX_AGE, MAX_BODY = 86400, 20_000
@@ -359,11 +360,13 @@ def handler(bot: Bot, bd: dict, loop: asyncio.AbstractEventLoop) -> type[BaseHTT
                 self.send(200, "text/html; charset=utf-8", results(bd, loop), Content_Security_Policy="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
             elif path == "/lightweight-charts.js" and CHARTS.exists():
                 self.send(200, "text/javascript; charset=utf-8", CHARTS.read_bytes(), Cache_Control="public, max-age=604800")
+            elif path == "/manrope.ttf" and FONT.exists():
+                self.send(200, "font/ttf", FONT.read_bytes(), Cache_Control="public, max-age=604800")
             elif path == "/":
                 nonce = secrets.token_urlsafe(16)
                 self.send(200, "text/html; charset=utf-8", PAGE.read_bytes().replace(b"<script>", f'<script nonce="{nonce}">'.encode()),
                           Content_Security_Policy=f"default-src 'none'; script-src 'nonce-{nonce}' https://telegram.org; connect-src 'self'; img-src data:; "
-                                                  "style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+                                                  "style-src 'unsafe-inline'; font-src 'self'; "
                                                   "base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org")
             else:
                 self.send(404, "text/plain", b"404")

@@ -82,7 +82,7 @@ COMMANDS = [
     ("opsion", "Opsion: g'oyalar, zanjir va zarar-foyda hisobi"), ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 36
+VERSION = 38
 CARDS = "9"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -920,6 +920,7 @@ async def run_scan(bot: Bot, bd: dict) -> None:
                 s.set("yahoo_told", today.isoformat())
                 await tell(bot, s, "⚠️ Yahoo hozir narx bermayapti, shuning uchun signallar hisoblanmadi. Har 10-15 daqiqada o'zim qayta urinaman.")
             return
+        await proboy.update(s, hist)
         found, failed, cards = await score(s, hist, [t for t in tickers if t not in new], today)
         bd["seen"].clear()
         if found:
@@ -2295,6 +2296,7 @@ def build(token: str, db: Path, request: BaseRequest | None = None, seed: Path |
     app.job_queue.run_repeating(birja.job, interval=birja.STEP, first=60)
     app.job_queue.run_repeating(ibkr_job, interval=900, first=45)
     app.job_queue.run_repeating(first_cards, interval=600, first=20)
+    app.job_queue.run_repeating(proboy.first, interval=600, first=90)
     app.job_queue.run_daily(daily, dt.time(18, 0, tzinfo=TASHKENT), job_kwargs={"misfire_grace_time": 3600})
     app.job_queue.run_repeating(daily, interval=900, first=20)      # 18:00 da o'chiq bo'lgan bo'lsa
     return app
@@ -2326,7 +2328,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import qoshimcha, xarita, opsion, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, xarita, opsion, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim, proboy  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 from .qulaylik import maqsad, mehmonlar, soha, sorov, zaxira  # noqa: E402,F401
 
 if __name__ == "__main__":
