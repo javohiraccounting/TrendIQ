@@ -419,12 +419,12 @@ COMMANDS = {        # nomi: (nima qiladi, aksiya kerakmi). AI ham faqat shu ro'y
     "maqsad": ("pul yig'ish maqsadi: oyiga qancha qo'yish kerak", False), "soha": ("portfel qaysi sohalarga yig'ilgani, diversifikatsiya", False),
     "sorov": ("kanaldagi so'rovnoma va viktorina", False), "mehmonlar": ("botga kirgan mehmonlar statistikasi", False), "zaxira": ("ma'lumotlar zaxira nusxasi", False),
     "reja": ("7 kunlik boshlovchi rejasi", False), "taklif": ("do'st taklif qilish havolasi", False), "xatolarim": ("savdolardagi takrorlanadigan xatolar", False),
-    "dividend": ("dividend kunlari va summasi", False), "rasm": ("kanal postidan Instagram uchun rasm", False), "xarita": ("S&P 500 bozor xaritasi, Finviz kabi", False),
+    "dividend": ("dividend kunlari va summasi", False), "rasm": ("kanal postidan Instagram uchun rasm", False), "xarita": ("S&P 500 bozor xaritasi, Finviz kabi", False), "opsion": ("aksiyaning opsionlari: g'oyalar va zanjir", False),
     "natija": ("kanalga chiqqan signallar natijasi, foyda va zarar", False), "post": ("kanal uchun post qoralamasi", False), "kanal": ("kanal holati, ulash, nega post chiqmayotgani", False), "kanalga": ("aksiya tahlilini kanalga chiqarish", True), "kanalyangi": ("kanalga bugungi yangilikni chiqarish", False)}
 
 RULES = [(re.compile(p), name) for p, name in (
     (r"7 kunlik|yetti kunlik|boshlovchi reja", "reja"), (r"dost\w* taklif|taklif havola|taklif qil|referal", "taklif"), (r"xatolarim|xatoyim|savdo\w* xato|xato\w* tahlil", "xatolarim"),
-    (r"dividend", "dividend"), (r"finviz|xarita|heat ?map|kart\w* rynka|market map", "xarita"), (r"instagram|insta\b", "rasm"),
+    (r"\bop(?:s|ts|t)ion", "opsion"), (r"dividend", "dividend"), (r"finviz|xarita|heat ?map|kart\w* rynka|market map", "xarita"), (r"instagram|insta\b", "rasm"),
     (r"diversifik|qaysi soha|soha\w* boyicha", "soha"), (r"mehmonlar|nechta odam kir|statistika\w* mehmon", "mehmonlar"), (r"zaxira nusxa|\bbackup\b|rezervn", "zaxira"),
     (r"sorovnoma|viktorina|\bopros", "sorov"), (r"maqsad hisob|maqsadim\b", "maqsad"),
     (r"nima qila ol|buyruqlar|yordam|pomosh|chto ti umeesh|what can you|\bhelp\b", "yordam"),
@@ -457,9 +457,9 @@ async def run(update: Update, ctx: A.Ctx, name: str, t: str = "") -> None:
     elif name == "texnik":
         await Q.texnik(update, ctx)
     else:
-        if name not in ("signal", "kripto"):
+        if name not in ("signal", "kripto", "opsion"):
             ctx.args = []
-        await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now, "natija": A.xizmat.natija, "reja": A.imkon.reja, "taklif": A.imkon.taklif, "xatolarim": A.imkon.xatolarim, "dividend": A.imkon.dividend, "rasm": A.imkon.rasm_cmd, "xarita": A.xarita.xarita_cmd}.get(name) or getattr(A, name))(update, ctx)
+        await ({"taqvim": calendar, "demo": demo, "kanalyangi": A.news_now, "natija": A.xizmat.natija, "reja": A.imkon.reja, "taklif": A.imkon.taklif, "xatolarim": A.imkon.xatolarim, "dividend": A.imkon.dividend, "rasm": A.imkon.rasm_cmd, "xarita": A.xarita.xarita_cmd, "opsion": A.opsion.opsion}.get(name) or getattr(A, name))(update, ctx)
 
 
 POLLS = re.compile(r"sorovnoma|viktorina|\bopros|\bquiz|\bpoll\b")

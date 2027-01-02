@@ -22,7 +22,7 @@ from .storage import Store
 from .til import LANG, tr
 
 ME: ContextVar[dict] = ContextVar("men", default={})        # Telegram imzolagan foydalanuvchi: ismi taklif va xato xabari uchun
-READ = ("signal", "tahlil", "texnik", "solishtir", "kripto", "hisobot")      # argumenti bilan bosilganda darhol ishlaydi, qolganlari avval yozish joyiga tushadi
+READ = ("signal", "tahlil", "texnik", "solishtir", "kripto", "hisobot", "opsion")      # argumenti bilan bosilganda darhol ishlaydi, qolganlari avval yozish joyiga tushadi
 IN_CHAT = "📩 Davomi bot bilan chatda: u yerga xabar yuborildi."
 
 

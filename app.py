@@ -79,10 +79,10 @@ COMMANDS = [
     ("mehmonlar", "Mehmonlar statistikasi"), ("zaxira", "Zaxira nusxa olish va tiklash"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
     ("reja", "7 kunlik boshlovchi rejasi"), ("taklif", "Do'st taklif qilish va sovg'a darslar"), ("xatolarim", "Savdolarimdagi takrorlanadigan xatolar"), ("dividend", "Dividend taqvimi"),
-    ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
+    ("opsion", "Opsion: g'oyalar, zanjir va zarar-foyda hisobi"), ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 34
+VERSION = 35
 CARDS = "9"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -120,6 +120,9 @@ HELP = """<b>Tahlil</b>
 /kripto: 18 ta tanga holati · /kripto BTC: grafik, kirish, stop, TP va sabablari
 /olindi BTC 45000: xaridni yozish · /bekor BTC: oxirgi yozuvni o'chirish
 /kripto kapital 2000: kripto uchun ajratilgan summa
+
+<b>Opsion</b>
+/opsion AAPL: rejaga mos opsion g'oyalari, zanjir va natija grafigi
 
 <b>Risk</b>
 /portfel 5000 1: kapital $5000, bitta bitimda 1% risk
@@ -790,6 +793,8 @@ async def on_button(update: Update, ctx: Ctx) -> None:
         await tugma.on_press(update, ctx, rest)
     elif kind == "c":
         await coin_say(update, ctx, rest)
+    elif kind == "o":
+        await opsion.press(update, ctx, rest)
     elif kind == "l":
         await set_lang(update, ctx, rest)
     elif kind == "p":
@@ -2249,7 +2254,7 @@ async def setup(app: Application) -> None:
 def handlers() -> dict[str, Callable]:
     """Buyruq -> funksiyasi. Ilova ham shu jadvaldan foydalanadi."""
     table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik, "solishtir": xizmat.solishtir, "natija": xizmat.natija, "reja": imkon.reja, "taklif": imkon.taklif, "xatolarim": imkon.xatolarim,
-             "dividend": imkon.dividend, "rasm": imkon.rasm_cmd, "ibkr": ibkr_cmd, "xarita": xarita.xarita_cmd}
+             "dividend": imkon.dividend, "rasm": imkon.rasm_cmd, "ibkr": ibkr_cmd, "xarita": xarita.xarita_cmd, "opsion": opsion.opsion}
     return table | {c: globals()[c] for c, _ in COMMANDS if c not in table}
 
 
@@ -2321,7 +2326,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import qoshimcha, xarita, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, xarita, opsion, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 from .qulaylik import maqsad, mehmonlar, soha, sorov, zaxira  # noqa: E402,F401
 
 if __name__ == "__main__":

@@ -399,12 +399,11 @@ def once(s: Store) -> bool:
 
 WHATS_NEW = f"""✅ <b>Bot yangilandi ({A.VERSION}-versiya)</b>
 
-• Grafikda g'oyalar: bot trend chiziqlari va kanallarni o'zi chizadi, yuqoriga va pastga qaysi narx muhimligini yozadi
-• Bozor xaritasi: S&amp;P 500 dagi 500 kompaniya Finviz'dagidek bitta rasmda. Maydon kapital, rang kunlik o'zgarish
-• Soha nomini bossangiz kattalashadi, aksiyani bossangiz tahlili ochiladi, faqat dastlab moslarini ham ajratish mumkin
-• /xarita: xaritani chatga rasm qilib yuboradi
+• Opsion bo'limi: /opsion AAPL. Bot aksiyaning kirish, stop va TP1 rejasiga mos opsion g'oyalarini zarari, foydasi va ehtimoli bilan hisoblaydi
+• Har g'oyaning natija grafigi, hamma muddatlar va zanjir bor
+• Bo'lim faqat sizga ochiq, kanalga chiqmaydi: AAOIFI aksiyaga opsion tuzishni taqiqlaydi
 
-Xarita ilovada: Xarita tugmasi. Ilova ochilmasa, /panel tugmalarni qaytaradi."""
+Opsion ilovada ham bor: Opsion tugmasi yoki aksiya sahifasining pasti. Ilova ochilmasa, /panel tugmalarni qaytaradi."""
 CHANNEL_AUTO = "\n\n📢 Kanal avtomatik rejimga o'tkazildi: post va signallar tasdiqsiz chiqadi, faqat dastlab mos aksiyalar. Tasdiqli rejimga qaytish: /kanal tasdiq"
 
 

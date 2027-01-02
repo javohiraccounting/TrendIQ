@@ -1751,6 +1751,94 @@ Mehmonlarga ham xabar yuborilsin | Отправлять уведомления �
 Signal, yangilik va hisobotlar, har biri o'zi o'chira oladi | Сигналы, новости и отчёты, каждый может отключить сам | Signals, news and earnings, each guest can switch them off
 Haftalik zaxira nusxa | Еженедельная копия | Weekly backup
 Yakshanba 10:00 da chatga fayl bo'lib keladi | По воскресеньям в 10:00 приходит файлом в чат | Comes to the chat as a file on Sundays at 10:00
+• Opsion bo'limi: /opsion AAPL. Bot aksiyaning kirish, stop va TP1 rejasiga mos opsion g'oyalarini zarari, foydasi va ehtimoli bilan hisoblaydi | • Раздел опционов: /opsion AAPL. Бот подбирает опционные идеи под план по акции (вход, стоп, TP1) и считает убыток, прибыль и вероятность | • Options section: /opsion AAPL. The bot builds option ideas around the stock's plan (entry, stop, TP1) and works out loss, profit and probability
+• Har g'oyaning natija grafigi, hamma muddatlar va zanjir bor | • Для каждой идеи есть график результата, все сроки и цепочка | • Every idea has a payoff chart, plus all expiries and the chain
+• Bo'lim faqat sizga ochiq, kanalga chiqmaydi: AAOIFI aksiyaga opsion tuzishni taqiqlaydi | • Раздел открыт только вам и не выходит в канал: AAOIFI запрещает опционы на акции | • The section is open only to you and never goes to the channel: AAOIFI prohibits options on shares
+Opsion ilovada ham bor: Opsion tugmasi yoki aksiya sahifasining pasti. Ilova ochilmasa, /panel tugmalarni qaytaradi. | Опционы есть и в приложении: кнопка «Опционы» или низ страницы акции. Если приложение не открывается, /panel вернёт кнопки. | Options are in the app too: the Options button or the bottom of a stock page. If the app does not open, /panel brings the buttons back.
+Opsion: g'oyalar, zanjir va zarar-foyda hisobi | Опционы: идеи, цепочка и расчёт прибыли и убытка | Options: ideas, chain and profit-loss figures
+<b>Opsion</b> | <b>Опционы</b> | <b>Options</b>
+/opsion AAPL: rejaga mos opsion g'oyalari, zanjir va natija grafigi | /opsion AAPL: опционные идеи под план, цепочка и график результата | /opsion AAPL: option ideas that fit the plan, the chain and a payoff chart
+🎛 <b>Opsionlar</b> | 🎛 <b>Опционы</b> | 🎛 <b>Options</b>
+🎛 <b>{}: opsionlar</b> | 🎛 <b>{}: опционы</b> | 🎛 <b>{}: options</b>
+🎛 <b>{}: zanjir</b>, {} | 🎛 <b>{}: цепочка</b>, {} | 🎛 <b>{}: chain</b>, {}
+Ticker yozing: <code>/opsion AAPL</code> yoki pastdagini bosing. | Напишите тикер: <code>/opsion AAPL</code> или нажмите ниже. | Type a ticker: <code>/opsion AAPL</code>, or tap one below.
+Bot aksiyaning kirish, stop va TP1 rejasini oladi va shunga mos opsion g'oyalarini zarar, foyda va ehtimoli bilan hisoblaydi. Buyurtma bermaydi. | Бот берёт план по акции (вход, стоп, TP1) и считает подходящие опционные идеи: убыток, прибыль и вероятность. Заявок не выставляет. | The bot takes the stock's plan (entry, stop, TP1) and works out option ideas that fit it: loss, profit and probability. It places no orders.
+Sizda 100 tadan ko'p: {} | У вас 100 акций и больше: {} | You hold 100 shares or more: {}
+Hozir signali tasdiqlangan: {} | Сигнал сейчас подтверждён: {} | Signal confirmed now: {}
+Narx <b>{}</b>, muddat <b>{}</b> ({} kun) | Цена <b>{}</b>, срок <b>{}</b> ({} дн.) | Price <b>{}</b>, expiry <b>{}</b> ({} days)
+Bozor kutayotgan tebranish: ±{} ({}), ya'ni {} - {} | Ожидаемое рынком колебание: ±{} ({}), то есть {} - {} | Move the market expects: ±{} ({}), that is {} - {}
+IV {}, haqiqiy tebranish {}: {} | IV {}, реальная волатильность {}: {} | IV {}, actual volatility {}: {}
+opsionlar qimmat | опционы дорогие | options are expensive
+opsionlar arzon | опционы дешёвые | options are cheap
+opsionlar narxi odatdagidek | опционы стоят как обычно | option prices are normal
+⚠️ Hisobot {} da, muddat ichida: undan keyin IV keskin tushadi va sotib olingan opsion arzonlashadi | ⚠️ Отчёт {}, до истечения срока: после него IV резко падает и купленный опцион дешевеет | ⚠️ Earnings on {}, before expiry: IV then drops sharply and a bought option loses value
+⚠️ Birja yopiq: bid va ask kelmadi, oxirgi savdo narxlari olindi | ⚠️ Биржа закрыта: bid и ask не пришли, взяты цены последних сделок | ⚠️ The market is closed: no bid and ask, last trade prices are used
+🟢 Aksiyada signal tasdiqlangan, kirish zonasida | 🟢 Сигнал по акции подтверждён, цена в зоне входа | 🟢 The stock signal is confirmed and price is in the entry zone
+🔵 Aksiya zonada, tasdiq hali yo'q: kuting | 🔵 Акция в зоне, подтверждения ещё нет: ждите | 🔵 The stock is in the zone, not confirmed yet: wait
+⚪️ Aksiyada hozir signal yo'q: pastdagilar faqat hisob, tavsiya emas | ⚪️ Сигнала по акции сейчас нет: ниже только расчёт, не рекомендация | ⚪️ No signal on the stock now: what follows is only a calculation, not a recommendation
+🔴 Bot bu aksiyani CHETLANG deydi, shuning uchun o'sishga g'oya berilmaydi | 🔴 По этой акции бот говорит ИЗБЕГАТЬ, поэтому идей на рост нет | 🔴 The bot says AVOID for this stock, so it gives no bullish ideas
+🟡 Kuting: aksiya {} gacha tushsa, qayta hisoblang | 🟡 Ждите: если акция опустится до {}, пересчитайте | 🟡 Wait: recalculate if the stock falls to {}
+Reja: kirish {}, stop {}, TP1 {} | План: вход {}, стоп {}, TP1 {} | Plan: entry {}, stop {}, TP1 {}
+Call sotib olish | Покупка call | Buy a call
+Call spred | Колл-спред | Call spread
+Pul bilan ta'minlangan put sotish | Продажа put с денежным покрытием | Sell a cash-secured put
+Qoplangan call sotish | Продажа покрытого call | Sell a covered call
+Himoya puti | Защитный put | Protective put
+ · bot tanlovi | · выбор бота |  · the bot's pick
+Sotib olish: <b>{}</b>, narxi {} | Купить: <b>{}</b>, цена {} | Buy: <b>{}</b>, price {}
+Sotish: <b>{}</b>, narxi {} | Продать: <b>{}</b>, цена {} | Sell: <b>{}</b>, price {}
+To'lov va eng katta zarar: <b>{}</b> | Оплата и максимальный убыток: <b>{}</b> | Cost and maximum loss: <b>{}</b>
+Eng katta foyda: <b>{}</b>, foyda/zarar {} | Максимальная прибыль: <b>{}</b>, прибыль/убыток {} | Maximum profit: <b>{}</b>, profit/loss {}
+, ya'ni foydasi zararidan kichik | , то есть прибыль меньше убытка | , so the profit is smaller than the loss
+Eng katta foyda: cheklanmagan | Максимальная прибыль: не ограничена | Maximum profit: unlimited
+Zararsizlik narxi: {} ({}), ehtimoli taxminan {} | Цена безубыточности: {} ({}), вероятность около {} | Breakeven price: {} ({}), probability about {}
+Muddat yarmida: {} da {}, {} da {} | На середине срока: при {} {}, при {} {} | Halfway to expiry: at {} {}, at {} {}
+Vaqt yeyishi: kuniga {} atrofida | Временной распад: около {} в день | Time decay: about {} a day
+Risk chegarangiz {}: {} ta shartnoma | Ваш лимит риска {}: контрактов {} | Your risk limit {}: {} contracts
+⚠️ Risk chegarangiz {}: bitta shartnoma ham undan qimmat | ⚠️ Ваш лимит риска {}: даже один контракт дороже | ⚠️ Your risk limit {}: even one contract costs more
+Olasiz: <b>{}</b>, {} kunda {} | Получите: <b>{}</b>, за {} дн. {} | You receive: <b>{}</b>, in {} days {}
+Majburiyat: narx {} dan past bo'lsa, 100 ta aksiyani {} dan olasiz. Sof narxi {} ({}) | Обязательство: если цена ниже {}, покупаете 100 акций по {}. Чистая цена {} ({}) | Obligation: if price is below {}, you buy 100 shares at {}. Net price {} ({})
+Kerakli naqd pul: <b>{}</b> | Нужно наличных: <b>{}</b> | Cash required: <b>{}</b>
+, kapitalingizdan ko'p | , больше вашего капитала | , more than your capital
+Foyda bilan tugash ehtimoli taxminan {}. Zarar katta bo'lishi mumkin: aksiya tushsa, siz ham tushasiz | Вероятность закончить с прибылью около {}. Убыток может быть большим: акция падает, и вы теряете вместе с ней | Probability of ending in profit about {}. The loss can be large: if the stock falls, you fall with it
+Olasiz: <b>{}</b> har 100 ta aksiyaga, sizda {} ta shartnomaga yetadi | Получите: <b>{}</b> за каждые 100 акций, ваших хватит на контрактов: {} | You receive: <b>{}</b> per 100 shares, you have enough for {} contracts
+Majburiyat: narx {} dan oshsa, aksiyani {} dan sotasiz ({}), undan yuqori foyda sizniki emas | Обязательство: если цена выше {}, продаёте акции по {} ({}), прибыль сверх этого не ваша | Obligation: if price is above {}, you sell the shares at {} ({}), any gain above that is not yours
+Aksiya tushsa, olingan pul zararning faqat bir qismini qoplaydi | Если акция упадёт, полученные деньги покроют лишь часть убытка | If the stock falls, the money received covers only part of the loss
+⚠️ Strayk sotib olgan narxingizdan past: {} | ⚠️ Страйк ниже вашей цены покупки: {} | ⚠️ The strike is below your purchase price: {}
+To'lov: <b>{}</b> har 100 ta aksiyaga, sizda {} ta shartnomaga kerak | Оплата: <b>{}</b> за каждые 100 акций, вам нужно контрактов: {} | Cost: <b>{}</b> per 100 shares, you need {} contracts
+Hozirgi narxdan eng katta zarar: {}, aksiya qancha tushmasin | Максимальный убыток от текущей цены: {}, как бы ни упала акция | Maximum loss from the current price: {}, however far the stock falls
+IBKR opsion ruxsati: {}-daraja | Разрешение IBKR на опционы: уровень {} | IBKR options permission: level {}
+Mos g'oya yo'q: bu muddatda savdosi yetarli strayk topilmadi. Boshqa muddatni bosing. | Подходящей идеи нет: на этот срок нет страйка с достаточной торговлей. Нажмите другой срок. | No suitable idea: no strike trades enough at this expiry. Tap another expiry.
+Mos g'oya yo'q: sizda 100 ta aksiya yo'q, himoya qiladigan narsa ham yo'q. | Подходящей идеи нет: у вас нет 100 акций, защищать нечего. | No suitable idea: you do not hold 100 shares, so there is nothing to protect.
+Bot tanlovi yo'q: foyda/zarari 1.5 dan past yoki risk chegarangizdan qimmat. | Выбора бота нет: прибыль/убыток ниже 1.5 или дороже вашего лимита риска. | No bot pick: profit/loss is below 1.5 or it costs more than your risk limit.
+Hammasi bitta shartnoma (100 ta aksiya) uchun. Limit buyurtma qo'ying. Muddat tugashidan oldin yoping: oxirgi kun pulli opsion o'zi aksiyaga aylanadi, sotilgan opsion esa undan oldin ham bajarilishi mumkin. | Всё указано на один контракт (100 акций). Ставьте лимитную заявку. Закрывайте до истечения: в последний день прибыльный опцион сам превращается в акции, а проданный могут исполнить и раньше. | Everything is for one contract (100 shares). Use a limit order. Close before expiry: on the last day an in-the-money option turns into shares by itself, and a sold option can be assigned even earlier.
+☪️ AAOIFI 21-standarti (3/13) bo'yicha aksiyaga opsion tuzish mumkin emas. Shuning uchun bu bo'lim kanalga chiqmaydi va mehmonlarga yopiq. | ☪️ По стандарту AAOIFI 21 (3/13) опционы на акции не разрешены. Поэтому раздел не выходит в канал и закрыт для гостей. | ☪️ Under AAOIFI standard 21 (3/13) options on shares are not permitted. So this section never goes to the channel and is closed to guests.
+Narxlar Yahoo'dan, kechikishi mumkin. Komissiya va dividend hisobga olinmagan. Avtomatik hisob, moliyaviy maslahat emas. | Цены Yahoo, возможна задержка. Комиссия и дивиденды не учтены. Автоматический расчёт, не финансовый совет. | Prices from Yahoo, may be delayed. Commission and dividends are not included. Automatic figures, not financial advice.
+<b>Call: delta, IV, ochiq pozitsiya</b> | <b>Call: дельта, IV, открытый интерес</b> | <b>Call: delta, IV, open interest</b>
+! belgisi: savdosi kam yoki ask-bid farqi katta, bunday straykdan chiqish qiyin. | Знак !: мало сделок или большой спред ask-bid, из такого страйка трудно выйти. | The ! mark: thin trading or a wide ask-bid spread, such a strike is hard to get out of.
+Strayk | Страйк | Strike
+Opsion narxlari hozir olinmadi, birozdan keyin urinib ko'ring | Не удалось получить цены опционов, попробуйте чуть позже | Could not get option prices, try again shortly
+{}: opsioni topilmadi | {}: опционы не найдены | {}: no options found
+Narx o'zgardi, bu g'oya endi mos emas. Qaytadan: /opsion | Цена изменилась, эта идея больше не подходит. Заново: /opsion | The price has changed and this idea no longer fits. Again: /opsion
+📋 Zanjir | 📋 Цепочка | 📋 Chain
+📖 Opsion nima? | 📖 Что такое опцион? | 📖 What is an option?
+🎛 <b>Opsion nima?</b> | 🎛 <b>Что такое опцион?</b> | 🎛 <b>What is an option?</b>
+<b>Call</b>: aksiyani kelishilgan narxda (strayk) sotib olish huquqi. Narx o'sishiga. | <b>Call</b>: право купить акцию по оговорённой цене (страйк). На рост цены. | <b>Call</b>: the right to buy the stock at an agreed price (strike). For a rise.
+<b>Put</b>: aksiyani kelishilgan narxda sotish huquqi. Narx tushishiga yoki himoyaga. | <b>Put</b>: право продать акцию по оговорённой цене. На падение или для защиты. | <b>Put</b>: the right to sell the stock at an agreed price. For a fall or for protection.
+<b>Shartnoma</b>: 100 ta aksiya. $2.50 turgan opsion $250 turadi. | <b>Контракт</b>: 100 акций. Опцион с ценой $2.50 стоит $250. | <b>Contract</b>: 100 shares. An option quoted at $2.50 costs $250.
+<b>Muddat</b>: shu kundan keyin opsion yo'q bo'ladi. Aksiyani kutib o'tirsa bo'ladi, opsionni yo'q. | <b>Срок</b>: после этого дня опциона нет. Акцию можно переждать, опцион нельзя. | <b>Expiry</b>: after this day the option is gone. You can wait out a stock, not an option.
+<b>IV</b>: bozor kutayotgan yillik tebranish. Baland bo'lsa opsion qimmat, hisobotdan keyin odatda keskin tushadi. | <b>IV</b>: годовое колебание, которого ждёт рынок. Если высокое, опцион дорогой, после отчёта обычно резко падает. | <b>IV</b>: the yearly move the market expects. When high, options are expensive, and it usually drops sharply after earnings.
+<b>Delta</b>: aksiya $1 o'zgarsa, opsion taxminan qancha o'zgarishi. | <b>Дельта</b>: насколько примерно изменится опцион, если акция изменится на $1. | <b>Delta</b>: roughly how much the option changes when the stock moves $1.
+<b>Vaqt yeyishi</b>: narx joyida tursa ham opsion har kuni arzonlashadi, oxirgi oyda tezroq. | <b>Временной распад</b>: даже если цена стоит, опцион дешевеет каждый день, в последний месяц быстрее. | <b>Time decay</b>: even if price stands still, the option loses value every day, faster in the last month.
+<b>Nimadan boshlash</b> | <b>С чего начать</b> | <b>Where to start</b>
+Sotib olingan call, put va call spredda eng katta zarar to'langan pul. Lekin uni to'liq yo'qotish oddiy hol. | У купленных call, put и колл-спреда максимальный убыток равен оплате. Но потерять её целиком обычное дело. | With a bought call, put or call spread the maximum loss is what you paid. But losing all of it is common.
+Put sotishda zarar juda katta bo'lishi mumkin. Qoplanmagan call sotishda zarar cheksiz, bot uni hech qachon taklif qilmaydi. | При продаже put убыток может быть очень большим. При продаже непокрытого call он не ограничен, бот такого никогда не предлагает. | Selling a put can lose a great deal. Selling an uncovered call has unlimited loss, and the bot never suggests it.
+IBKR'da opsion uchun alohida ruxsat kerak: Settings > Trading Permissions. | В IBKR для опционов нужно отдельное разрешение: Settings > Trading Permissions. | IBKR needs a separate permission for options: Settings > Trading Permissions.
+Muddat oxirida | В конце срока | At expiry
+Muddat yarmida | На середине срока | Halfway to expiry
+Yuqori chegara | Верхняя граница | Upper bound
+Pastki chegara | Нижняя граница | Lower bound
+Zararsizlik | Безубыточность | Breakeven
 """
 HOLE = re.compile(r"\{(\d?)\}")
 
