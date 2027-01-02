@@ -29,6 +29,7 @@ N = NormalDist().cdf
 LOT, TTL = 100, 60                  # bitta shartnomadagi aksiya; zanjir shuncha soniya saqlanadi
 DAYS, AIM = (25, 75), 45            # muddat oralig'i va maqsad, kun. Bu va pastdagi chegaralar bizning tanlov
 MIN_OI, MAX_GAP = 100, 0.15         # ochiq pozitsiya va ask-bid farqi (o'rta narxdan ulush). $0.10 gacha farq har doim mumkin
+ATM = 0.10                          # IV faqat narxdan shuncha (ulush) uzoqlikdagi straykdan olinadi: chuqur straykniki ma'nosiz
 GOOD = 1.5                          # "bot tanlovi" uchun foyda/zarar
 LIQUID = ("SPY", "QQQ", "AAPL", "NVDA", "AMZN", "MSFT", "TSLA", "AMD")
 CALL, SPREAD, CSP, COVER, GUARD = "call", "spred", "put", "qoplama", "himoya"
@@ -155,11 +156,18 @@ def chain(raw: dict, exp: int, r: float, now: float) -> dict:
         raise data.DataError(NO_MOVE)
     t = max(left, 3600) / 86400 / 365
     c, p = rows(part.get("calls") or [], "C", spot, t, r, now), rows(part.get("puts") or [], "P", spot, t, r, now)
-    good = [[o for o in x if o["ok"] and abs(o["k"] / spot - 1) < 0.05] or x for x in (c, p) if x]       # savdosi kam straykning narxi IV ni buzadi
-    if not good:
+    if not c and not p:
         raise data.DataError(NO_MOVE)
-    iv = sum(min(x, key=lambda o: (abs(o["k"] - spot), o["k"]))["iv"] for x in good) / len(good)
-    return {"spot": spot, "exp": exp, "exps": raw["exps"], "t": t, "days": max(round(left / 86400), 1), "r": r, "calls": c, "puts": p, "iv": iv, "move": spot * iv * math.sqrt(t),
+    close = [[o for o in x if abs(o["k"] / spot - 1) <= ATM] for x in (c, p)]
+    firm = [[o for o in x if o["ok"]] for x in close]
+    pick = [min(x, key=lambda o: (abs(o["k"] - spot), o["k"])) for x in (firm if any(firm) else close) if x]       # savdosi kam straykning narxi IV ni buzadi
+    iv = sum(o["iv"] for o in pick) / len(pick) if pick else None
+    span = None                         # savdosi yetarli strayk yo'q: IV faqat taxmin, bid va ask bergan oralig'i bilan
+    if pick and not any(firm):
+        ends = [[implied(o["kind"], o[x], spot, o["k"], t, r) for o in pick] for x in ("bid", "ask")]
+        span = (min((v for v in ends[0] if v), default=0.0) if all(ends[0]) else 0.0, max((v for v in ends[1] if v), default=iv))
+    today = dt.datetime.fromtimestamp(now, NY).date()
+    return {"spot": spot, "exp": exp, "exps": raw["exps"], "t": t, "days": max((day(exp) - today).days, 1), "r": r, "calls": c, "puts": p, "iv": iv, "span": span, "move": spot * iv * math.sqrt(t) if iv else None,
             "earn": raw["earn"], "at": raw["at"], "old": not any(o["live"] for o in c + p)}
 
 
@@ -183,6 +191,8 @@ def idea(kind: str, legs: list[tuple], ch: dict, loss: float | None, gain: float
 def ideas(ch: dict, plan: dict | None, avoid: bool, hold: float = 0) -> list[dict]:
     """Likvid strayklardan tuzilgan g'oyalar. hold: qo'ldagi aksiya soni. Maqsad: rejadagi TP1, reja bo'lmasa kutilgan tebranish chegarasi."""
     s, out = ch["spot"], []
+    if not ch["iv"]:
+        return out
     calls, puts = [o for o in ch["calls"] if o["ok"]], [o for o in ch["puts"] if o["ok"]]
     goal = plan["tp1"] if plan and plan["tp1"] > s else s + ch["move"]
     stop = plan["stop"] if plan and plan["stop"] < s else None
@@ -271,8 +281,12 @@ def text(t: str, ch: dict, xs: list[dict], view: dict, now: float) -> str:
     """view: {st, plan, hv, cap, limit, lots, cost}."""
     s, st, p, hv, e = ch["spot"], view["st"], view["plan"], view["hv"], day(ch["exp"])
     L = [f"🎛 <b>{t}: opsionlar</b>", f"Narx <b>{usd(s)}</b>, muddat <b>{d_(e)}</b> ({ch['days']} kun)", "",
-         f"Bozor kutayotgan tebranish: ±{usd(ch['move'])} ({ch['move'] / s:.1%}), ya'ni {usd(s - ch['move'])} - {usd(s + ch['move'])}"]
-    if hv:
+         f"Bozor kutayotgan tebranish: ±{usd(ch['move'])} ({ch['move'] / s:.1%}), ya'ni {usd(s - ch['move'])} - {usd(s + ch['move'])}" if ch["iv"] else "IV hisoblanmadi: narxga yaqin straykda ishonchli bid va ask yo'q."]
+    if not ch["iv"]:
+        pass
+    elif ch["span"]:
+        L.append(f"⚠️ Bu taxmin: IV {ch['iv']:.0%}, lekin ask-bid farqi katta, aslida {ch['span'][0]:.0%} dan {ch['span'][1]:.0%} gacha bo'lishi mumkin" + (f". Haqiqiy tebranish {hv:.0%}" if hv else ""))
+    elif hv:
         k = ch["iv"] / hv
         L.append(f"IV {ch['iv']:.0%}, haqiqiy tebranish {hv:.0%}: " + ("opsionlar qimmat" if k > 1.3 else "opsionlar arzon" if k < 0.9 else "opsionlar narxi odatdagidek"))
     else:
@@ -288,7 +302,7 @@ def text(t: str, ch: dict, xs: list[dict], view: dict, now: float) -> str:
     for x in xs:
         L += block(x, ch, view["cap"], view["limit"], view["lots"], x["kind"] == star, view["cost"])
     if not xs:
-        L += ["", "Mos g'oya yo'q: " + ("bu muddatda savdosi yetarli strayk topilmadi. Boshqa muddatni bosing." if st != S.AVOID or view["lots"] else "sizda 100 ta aksiya yo'q, himoya qiladigan narsa ham yo'q.")]
+        L += ["", "Mos g'oya yo'q: " + (("bu muddatda savdosi yetarli strayk topilmadi. Boshqa muddatni bosing." if any(o["ok"] for o in ch["calls"] + ch["puts"]) else "bu muddatda birorta straykning savdosi yetarli emas, kirish va chiqish qimmatga tushadi. Hamma muddatda shunday bo'lsa, bu aksiyada opsion qilmagan ma'qul.") if st != S.AVOID or view["lots"] else "sizda 100 ta aksiya yo'q, himoya qiladigan narsa ham yo'q.")]
     elif st == S.ZONE and not star:
         L += ["", "Bot tanlovi yo'q: foyda/zarari 1.5 dan past yoki risk chegarangizdan qimmat."]
     L += ["", "Hammasi bitta shartnoma (100 ta aksiya) uchun. Limit buyurtma qo'ying. Muddat tugashidan oldin yoping: oxirgi kun pulli opsion o'zi aksiyaga aylanadi, sotilgan opsion esa undan oldin ham bajarilishi mumkin.",

@@ -1768,6 +1768,10 @@ Hozir signali tasdiqlangan: {} | Сигнал сейчас подтверждё�
 Narx <b>{}</b>, muddat <b>{}</b> ({} kun) | Цена <b>{}</b>, срок <b>{}</b> ({} дн.) | Price <b>{}</b>, expiry <b>{}</b> ({} days)
 Bozor kutayotgan tebranish: ±{} ({}), ya'ni {} - {} | Ожидаемое рынком колебание: ±{} ({}), то есть {} - {} | Move the market expects: ±{} ({}), that is {} - {}
 IV {}, haqiqiy tebranish {}: {} | IV {}, реальная волатильность {}: {} | IV {}, actual volatility {}: {}
+IV hisoblanmadi: narxga yaqin straykda ishonchli bid va ask yo'q. | IV не рассчитана: у страйков рядом с ценой нет надёжных bid и ask. | IV not calculated: strikes near the price have no reliable bid and ask.
+⚠️ Bu taxmin: IV {}, lekin ask-bid farqi katta, aslida {} dan {} gacha bo'lishi mumkin | ⚠️ Это оценка: IV {}, но спред ask-bid большой, на деле может быть от {} до {} | ⚠️ This is a rough estimate: IV {}, but the ask-bid spread is wide, it could really be anywhere from {} to {}
+. Haqiqiy tebranish {} | . Реальная волатильность {} | . Actual volatility {}
+Mos g'oya yo'q: bu muddatda birorta straykning savdosi yetarli emas, kirish va chiqish qimmatga tushadi. Hamma muddatda shunday bo'lsa, bu aksiyada opsion qilmagan ma'qul. | Подходящей идеи нет: на этот срок ни один страйк не торгуется достаточно, вход и выход обойдутся дорого. Если так на всех сроках, с опционами этой акции лучше не работать. | No suitable idea: no strike trades enough at this expiry, so getting in and out is costly. If every expiry looks like this, better leave this stock's options alone.
 opsionlar qimmat | опционы дорогие | options are expensive
 opsionlar arzon | опционы дешёвые | options are cheap
 opsionlar narxi odatdagidek | опционы стоят как обычно | option prices are normal

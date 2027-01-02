@@ -82,7 +82,7 @@ COMMANDS = [
     ("opsion", "Opsion: g'oyalar, zanjir va zarar-foyda hisobi"), ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 35
+VERSION = 36
 CARDS = "9"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
