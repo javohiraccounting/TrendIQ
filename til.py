@@ -1774,6 +1774,27 @@ Rejasi tayyor aksiya yo'q. Skaner hali ishlamagan bo'lishi mumkin: /skaner | А�
 <b>Yozib borilgan KIRISH signallari: {} ta</b> | <b>Записано сигналов ВХОД: {}</b> | <b>ENTER signals recorded: {}</b>
 Xulosa uchun kamida {} ta yakunlangan signal kerak, hozir {} ta. | Для вывода нужно минимум {} завершённых сигналов, сейчас {}. | At least {} finished signals are needed for a conclusion, now there are {}.
 <b>Shu qoida eski narxlarda, 2022-2026</b> | <b>Это правило на прошлых ценах, 2022-2026</b> | <b>This rule on past prices, 2022-2026</b>
+<b>Asosiy KIRISH qoidasi eski narxlarda, 2022-2026</b> | <b>Основное правило ВХОД на прошлых ценах, 2022-2026</b> | <b>The main ENTER rule on past prices, 2022-2026</b>
+<b>Kunlik sinov signallari: {} ta</b> | <b>Ежедневные тестовые сигналы: {}</b> | <b>Daily test signals: {}</b>
+Qoida 2025-2026 narxlarida: | Правило на ценах 2025-2026: | The rule on 2025-2026 prices:
+Farq hali tasodif bo'lishi mumkin: ustunligi isbotlanmagan. | Разница пока может быть случайной: преимущество не доказано. | The difference may still be chance: no proven edge.
+Yana {} ta ochiq signal bor | Ещё открытых сигналов: {} | {} more open signals
+📆 Kunlik sinov signallari: yoqish/o'chirish | 📆 Ежедневные тестовые сигналы: вкл/выкл | 📆 Daily test signals: on/off
+📆 Kunlik sinov signallari yoqildi: birja kunlari 18:00 da ko'pi bilan 2 ta. | 📆 Ежедневные тестовые сигналы включены: в дни торгов в 18:00, не больше 2. | 📆 Daily test signals are on: at 18:00 on trading days, 2 at most.
+📆 Kunlik sinov signallari o'chirildi. Ochiq signallar natijasi baribir keladi. | 📆 Ежедневные тестовые сигналы выключены. Результаты открытых всё равно придут. | 📆 Daily test signals are off. Results of open ones will still arrive.
+🧪 Sinovdagi kunlik signal | 🧪 Ежедневный тестовый сигнал | 🧪 Daily test signal
+🧪 <b>Bugungi sinov signallari: {} ta</b> | 🧪 <b>Тестовые сигналы на сегодня: {}</b> | 🧪 <b>Today's test signals: {}</b>
+Qoida: trendi yuqoriga aksiya keskin tushgan. Birja ochilgach aniq narxi bilan alohida xabar beraman. | Правило: акция в восходящем тренде резко упала. После открытия биржи пришлю отдельное сообщение с точной ценой. | Rule: a stock in an uptrend fell sharply. After the open I send a separate message with the exact price.
+5 kunda {} · undan oldingi 6 oyda {} | За 5 дней {} · за 6 месяцев до этого {} | {} in 5 days · {} in the 6 months before
+Taxminan: stop {}, TP1 {} | Примерно: стоп {}, TP1 {} | Roughly: stop {}, TP1 {}
+<i>Qoida sinovda, ustunligi isbotlanmagan. Natijalari: /sinov</i> | <i>Правило на проверке, преимущество не доказано. Результаты: /sinov</i> | <i>The rule is being tested, no proven edge. Results: /sinov</i>
+🧪 <b>sinovdagi signal</b> | 🧪 <b>тестовый сигнал</b> | 🧪 <b>test signal</b>
+</b> kirish {} | </b> вход {} | </b> entry {}
+Muddati 60 savdo kuni. Stop, TP1 yoki muddat tugasa, natijasini yozaman. | Срок 60 торговых дней. Когда сработает стоп, TP1 или закончится срок, пришлю результат. | It runs 60 trading days. When the stop, TP1 or the time limit is hit, I send the result.
+<i>Ustunligi isbotlanmagan, moliyaviy maslahat emas.</i> | <i>Преимущество не доказано, не финансовый совет.</i> | <i>No proven edge, not financial advice.</i>
+• Har birja kuni ko'pi bilan 2 ta yangi sinov signali: 18:00 da nomi, birja ochilgach aniq kirish, stop va TP1 keladi | • До 2 новых тестовых сигналов каждый торговый день: в 18:00 название, после открытия биржи точные вход, стоп и TP1 | • Up to 2 new test signals every trading day: the name at 18:00, then the exact entry, stop and TP1 after the open
+• Har birining natijasi o'zi yozib boriladi: /sinov | • Результат каждого записывается сам: /sinov | • Each result is recorded automatically: /sinov
+• Ular hozircha faqat sizga keladi. Qoida sinovda, foydasi isbotlanmagan | • Пока они приходят только вам. Правило на проверке, прибыльность не доказана | • For now they come only to you. The rule is being tested and is not proven profitable
 {} ta signal: {} foyda bilan, {} stop bilan yopilgan | Сигналов {}: с прибылью закрыто {}, по стопу {} | {} signals: {} closed with a profit, {} at the stop
 O'rtacha natija {}, shu kunlardagi S&P 500 ga nisbatan {} | Средний результат {}, относительно S&P 500 за те же дни {} | Average result {}, against the S&P 500 over the same days {}
 2026-yilda {} ta KIRISH chiqardi, ya'ni oyiga taxminan 5 ta | В 2026 году вышло бы {} сигналов ВХОД, около 5 в месяц | In 2026 there would have been {} ENTER signals, about 5 a month

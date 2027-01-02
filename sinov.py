@@ -12,7 +12,7 @@ from html import escape as esc
 from telegram import Bot, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb, Update
 from telegram.error import TelegramError
 
-from . import app as A, data, kunlik, qoshimcha as Q, scan, signallar
+from . import app as A, data, kunda, kunlik, qoshimcha as Q, scan, signallar
 from .report import usd
 from .storage import Store
 from .til import tr
@@ -50,16 +50,16 @@ def record(s: Store, hits: list[tuple[dict, float]], conf: dict[str, dict]) -> N
             s.run("INSERT INTO posted(chan,ticker,at,price,stop,tp1,msg,seen) VALUES(?,?,?,?,?,?,?,?)", OWN, r["ticker"], at, p, r["stop"], r["tp1"], stamp + i, at)
 
 
-def rows(s: Store) -> list[dict]:
-    return [dict(r) | {"n": i} for i, r in enumerate(s.run("SELECT * FROM posted WHERE chan=? ORDER BY id", OWN), 1)]
+def rows(s: Store, chan: str = OWN) -> list[dict]:
+    return [dict(r) | {"n": i} for i, r in enumerate(s.run("SELECT * FROM posted WHERE chan=? ORDER BY id", chan), 1)]
 
 
 async def report(bot: Bot, s: Store) -> None:
     """Yakunlangan signal haqida egasiga bir marta xabar."""
-    for r in rows(s):
+    for r in rows(s) + rows(s, kunda.CHAN):
         if r["state"] and not r["told"]:
             try:
-                await A.tell(bot, s, Q.outcome(r, r["n"]))
+                await A.tell(bot, s, ("🧪 Sinovdagi kunlik signal\n" if r["chan"] == kunda.CHAN else "") + Q.outcome(r, r["n"]))
                 s.run("UPDATE posted SET told=1 WHERE id=?", r["id"])
             except TelegramError as e:
                 A.log.warning("sinov natijasi bormadi: %s", e)
@@ -68,6 +68,17 @@ async def report(bot: Bot, s: Store) -> None:
 def ready(s: Store) -> list[dict]:
     """Xabar chiqishi mumkin bo'lgan aksiyalar: rejasi tayyor, yashili yetarli."""
     return s.run(f"SELECT * FROM signals WHERE armed=1 AND green>=? AND ticker IN ({s.scope}) ORDER BY green DESC, rr DESC", int(s.get("least", str(scan.LEAST))))
+
+
+def log_lines(head: str, got: list[dict], n: int = 10) -> list[str]:
+    done, live = [r for r in got if r["state"]], [r for r in got if not r["state"]]
+    L = [f"<b>{head}</b>"]
+    if done:
+        L += [*Q.tally(done), *(f"{'🟢' if r['r'] > 0 else '🔴'} #{r['n']} {r['ticker']} {r['r']:+.2f}R ({r['exit'] / r['price'] - 1:+.1%})" for r in done[-n:])]
+    L += [f"⏳ #{r['n']} {r['ticker']}: kirish {usd(r['price'])}, stop {usd(r['stop'])}, TP1 {usd(r['tp1'])}" for r in live[-n:]]
+    if len(live) > n:
+        L.append(f"Yana {len(live) - n} ta ochiq signal bor")
+    return L + ([f"Xulosa uchun kamida {NEED} ta yakunlangan signal kerak, hozir {len(done)} ta."] if len(done) < NEED else [])
 
 
 def text(s: Store) -> str:
@@ -83,22 +94,24 @@ def text(s: Store) -> str:
         L.append("Rejasi tayyor aksiya yo'q. Skaner hali ishlamagan bo'lishi mumkin: /skaner")
     if not kunlik.on(s, "al_sig"):
         L.append("⚠️ Signal xabarlari o'chirilgan: Sozlamalarda yoqing.")
-    got = rows(s)
-    done, live = [r for r in got if r["state"]], [r for r in got if not r["state"]]
-    L += ["", f"<b>Yozib borilgan KIRISH signallari: {len(got)} ta</b>"]
-    if done:
-        L += [*Q.tally(done), *(f"{'🟢' if r['r'] > 0 else '🔴'} #{r['n']} {r['ticker']} {r['r']:+.2f}R ({r['exit'] / r['price'] - 1:+.1%})" for r in done[-15:])]
-    L += [f"⏳ #{r['n']} {r['ticker']}: kirish {usd(r['price'])}, stop {usd(r['stop'])}, TP1 {usd(r['tp1'])}" for r in live[-15:]]
-    if len(done) < NEED:
-        L.append(f"Xulosa uchun kamida {NEED} ta yakunlangan signal kerak, hozir {len(done)} ta.")
+    L += ["", *log_lines(f"Yozib borilgan KIRISH signallari: {len(rows(s))} ta", rows(s)), "", *log_lines(f"Kunlik sinov signallari: {len(rows(s, kunda.CHAN))} ta", rows(s, kunda.CHAN))]
+    q = kunda.PAST
+    L += ["Qoida 2025-2026 narxlarida:", f"{q['n']} ta signal: {q['win']}% foyda bilan, {q['stop']}% stop bilan yopilgan", f"O'rtacha natija {q['avg']:+.2f}%, shu kunlardagi S&P 500 ga nisbatan {q['spy']:+.2f}%",
+          "Farq hali tasodif bo'lishi mumkin: ustunligi isbotlanmagan."]
     p = PAST
-    return "\n".join([*L, "", "<b>Shu qoida eski narxlarda, 2022-2026</b>", f"{p['n']} ta signal: {p['win']}% foyda bilan, {p['stop']}% stop bilan yopilgan",
+    return "\n".join([*L, "", "<b>Asosiy KIRISH qoidasi eski narxlarda, 2022-2026</b>", f"{p['n']} ta signal: {p['win']}% foyda bilan, {p['stop']}% stop bilan yopilgan",
                       f"O'rtacha natija {p['avg']:+.2f}%, shu kunlardagi S&P 500 ga nisbatan {p['spy']:+.2f}%", f"2026-yilda {p['year']} ta KIRISH chiqardi, ya'ni oyiga taxminan 5 ta",
                       "Ustunligi isbotlanmagan: signalni foyda va'dasi bilan sotmang."])
 
 
 async def sinov(update: Update, ctx: A.Ctx) -> None:
-    await A.say(update, text(A.store(ctx)), reply_markup=Kb([[Btn(tr("🧪 Sinov xabarini yuborish"), callback_data="m:sinov:")]]))
+    await A.say(update, text(A.store(ctx)), reply_markup=Kb([[Btn(tr("🧪 Sinov xabarini yuborish"), callback_data="m:sinov:")], [Btn(tr("📆 Kunlik sinov signallari: yoqish/o'chirish"), callback_data="m:kundasw:")]]))
+
+
+async def switch(update: Update, ctx: A.Ctx) -> None:
+    s = A.store(ctx)
+    s.set(kunda.SWITCH, int(not kunlik.on(s, kunda.SWITCH)))
+    await A.say(update, "📆 Kunlik sinov signallari yoqildi: birja kunlari 18:00 da ko'pi bilan 2 ta." if kunlik.on(s, kunda.SWITCH) else "📆 Kunlik sinov signallari o'chirildi. Ochiq signallar natijasi baribir keladi.")
 
 
 async def send_test(update: Update, ctx: A.Ctx) -> None:

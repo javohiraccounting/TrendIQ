@@ -121,6 +121,8 @@ async def on_press(update: Update, ctx: A.Ctx, what: str) -> None:
         await run(update, ctx, *x.split(":"))
     elif act in A.imkon.PRESS:
         await A.imkon.PRESS[act](update, ctx, x)
+    elif act == "kundasw":
+        await A.sinov.switch(update, ctx)
     elif act == "sinov":
         await A.sinov.send_test(update, ctx)
     elif act == "kanbil":

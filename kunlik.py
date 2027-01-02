@@ -399,11 +399,9 @@ def once(s: Store) -> bool:
 
 WHATS_NEW = f"""✅ <b>Bot yangilandi ({A.VERSION}-versiya)</b>
 
-• Kechki xabarda KIRISH bo'lgan aksiya birja ochilganda ham zonada tursa, endi KIRISH xabari keladi. Oldin u KUTISH ga qaytib qolardi
-• Har KIRISH signali narxi bilan yozib boriladi, yakunlangach natijasi keladi
-• /sinov: signallar natijasi, qoidaning eski narxlardagi natijasi va sinov xabari
-
-Sinab ko'rish uchun /sinov yozing va "Sinov xabarini yuborish" tugmasini bosing."""
+• Har birja kuni ko'pi bilan 2 ta yangi sinov signali: 18:00 da nomi, birja ochilgach aniq kirish, stop va TP1 keladi
+• Har birining natijasi o'zi yozib boriladi: /sinov
+• Ular hozircha faqat sizga keladi. Qoida sinovda, foydasi isbotlanmagan"""
 CHANNEL_AUTO = "\n\n📢 Kanal avtomatik rejimga o'tkazildi: post va signallar tasdiqsiz chiqadi, faqat dastlab mos aksiyalar. Tasdiqli rejimga qaytish: /kanal tasdiq"
 
 

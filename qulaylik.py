@@ -31,12 +31,12 @@ def is_owner(update: Update, ctx: A.Ctx) -> bool:
 # ---------- 1. zaxira nusxa ----------
 # Nusxaga faqat shu sozlamalar tushadi. Yangi sozlama qo'shilsa, KEEP yoki SKIP ga yozing (test tekshiradi)
 KEEP = ("capital", "risk", "least", "daily", "news", "news_time", "review", "auto", "chan_signals", "chan_tip", "chan_poll", "channel", "channel_name", "channel_user", "chan_off",
-        "tip_n", "lesson", "members", "open", "app_host", "crypto_capital", "seeded", "qayta19", "poll_n", "quiz_n", "poll_kind", "polls", "backup", "fav", "fav_note", "insta", "div_note", "al_sig", "al_news", "al_earn", "al_sec", "guest_push", "panel", "avto25")
+        "tip_n", "lesson", "members", "open", "app_host", "crypto_capital", "seeded", "qayta19", "poll_n", "quiz_n", "poll_kind", "polls", "backup", "fav", "fav_note", "insta", "div_note", "al_sig", "al_news", "al_earn", "al_sec", "guest_push", "panel", "avto25", "al_day")
 KEEP_LIKE = ("royxat", "lang:", "quiz:", "demo:", "reja:")
 # Maxfiy (taklif kodi, IBKR hisob raqami), vaqtinchalik yoki qayta tiklansa xabar va postlarni takrorlab yuboradigan belgilar
 SKIP = ("owner", "invite", "invite_wrong", "ibkr_accounts", "ibkr_error", "ibkr_told", "ibkr_try", "asks", "bot_name", "cards_v", "chan_count", "chan_daily", "chan_err", "chan_fail",
         "chan_last", "chan_week", "fed_seen", "news_day", "no_data", "post_day", "post_fail", "post_note", "post_try", "scanned", "tip_day", "tip_try", "told_data", "web_rows", "proboy",
-        "week_plan", "yahoo_told", "backup_day", "backup_try", "soha_day", "soha_told", "visits_from", "poll_live", "poll_day", "poll_try", "fav_day", "insta_last", "ref_salt", "reja_day", "xato_day", "xato_told", "div_day", "div_told", "sig_day", "darak_soni")
+        "week_plan", "yahoo_told", "backup_day", "backup_try", "soha_day", "soha_told", "visits_from", "poll_live", "poll_day", "poll_try", "fav_day", "insta_last", "ref_salt", "reja_day", "xato_day", "xato_told", "div_day", "div_told", "sig_day", "darak_soni", "kunda")
 SKIP_LIKE = ("ask:", "coin_told:", "draft:", "ibkr_day:", "ibkr_other:", "last:", "menu", "about:", "insta:", "name:", "share:", "shared:", "ai", "fault:")
 REPLACE, UNITE = ("lists", "positions", "journal", "alerts", "demo"), ("trades", "posted")
 
@@ -74,7 +74,7 @@ def contents(d: dict) -> str:
     t = d["tables"]
     n = lambda k: len(t.get(k, []))  # noqa: E731
     lists = [sum(r.get("list") == i for r in t.get("lists", [])) for i in (1, 2)]
-    L = [f"Ro'yxatlar: {lists[0]} va {lists[1]} ta aksiya", f"Pozitsiyalar: {n('positions')} · Jurnal: {n('journal')}", f"Ogohlantirishlar: {n('alerts')} · Kanal signallari: {sum(r.get('chan') != 'own' for r in t.get('posted', []))}",
+    L = [f"Ro'yxatlar: {lists[0]} va {lists[1]} ta aksiya", f"Pozitsiyalar: {n('positions')} · Jurnal: {n('journal')}", f"Ogohlantirishlar: {n('alerts')} · Kanal signallari: {sum(r.get('chan') not in ('own', 'kunda') for r in t.get('posted', []))}",
          f"Kripto xaridlar: {len(d['crypto'])}", f"Kanal: {esc(str(d['settings'].get('channel_name') or 'ulanmagan'))}"]
     members = json.loads(d["settings"].get("members") or "{}")
     return "\n".join(L + ([f"Ruxsatli akkauntlar: {len(members)}"] if members else []))

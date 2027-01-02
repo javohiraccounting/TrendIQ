@@ -82,7 +82,7 @@ COMMANDS = [
     ("opsion", "Opsion: g'oyalar, zanjir va zarar-foyda hisobi"), ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 39
+VERSION = 40
 CARDS = "9"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -936,6 +936,7 @@ async def run_scan(bot: Bot, bd: dict) -> None:
         if found and now.hour >= 18:        # ertalabki qo'lda tekshiruv kechki skanerni bekor qilmasin
             s.set("scanned", today.isoformat())
             await qoshimcha.channel_daily(bot, s, cards, vix, today)
+            await kunda.pick(bot, s, found, hist, today)
     if bd.get("filling"):
         return
     bd["filling"] = True
@@ -1264,6 +1265,7 @@ async def watch_prices(ctx: Ctx) -> None:
     s, owner = store(ctx), store(ctx).get("owner")
     if not owner or not market_open(dt.datetime.now(dt.timezone.utc)):
         return
+    await kunda.at_open(ctx.bot, s)
     alerts, pos = s.run("SELECT * FROM alerts"), s.positions()
     watched = set(s.watchlist())
     plans = [dict(r) for r in s.run("SELECT * FROM signals WHERE armed=1 AND told=0 AND green>=?", int(s.get("least", str(scan.LEAST))))
@@ -2331,7 +2333,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import qoshimcha, xarita, opsion, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim, proboy, sinov  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, xarita, opsion, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim, proboy, sinov, kunda  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 from .qulaylik import maqsad, mehmonlar, soha, sorov, zaxira  # noqa: E402,F401
 
 if __name__ == "__main__":
