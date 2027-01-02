@@ -74,7 +74,7 @@ COMMANDS = [
     ("kripto", "Kripto: trend chiziqlari, kirish va sabablari"), ("olindi", "Kripto xaridini yozish"), ("bekor", "Oxirgi kripto xaridini o'chirish"),
     ("jurnal", "Bitimlar statistikasi"), ("portfel", "Kapital va riskni sozlash"), ("hajm", "Nechta aksiya olish"),
     ("zakot", "Zakot hisobi (2.5%)"), ("dars", "Darslik: 9 ta dars va test"), ("eslatma", "Kunlik skanerni yoqish yoki o'chirish"),
-    ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"), ("natija", "Kanal signallari natijasi"),
+    ("yangiliklar", "Kunlik yangilik va hisobotlar taqvimi"), ("post", "Kanal uchun post tayyorlash"), ("kanal", "Kanalni ulash"), ("natija", "Kanal signallari natijasi"), ("sinov", "KIRISH signalini sinash va natijasi"),
     ("maqsad", "Maqsad: oyiga qancha qo'yish kerak"), ("soha", "Diversifikatsiya: sohalar bo'yicha ulushlar"), ("sorov", "Kanalda so'rovnoma va viktorina"),
     ("mehmonlar", "Mehmonlar statistikasi"), ("zaxira", "Zaxira nusxa olish va tiklash"),
     ("ruxsat", "Boshqa akkauntimga ruxsat berish"), ("til", "Tilni almashtirish"), ("sozlama", "Joriy sozlamalar"), ("yordam", "Barcha buyruqlar"), ("xato", "Xato haqida xabar berish"),
@@ -82,7 +82,7 @@ COMMANDS = [
     ("opsion", "Opsion: g'oyalar, zanjir va zarar-foyda hisobi"), ("xarita", "Bozor xaritasi: S&P 500"), ("rasm", "Instagram uchun rasm"), ("panel", "Pastki tugmalarni qaytarish yoki olib tashlash"),
 ]
 
-VERSION = 38
+VERSION = 39
 CARDS = "9"         # signal kartasining ko'rinishi o'zgarsa oshiriladi: kartalar yangilanishdan keyin qayta hisoblanadi
 
 HELP = """<b>Tahlil</b>
@@ -139,6 +139,7 @@ HELP = """<b>Tahlil</b>
 /post: kanal uchun tayyor post, siz tasdiqlagach chiqadi
 /kanal @kanalingiz: kanalni ulash · /kanal avto: kunlik post o'zi chiqadi
 /natija: kanalga chiqqan hamma signal, foydasi va zarari bilan
+/sinov: KIRISH signallari natijasi va sinov xabari
 /sorov: kanalda haftalik so'rovnoma va viktorina
 /rasm: kanal postidan Instagram uchun rasm
 /ilova: hamma bo'lim bitta oynada · /panel: pastki tugmalarni qaytarish
@@ -1281,9 +1282,11 @@ async def watch_prices(ctx: Ctx) -> None:
     if hits:
         cards = {r["ticker"]: signallar.load(s, r["ticker"]) for r, _ in hits}
         conf = await qoshimcha.confirmed([r["ticker"] for r, _ in hits])
-        await kunlik.entry_note(ctx.bot, ctx.bot_data, scan.alert(hits, {t: x["pro"] for t, x in cards.items() if x}, conf, {t: x["con"] for t, x in cards.items() if x}), hits, conf)
+        mine = sinov.sure(s, conf, [r["ticker"] for r, _ in hits])        # kanal qoidasi o'zgarmaydi: u faqat bugungi tasdiqqa qaraydi
+        await kunlik.entry_note(ctx.bot, ctx.bot_data, scan.alert(hits, {t: x["pro"] for t, x in cards.items() if x}, mine, {t: x["con"] for t, x in cards.items() if x}), hits, mine)
+        sinov.record(s, hits, mine)
         for r, _ in hits:
-            s.run("UPDATE signals SET told=? WHERE ticker=?", 1 if conf.get(r["ticker"], {"ok": False})["ok"] else 2, r["ticker"])
+            s.run("UPDATE signals SET told=? WHERE ticker=?", 1 if mine.get(r["ticker"], {"ok": False})["ok"] else 2, r["ticker"])
         await qoshimcha.channel_alert(ctx.bot, s, hits, cards, conf)
     await levels(s, alerts, pos, prices, lambda text: tell(ctx.bot, s, text))
     for g, uid, alerts, pos in theirs:
@@ -2255,7 +2258,7 @@ async def setup(app: Application) -> None:
 def handlers() -> dict[str, Callable]:
     """Buyruq -> funksiyasi. Ilova ham shu jadvaldan foydalanadi."""
     table = {"start": start, "ai": ai_cmd, "texnik": qoshimcha.texnik, "solishtir": xizmat.solishtir, "natija": xizmat.natija, "reja": imkon.reja, "taklif": imkon.taklif, "xatolarim": imkon.xatolarim,
-             "dividend": imkon.dividend, "rasm": imkon.rasm_cmd, "ibkr": ibkr_cmd, "xarita": xarita.xarita_cmd, "opsion": opsion.opsion}
+             "dividend": imkon.dividend, "rasm": imkon.rasm_cmd, "ibkr": ibkr_cmd, "xarita": xarita.xarita_cmd, "opsion": opsion.opsion, "sinov": sinov.sinov}
     return table | {c: globals()[c] for c, _ in COMMANDS if c not in table}
 
 
@@ -2328,7 +2331,7 @@ def main() -> None:
         raise SystemExit("Telegramga ulanib bo'lmadi. Internetni tekshirib, qayta ishga tushiring.") from None
 
 
-from . import qoshimcha, xarita, opsion, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim, proboy  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
+from . import qoshimcha, xarita, opsion, tugma, xizmat, qulaylik, sevimli, imkon, kunlik, bolim, proboy, sinov  # noqa: E402  (ular shu faylning funksiyalarini ishlatadi, shuning uchun oxirida)
 from .qulaylik import maqsad, mehmonlar, soha, sorov, zaxira  # noqa: E402,F401
 
 if __name__ == "__main__":

@@ -399,11 +399,11 @@ def once(s: Store) -> bool:
 
 WHATS_NEW = f"""✅ <b>Bot yangilandi ({A.VERSION}-versiya)</b>
 
-• Opsion bo'limi: /opsion AAPL. Bot aksiyaning kirish, stop va TP1 rejasiga mos opsion g'oyalarini zarari, foydasi va ehtimoli bilan hisoblaydi
-• Har g'oyaning natija grafigi, hamma muddatlar va zanjir bor
-• Bo'lim faqat sizga ochiq, kanalga chiqmaydi: AAOIFI aksiyaga opsion tuzishni taqiqlaydi
+• Kechki xabarda KIRISH bo'lgan aksiya birja ochilganda ham zonada tursa, endi KIRISH xabari keladi. Oldin u KUTISH ga qaytib qolardi
+• Har KIRISH signali narxi bilan yozib boriladi, yakunlangach natijasi keladi
+• /sinov: signallar natijasi, qoidaning eski narxlardagi natijasi va sinov xabari
 
-Opsion ilovada ham bor: Opsion tugmasi yoki aksiya sahifasining pasti. Ilova ochilmasa, /panel tugmalarni qaytaradi."""
+Sinab ko'rish uchun /sinov yozing va "Sinov xabarini yuborish" tugmasini bosing."""
 CHANNEL_AUTO = "\n\n📢 Kanal avtomatik rejimga o'tkazildi: post va signallar tasdiqsiz chiqadi, faqat dastlab mos aksiyalar. Tasdiqli rejimga qaytish: /kanal tasdiq"
 
 

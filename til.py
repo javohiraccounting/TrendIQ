@@ -1762,6 +1762,30 @@ Yakshanba 10:00 da chatga fayl bo'lib keladi | По воскресеньям в 
 • Har g'oyaning natija grafigi, hamma muddatlar va zanjir bor | • Для каждой идеи есть график результата, все сроки и цепочка | • Every idea has a payoff chart, plus all expiries and the chain
 • Bo'lim faqat sizga ochiq, kanalga chiqmaydi: AAOIFI aksiyaga opsion tuzishni taqiqlaydi | • Раздел открыт только вам и не выходит в канал: AAOIFI запрещает опционы на акции | • The section is open only to you and never goes to the channel: AAOIFI prohibits options on shares
 Opsion ilovada ham bor: Opsion tugmasi yoki aksiya sahifasining pasti. Ilova ochilmasa, /panel tugmalarni qaytaradi. | Опционы есть и в приложении: кнопка «Опционы» или низ страницы акции. Если приложение не открывается, /panel вернёт кнопки. | Options are in the app too: the Options button or the bottom of a stock page. If the app does not open, /panel brings the buttons back.
+KIRISH signalini sinash va natijasi | Проверка сигналов ВХОД и их результаты | Test ENTER signals and see results
+/sinov: KIRISH signallari natijasi va sinov xabari | /sinov: результаты сигналов ВХОД и тестовое сообщение | /sinov: ENTER signal results and a test message
+🧪 <b>KIRISH signalini sinash</b> | 🧪 <b>Проверка сигналов ВХОД</b> | 🧪 <b>Testing ENTER signals</b>
+Oxirgi hisob: {} yopilishi | Последний расчёт: закрытие {} | Last calculation: close of {}
+Rejasi tayyor: {} ta aksiya | План готов: акций {} | Plan ready: {} stocks
+Zonada, tasdiq kutilmoqda: {} ta | В зоне, ждём подтверждения: {} | In the zone, waiting for confirmation: {}
+Zonada va tasdiqlangan (KIRISH): {} ta | В зоне и подтверждено (ВХОД): {} | In the zone and confirmed (ENTER): {}
+Rejasi tayyor aksiya yo'q. Skaner hali ishlamagan bo'lishi mumkin: /skaner | Акций с готовым планом нет. Возможно, сканер ещё не работал: /skaner | No stocks with a ready plan. The scanner may not have run yet: /skaner
+⚠️ Signal xabarlari o'chirilgan: Sozlamalarda yoqing. | ⚠️ Сообщения о сигналах выключены: включите их в настройках. | ⚠️ Signal messages are off: turn them on in Settings.
+<b>Yozib borilgan KIRISH signallari: {} ta</b> | <b>Записано сигналов ВХОД: {}</b> | <b>ENTER signals recorded: {}</b>
+Xulosa uchun kamida {} ta yakunlangan signal kerak, hozir {} ta. | Для вывода нужно минимум {} завершённых сигналов, сейчас {}. | At least {} finished signals are needed for a conclusion, now there are {}.
+<b>Shu qoida eski narxlarda, 2022-2026</b> | <b>Это правило на прошлых ценах, 2022-2026</b> | <b>This rule on past prices, 2022-2026</b>
+{} ta signal: {} foyda bilan, {} stop bilan yopilgan | Сигналов {}: с прибылью закрыто {}, по стопу {} | {} signals: {} closed with a profit, {} at the stop
+O'rtacha natija {}, shu kunlardagi S&P 500 ga nisbatan {} | Средний результат {}, относительно S&P 500 за те же дни {} | Average result {}, against the S&P 500 over the same days {}
+2026-yilda {} ta KIRISH chiqardi, ya'ni oyiga taxminan 5 ta | В 2026 году вышло бы {} сигналов ВХОД, около 5 в месяц | In 2026 there would have been {} ENTER signals, about 5 a month
+Ustunligi isbotlanmagan: signalni foyda va'dasi bilan sotmang. | Преимущество не доказано: не продавайте сигналы с обещанием прибыли. | No proven edge: do not sell the signals with a promise of profit.
+🧪 Sinov xabarini yuborish | 🧪 Отправить тестовое сообщение | 🧪 Send a test message
+🧪 <b>SINOV XABARI, SIGNAL EMAS</b> | 🧪 <b>ТЕСТОВОЕ СООБЩЕНИЕ, НЕ СИГНАЛ</b> | 🧪 <b>TEST MESSAGE, NOT A SIGNAL</b>
+Darajalar haqiqiy, lekin narx va tasdiq sinov uchun to'qilgan. Haqiqiy KIRISH xabari shunday ko'rinadi: | Уровни настоящие, но цена и подтверждение придуманы для теста. Настоящее сообщение ВХОД выглядит так: | The levels are real, but the price and the confirmation are made up for the test. A real ENTER message looks like this:
+🧪 SINOV, SIGNAL EMAS | 🧪 ТЕСТ, НЕ СИГНАЛ | 🧪 TEST, NOT A SIGNAL
+• Kechki xabarda KIRISH bo'lgan aksiya birja ochilganda ham zonada tursa, endi KIRISH xabari keladi. Oldin u KUTISH ga qaytib qolardi | • Если акция из вечернего списка ВХОД после открытия биржи всё ещё в зоне, теперь придёт сообщение ВХОД. Раньше она возвращалась в ОЖИДАНИЕ | • If a stock from the evening ENTER list is still in the zone after the open, an ENTER message now arrives. Before, it fell back to WAIT
+• Har KIRISH signali narxi bilan yozib boriladi, yakunlangach natijasi keladi | • Каждый сигнал ВХОД записывается с ценой, после завершения приходит результат | • Every ENTER signal is recorded with its price, and the result arrives when it finishes
+• /sinov: signallar natijasi, qoidaning eski narxlardagi natijasi va sinov xabari | • /sinov: результаты сигналов, результат правила на прошлых ценах и тестовое сообщение | • /sinov: signal results, how the rule did on past prices, and a test message
+Sinab ko'rish uchun /sinov yozing va "Sinov xabarini yuborish" tugmasini bosing. | Чтобы проверить, напишите /sinov и нажмите кнопку «Отправить тестовое сообщение». | To try it, send /sinov and tap "Send a test message".
 Opsion: g'oyalar, zanjir va zarar-foyda hisobi | Опционы: идеи, цепочка и расчёт прибыли и убытка | Options: ideas, chain and profit-loss figures
 <b>Opsion</b> | <b>Опционы</b> | <b>Options</b>
 /opsion AAPL: rejaga mos opsion g'oyalari, zanjir va natija grafigi | /opsion AAPL: опционные идеи под план, цепочка и график результата | /opsion AAPL: option ideas that fit the plan, the chain and a payoff chart

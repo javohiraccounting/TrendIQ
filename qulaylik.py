@@ -74,7 +74,7 @@ def contents(d: dict) -> str:
     t = d["tables"]
     n = lambda k: len(t.get(k, []))  # noqa: E731
     lists = [sum(r.get("list") == i for r in t.get("lists", [])) for i in (1, 2)]
-    L = [f"Ro'yxatlar: {lists[0]} va {lists[1]} ta aksiya", f"Pozitsiyalar: {n('positions')} · Jurnal: {n('journal')}", f"Ogohlantirishlar: {n('alerts')} · Kanal signallari: {n('posted')}",
+    L = [f"Ro'yxatlar: {lists[0]} va {lists[1]} ta aksiya", f"Pozitsiyalar: {n('positions')} · Jurnal: {n('journal')}", f"Ogohlantirishlar: {n('alerts')} · Kanal signallari: {sum(r.get('chan') != 'own' for r in t.get('posted', []))}",
          f"Kripto xaridlar: {len(d['crypto'])}", f"Kanal: {esc(str(d['settings'].get('channel_name') or 'ulanmagan'))}"]
     members = json.loads(d["settings"].get("members") or "{}")
     return "\n".join(L + ([f"Ruxsatli akkauntlar: {len(members)}"] if members else []))

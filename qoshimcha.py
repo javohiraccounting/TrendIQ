@@ -265,7 +265,8 @@ async def late_confirm(ctx: A.Ctx, watched: set[str]) -> None:
     if not rows or time.monotonic() - bd.get("conf_at", -STALE) < STALE:
         return
     bd["conf_at"] = time.monotonic()
-    done = {t: c for t, c in (await confirmed(sorted(rows))).items() if c["ok"] and scan.in_zone(c["price"], rows[t]["entry"], rows[t]["stop"])}
+    today = await confirmed(sorted(rows))
+    done = {t: c for t, c in A.sinov.sure(s, today, list(today)).items() if c["ok"] and scan.in_zone(c["price"], rows[t]["entry"], rows[t]["stop"])}
     if not done:
         return
     L = ["🟢 <b>KIRISH</b> · <b>Kirish tasdiqlandi</b>"]
@@ -274,7 +275,8 @@ async def late_confirm(ctx: A.Ctx, watched: set[str]) -> None:
         s.run("UPDATE signals SET told=1 WHERE ticker=?", t)
     hits = [(dict(rows[t]), c["price"]) for t, c in done.items()]
     await A.kunlik.entry_note(ctx.bot, bd, "\n".join(L + ["", "Bugungi sham yopilguncha o'zgarishi mumkin. Sababi: /signal " + next(iter(done))]), hits, done)
-    await channel_alert(ctx.bot, s, [(rows[t], c["price"]) for t, c in done.items()], {t: signallar.load(s, t) for t in done}, done)
+    A.sinov.record(s, hits, done)
+    await channel_alert(ctx.bot, s, [(rows[t], c["price"]) for t, c in done.items()], {t: signallar.load(s, t) for t in done}, {t: today[t] for t in done})
 
 
 # ---------- kanal: avtomatik ----------
@@ -621,6 +623,7 @@ async def follow_job(ctx: A.Ctx) -> None:
     if (scan.trading_day(now.date()) and dt.time(9, 35) <= now.time() < dt.time(18) or not bd.get("follow_at")) and time.monotonic() - bd.get("follow_at", -STALE) >= STALE:
         bd["follow_at"] = time.monotonic()
         await follow(ctx.bot, A.store(ctx))
+        await A.sinov.report(ctx.bot, A.store(ctx))
 
 
 def tally(rows: list) -> list[str]:
